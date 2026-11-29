@@ -11,6 +11,7 @@
        service itself, whose manifest asks for administrator rights. -->
   <ItemGroup>
     <Compile Include="..\SensorService\ClientSession.cs" Link="Source\ClientSession.cs" />
+    <Compile Include="..\SensorService\ProgramTraffic.cs" Link="Source\ProgramTraffic.cs" />
     <Compile Include="..\SensorService\Snapshot.cs" Link="Source\Snapshot.cs" />
     <Compile Include="..\SensorService\SnapshotBuilder.cs" Link="Source\SnapshotBuilder.cs" />
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />

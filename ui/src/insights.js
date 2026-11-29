@@ -104,21 +104,26 @@
     cpu: { unit: "%", fmt: (v) => v.toFixed(1) + " %", empty: "Nothing is using noticeable CPU right now." },
     memMB: { unit: "MB", relative: true, fmt: (v) => (v >= 1024 ? (v / 1024).toFixed(1) + " GB" : Math.round(v) + " MB"), empty: "No data yet." },
     gpu: { unit: "%", fmt: (v) => v.toFixed(0) + " %", empty: "No program is using the GPU right now." },
-    disk: { unit: "MB/s", relative: true, fmt: (v) => speed(v), empty: "No program is reading or writing a drive right now." },
+    // A traffic ranking has two directions per program; `split` names them and says where each is.
+    disk: { unit: "MB/s", relative: true, fmt: (v) => speed(v), empty: "No program is reading or writing a drive right now.",
+      split: [["Reading", "readMBs"], ["writing", "writeMBs"]], measures: "disk activity" },
+    net: { unit: "B/s", relative: true, fmt: (v) => rate(v), empty: "No program is using the network right now.",
+      split: [["Receiving", "downPerSecond"], ["sending", "upPerSecond"]], measures: "network use" },
   };
   const PROCS_SHOWN = 5;
-  const NO_DISK_ACCESS = "Windows did not allow measuring disk activity. The sensor service needs administrator rights.";
-  const OLD_SERVICE_DISK = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
+  const noAccess = (what) => `Windows did not allow measuring ${what}. The sensor service needs administrator rights.`;
+  const OLD_SERVICE = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
 
-  /** The service sends reading and writing apart; the ranking adds them and keeps both for the tooltip. */
-  const diskRanking = (rows) => rows && rows.slice(0, PROCS_SHOWN).map((r) => ({
-    name: r.name, count: r.count, value: r.readMBs + r.writeMBs, detail: `Reading ${speed(r.readMBs)}, writing ${speed(r.writeMBs)}.`,
+  /** Adds the two directions of each program and keeps both for the tooltip. */
+  const trafficRanking = (rows, f) => rows.slice(0, PROCS_SHOWN).map((r) => ({
+    name: r.name, count: r.count, value: f.split.reduce((sum, [, key]) => sum + r[key], 0),
+    detail: f.split.map(([word, key]) => word + " " + f.fmt(r[key])).join(", ") + ".",
   }));
 
   function paintProcs(s) {
     const list = $("insProcs"), f = FORMATS[procKey];
     const sent = s?.processes?.[procKey];
-    const rows = procKey === "disk" ? diskRanking(sent) : sent;
+    const rows = f.split && sent ? trafficRanking(sent, f) : sent;
     $("insProcNote").textContent = s?.processes ? "Updates every 3 s" : "";
     if (!s?.processes) {
       // An older sensor service ignores the request, so say so instead of waiting for ever.
@@ -127,8 +132,8 @@
         : "Measuring... the first numbers appear in a few seconds."));
       return;
     }
-    // Only the disk ranking can be missing: null without a trace, absent from an older service.
-    if (!rows) { list.replaceChildren(el("li", "empty", rows === null ? NO_DISK_ACCESS : OLD_SERVICE_DISK)); return; }
+    // Only a traffic ranking can be missing: null without a trace, absent from an older service.
+    if (!rows) { list.replaceChildren(el("li", "empty", rows === null ? noAccess(f.measures) : OLD_SERVICE)); return; }
     if (!rows.length) { list.replaceChildren(el("li", "empty", f.empty)); return; }
     const top = f.relative ? Math.max(...rows.map((r) => r.value)) : 100;
     list.replaceChildren(...rows.map((r, i) => {
@@ -416,9 +421,9 @@
 
     const wrap = $("insDiskProcs"), rows = s.processes?.disk, more = $("insDiskMore");
     more.hidden = !(rows?.length > DISK_SHOWN);
-    if (s.processes && rows === null) { wrap.replaceChildren(el("p", "note", NO_DISK_ACCESS)); return; }
+    if (s.processes && rows === null) { wrap.replaceChildren(el("p", "note", noAccess(FORMATS.disk.measures))); return; }
     if (!rows) {
-      wrap.replaceChildren(el("p", "note", Link.overdue("procs") ? OLD_SERVICE_DISK : "Measuring... the first numbers appear in a few seconds."));
+      wrap.replaceChildren(el("p", "note", Link.overdue("procs") ? OLD_SERVICE : "Measuring... the first numbers appear in a few seconds."));
       return;
     }
     const line = (cells, head) => { const x = row(cells, head); x.classList.add("diskrow"); return x; };
