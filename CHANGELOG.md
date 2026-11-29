@@ -2,17 +2,13 @@
 
 This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.6.0] - 2026-11-29
 
 ### Added
 
 - Top programs can rank by disk: the programs moving the most data to and from the drives now, with reading and writing in the tooltip.
 - Top programs can rank by network: the programs receiving and sending the most over TCP and UDP now, with both directions in the tooltip. Traffic that stays on the laptop is left out.
 - Top programs lists five programs and shows up to ten with its new button. The Storage table of programs using the drives also goes up to ten.
-
-### Fixed
-
-- When Windows refuses to measure disk activity, Insights says that the service needs administrator rights. It blamed an older sensor service before.
 
 ### Changed
 
@@ -34,6 +30,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 - Footnotes are 12 px, and the RAM and VRAM cards keep one layout in a narrow window.
 - Care shows one topic at a time, starting with the topic of the most urgent advice, with causes and remedies side by side.
 - Insights lists five programs using the drives until you ask for all of them, and its footnotes are brief.
+
+### Fixed
+
+- When Windows refuses to measure disk activity, Insights says that the service needs administrator rights. It blamed an older sensor service before.
 
 ## [0.5.2] - 2026-11-29
 
