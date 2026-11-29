@@ -11,8 +11,8 @@
 (() => {
   let active = false, last = null, procKey = store.get("insproc", "cpu");
   let prevAt = 0;
-  const DISK_SHOWN = 5;
-  let allDisk = false;
+  const PROGRAMS_SHOWN = 5;   // each program list starts this short; its button shows the rest
+  let allProcs = false, allDisk = false;
 
   /** One bucket of statistics per measured value. */
   const bucket = () => ({ min: Infinity, max: -Infinity, sum: 0, n: 0 });
@@ -110,21 +110,27 @@
     net: { unit: "B/s", relative: true, fmt: (v) => rate(v), empty: "No program is using the network right now.",
       split: [["Receiving", "downPerSecond"], ["sending", "upPerSecond"]], measures: "network use" },
   };
-  const PROCS_SHOWN = 5;
   const noAccess = (what) => `Windows did not allow measuring ${what}. The sensor service needs administrator rights.`;
   const OLD_SERVICE = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
 
   /** Adds the two directions of each program and keeps both for the tooltip. */
-  const trafficRanking = (rows, f) => rows.slice(0, PROCS_SHOWN).map((r) => ({
+  const trafficRanking = (rows, f) => rows.map((r) => ({
     name: r.name, count: r.count, value: f.split.reduce((sum, [, key]) => sum + r[key], 0),
     detail: f.split.map(([word, key]) => word + " " + f.fmt(r[key])).join(", ") + ".",
   }));
+
+  /** Offers the rest of a program list, when there is more than its short form. */
+  function paintMore(button, count, all) {
+    button.hidden = !(count > PROGRAMS_SHOWN);
+    if (!button.hidden) button.textContent = all ? "SHOW FEWER PROGRAMS" : `SHOW ALL ${count} PROGRAMS`;
+  }
 
   function paintProcs(s) {
     const list = $("insProcs"), f = FORMATS[procKey];
     const sent = s?.processes?.[procKey];
     const rows = f.split && sent ? trafficRanking(sent, f) : sent;
     $("insProcNote").textContent = s?.processes ? "Updates every 3 s" : "";
+    paintMore($("insProcMore"), rows?.length, allProcs);
     if (!s?.processes) {
       // An older sensor service ignores the request, so say so instead of waiting for ever.
       list.replaceChildren(el("li", "empty", Link.overdue("procs")
@@ -136,7 +142,7 @@
     if (!rows) { list.replaceChildren(el("li", "empty", rows === null ? noAccess(f.measures) : OLD_SERVICE)); return; }
     if (!rows.length) { list.replaceChildren(el("li", "empty", f.empty)); return; }
     const top = f.relative ? Math.max(...rows.map((r) => r.value)) : 100;
-    list.replaceChildren(...rows.map((r, i) => {
+    list.replaceChildren(...rows.slice(0, allProcs ? rows.length : PROGRAMS_SHOWN).map((r, i) => {
       const li = el("li");
       const name = el("span", "pname", r.name + (r.count > 1 ? "  ×" + r.count : ""));
       name.title = r.count > 1 ? r.name + " runs " + r.count + " processes. The numbers are added together." : r.name;
@@ -419,8 +425,8 @@
     $("insDiskState").textContent = list.length ? list.length + (list.length === 1 ? " drive" : " drives") : "";
     $("insDrives").replaceChildren(list.length ? driveTable(list) : el("p", "note", "No drive reports its health."));
 
-    const wrap = $("insDiskProcs"), rows = s.processes?.disk, more = $("insDiskMore");
-    more.hidden = !(rows?.length > DISK_SHOWN);
+    const wrap = $("insDiskProcs"), rows = s.processes?.disk;
+    paintMore($("insDiskMore"), rows?.length, allDisk);
     if (s.processes && rows === null) { wrap.replaceChildren(el("p", "note", noAccess(FORMATS.disk.measures))); return; }
     if (!rows) {
       wrap.replaceChildren(el("p", "note", Link.overdue("procs") ? OLD_SERVICE : "Measuring... the first numbers appear in a few seconds."));
@@ -428,9 +434,8 @@
     }
     const line = (cells, head) => { const x = row(cells, head); x.classList.add("diskrow"); return x; };
     wrap.replaceChildren(line(["PROGRAM", "READING", "WRITING", "READ TOTAL", "WRITTEN TOTAL"], true),
-      ...(rows.length ? rows.slice(0, allDisk ? rows.length : DISK_SHOWN).map((r) => line([r.name + (r.count > 1 ? "  ×" + r.count : ""), speed(r.readMBs), speed(r.writeMBs), moved(r.readMB), moved(r.writtenMB)]))
+      ...(rows.length ? rows.slice(0, allDisk ? rows.length : PROGRAMS_SHOWN).map((r) => line([r.name + (r.count > 1 ? "  ×" + r.count : ""), speed(r.readMBs), speed(r.writeMBs), moved(r.readMB), moved(r.writtenMB)]))
                       : [el("p", "note", "No program is reading or writing a drive right now.")]));
-    if (!more.hidden) more.textContent = allDisk ? "SHOW FEWER PROGRAMS" : `SHOW ALL ${rows.length} PROGRAMS`;
   }
 
   function paintStats() {
@@ -458,6 +463,7 @@
   };
   document.querySelectorAll("#insProcSeg button").forEach((b) => { b.onclick = () => setKey(b.dataset.k); });
   setKey(procKey in FORMATS ? procKey : "cpu");
+  $("insProcMore").onclick = () => { allProcs = !allProcs; if (last) paintProcs(last); };
   $("insDiskMore").onclick = () => { allDisk = !allDisk; if (last) paintStorage(last); };
   $("insNetMask").onclick = () => { netMask = !netMask; store.set("insmask", netMask ? "on" : "off"); if (last) paintNetwork(last); };
   confirmTwice($("insReset"), "CLICK AGAIN TO RESET", () => { sess = fresh(); if (last) { markDrives(last); paint(); } });
