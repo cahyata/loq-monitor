@@ -7,6 +7,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 ### Added
 
 - Top programs can rank by disk: the five programs moving the most data to and from the drives now, with reading and writing in the tooltip.
+- Top programs can rank by network: the five programs receiving and sending the most over TCP and UDP now, with both directions in the tooltip. Traffic that stays on the laptop is left out.
 
 ### Fixed
 

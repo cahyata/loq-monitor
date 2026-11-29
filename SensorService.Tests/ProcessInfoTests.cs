@@ -12,8 +12,9 @@ public class ProcessInfoTests
     {
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
-        var json = JsonSerializer.Serialize(new ProcessInfo([], [], [], Disk: null), options);
+        var json = JsonSerializer.Serialize(new ProcessInfo([], [], [], Disk: null, Net: null), options);
 
         Assert.Contains("\"disk\":null", json);
+        Assert.Contains("\"net\":null", json);
     }
 }

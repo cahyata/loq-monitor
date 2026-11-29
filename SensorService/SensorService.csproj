@@ -18,7 +18,7 @@
     <PackageReference Include="System.Management" Version="10.0.2" />
   </ItemGroup>
 
-  <!-- TraceEvent also copies symbol readers and native files for other processors. The disk trace needs none of them. -->
+  <!-- TraceEvent also copies symbol readers and native files for other processors. The kernel trace needs none of them. -->
   <Target Name="RemoveUnusedTraceFiles" AfterTargets="Build;Publish">
     <ItemGroup>
       <_UnusedTraceFiles Include="$(OutDir)x86\**\*;$(OutDir)arm64\**\*;$(OutDir)amd64\msdia140.dll" />

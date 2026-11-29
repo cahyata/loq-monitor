@@ -8,7 +8,7 @@ LOQ Monitor is released under the MIT License (see `LICENSE`). It uses the compo
 |---|---|---|
 | [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) 0.9.6 | Sensor readings in SensorService | MPL-2.0 |
 | [PresentMon](https://github.com/GameTechDev/PresentMon) 2.6.0 | Frame rate and frame time for the overlay | MIT, Copyright (C) 2017-2024 Intel Corporation |
-| [TraceEvent](https://github.com/microsoft/perfview) 3.2.8 (`Microsoft.Diagnostics.Tracing.TraceEvent`) | Disk activity per program | MIT, Microsoft |
+| [TraceEvent](https://github.com/microsoft/perfview) 3.2.8 (`Microsoft.Diagnostics.Tracing.TraceEvent`) | Disk and network activity per program | MIT, Microsoft |
 | [BlackSharp.Core](https://github.com/Blacktempel/BlackSharp), [DiskInfoToolkit](https://github.com/Blacktempel/DiskInfoToolkit), [RAMSPDToolkit](https://github.com/Blacktempel/RAMSPDToolkit) | Used by LibreHardwareMonitorLib | MPL-2.0 |
 | [HidSharp](https://software.seekye.com/hidsharp) | Used by LibreHardwareMonitorLib | Apache-2.0, Copyright James F. Bellinger |
 | Mono.Posix.NETStandard | Used by LibreHardwareMonitorLib | MIT, Mono Project |

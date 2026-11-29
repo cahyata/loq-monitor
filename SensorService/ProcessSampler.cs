@@ -1,12 +1,12 @@
-// LOQ Monitor | ProcessSampler (the programs that use the most CPU, memory, GPU and disk)
+// LOQ Monitor | ProcessSampler (the programs that use the most CPU, memory, GPU, disk and network)
 // Author: cahyata
 // Copyright (c) 2026 cahyata
 using System.Management;
 using System.Text.RegularExpressions;
 
 /// <summary>
-/// Ranks programs by CPU, memory, GPU and disk use. CPU, memory and GPU come from the Windows performance
-/// counters, which a single WMI query returns for every process; disk use comes from <see cref="DiskTracer"/>.
+/// Ranks programs by CPU, memory, GPU, disk and network use. CPU, memory and GPU come from the Windows performance
+/// counters, which a single WMI query returns for every process; disk and network use come from <see cref="KernelTracer"/>.
 /// The scan costs a few hundred milliseconds, so it runs only while a client has asked for it and then every
 /// three seconds.
 /// Instances of one program (for example the many processes of a browser) are added together.
@@ -14,6 +14,8 @@ using System.Text.RegularExpressions;
 sealed class ProcessSampler : IOnDemand, IDisposable
 {
     const int EveryMs = 3000, Top = 5, TopDisk = 8;
+    // Quieter programs are left out: below about 5 KB/s on a drive, which would show as zero, and 1 KB/s on the network.
+    const double MinDiskPerSecond = 0.005 * 1048576, MinNetPerSecond = 1000;
     static readonly Regex EngineName = new(@"^pid_(\d+)_.*_engtype_(\w+)$", RegexOptions.Compiled);
 
     readonly object _gate = new();
@@ -21,7 +23,7 @@ sealed class ProcessSampler : IOnDemand, IDisposable
     Timer? _timer;
     int _demand, _busy;
     volatile ProcessInfo? _latest;
-    volatile DiskTracer? _disk;
+    volatile KernelTracer? _tracer;
 
     public ProcessInfo? Current => _latest;
 
@@ -29,7 +31,7 @@ sealed class ProcessSampler : IOnDemand, IDisposable
     {
         lock (_gate)
         {
-            if (_demand++ == 0) _disk = DiskTracer.Start();
+            if (_demand++ == 0) _tracer = KernelTracer.Start();
             _timer ??= new Timer(_ => Sample(), null, 0, EveryMs);
         }
     }
@@ -39,7 +41,7 @@ sealed class ProcessSampler : IOnDemand, IDisposable
         lock (_gate)
         {
             if (_demand > 0) _demand--;
-            if (_demand == 0) { _timer?.Dispose(); _timer = null; _latest = null; _disk?.Dispose(); _disk = null; _prevProc.Clear(); _prevGpu.Clear(); }
+            if (_demand == 0) { _timer?.Dispose(); _timer = null; _latest = null; _tracer?.Dispose(); _tracer = null; _prevProc.Clear(); _prevGpu.Clear(); }
         }
     }
 
@@ -136,7 +138,7 @@ sealed class ProcessSampler : IOnDemand, IDisposable
         }
         catch { /* no GPU counters on this machine */ }
 
-        var disk = ScanDisk(nameOfPid, byName.ToDictionary(k => k.Key, k => k.Value.Count));   // drained every scan, so each window is one interval
+        var (disk, network) = ScanTraffic(nameOfPid, byName.ToDictionary(k => k.Key, k => k.Value.Count));   // drained every scan, so each window is one interval
 
         if (!comparable) return null;
 
@@ -148,36 +150,22 @@ sealed class ProcessSampler : IOnDemand, IDisposable
             Rank(byName.Select(k => (k.Key, k.Value.Count, k.Value.Cpu)), 0.1),
             Rank(byName.Select(k => (k.Key, k.Value.Count, k.Value.MemMB)), 1),
             Rank(gpuByName.Select(k => (k.Key, byName.TryGetValue(k.Key, out var v) ? v.Count : 1, Math.Min(100, k.Value))), 0.1),
-            disk);
+            disk, network);
     }
 
-    /// <summary>The programs that moved the most data to and from the drives since the last scan, or null without a trace.</summary>
-    DiskRow[]? ScanDisk(Dictionary<int, string> nameOfPid, Dictionary<string, int> processCount)
+    /// <summary>The programs that moved the most data on the drives and on the network since the last scan, or nulls without a trace.</summary>
+    (DiskRow[]? Disk, NetRow[]? Network) ScanTraffic(Dictionary<int, string> nameOfPid, Dictionary<string, int> processCount)
     {
-        var tracer = _disk;
-        if (tracer is null) return null;
-        var (bytes, seconds) = tracer.Drain();
-        var now = new Dictionary<string, (long Read, long Write)>();
-        foreach (var (pid, v) in bytes)
-        {
-            var name = nameOfPid.GetValueOrDefault(pid) ?? v.Name;   // a process that already ended has only the name from the trace
-            if (string.IsNullOrEmpty(name)) name = "Unknown";
-            now.TryGetValue(name, out var n);
-            now[name] = (n.Read + v.Read, n.Write + v.Write);
-        }
-        foreach (var (name, v) in now)
-        {
-            tracer.Totals.TryGetValue(name, out var t);
-            tracer.Totals[name] = (t.Read + v.Read, t.Write + v.Write);
-        }
-        double PerSecond(long b) => Math.Round(b / 1048576.0 / Math.Max(0.5, seconds), 2);
-        return now.Where(k => PerSecond(k.Value.Read + k.Value.Write) >= 0.01)   // less than 10 KB/s would show as zero
-            .OrderByDescending(k => k.Value.Read + k.Value.Write).Take(TopDisk)
-            .Select(k => new DiskRow(k.Key, processCount.GetValueOrDefault(k.Key, 1),
-                (float)PerSecond(k.Value.Read), (float)PerSecond(k.Value.Write),
-                Math.Round(tracer.Totals[k.Key].Read / 1048576.0, 1), Math.Round(tracer.Totals[k.Key].Write / 1048576.0, 1)))
-            .ToArray();
+        if (_tracer is not { } tracer) return (null, null);
+        var (disk, network) = tracer.Drain(nameOfPid, (MinDiskPerSecond, TopDisk), (MinNetPerSecond, Top));
+        static float MiBs(double bytes) => (float)Math.Round(bytes / 1048576, 2);
+        static double MiB(long bytes) => Math.Round(bytes / 1048576.0, 1);
+        return (
+            disk.Select(r => new DiskRow(r.Name, processCount.GetValueOrDefault(r.Name, 1),
+                MiBs(r.InPerSecond), MiBs(r.OutPerSecond), MiB(r.InTotal), MiB(r.OutTotal))).ToArray(),
+            network.Select(r => new NetRow(r.Name, processCount.GetValueOrDefault(r.Name, 1),
+                Math.Round(r.InPerSecond), Math.Round(r.OutPerSecond))).ToArray());
     }
 
-    public void Dispose() { lock (_gate) { _timer?.Dispose(); _timer = null; _disk?.Dispose(); _disk = null; } }
+    public void Dispose() { lock (_gate) { _timer?.Dispose(); _timer = null; _tracer?.Dispose(); _tracer = null; } }
 }
