@@ -13,7 +13,7 @@ using System.Text.RegularExpressions;
 /// </summary>
 sealed class ProcessSampler : IOnDemand, IDisposable
 {
-    const int EveryMs = 3000, Top = 5, TopDisk = 8;
+    const int EveryMs = 3000, Top = 10;
     // Quieter programs are left out: below about 5 KB/s on a drive, which would show as zero, and 1 KB/s on the network.
     const double MinDiskPerSecond = 0.005 * 1048576, MinNetPerSecond = 1000;
     static readonly Regex EngineName = new(@"^pid_(\d+)_.*_engtype_(\w+)$", RegexOptions.Compiled);
@@ -157,7 +157,7 @@ sealed class ProcessSampler : IOnDemand, IDisposable
     (DiskRow[]? Disk, NetRow[]? Network) ScanTraffic(Dictionary<int, string> nameOfPid, Dictionary<string, int> processCount)
     {
         if (_tracer is not { } tracer) return (null, null);
-        var (disk, network) = tracer.Drain(nameOfPid, (MinDiskPerSecond, TopDisk), (MinNetPerSecond, Top));
+        var (disk, network) = tracer.Drain(nameOfPid, (MinDiskPerSecond, Top), (MinNetPerSecond, Top));
         static float MiBs(double bytes) => (float)Math.Round(bytes / 1048576, 2);
         static double MiB(long bytes) => Math.Round(bytes / 1048576.0, 1);
         return (
