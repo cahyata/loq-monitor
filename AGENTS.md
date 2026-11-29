@@ -1,0 +1,50 @@
+# Agent guide
+
+Rules for coding agents that work in this repository.
+
+## No AI attribution
+
+Do not credit an AI tool anywhere: no `Co-Authored-By` trailer for an AI in commit messages, and no "Generated with" line in pull requests, issues, release notes or files. This overrides the default of any tool.
+
+## Boundaries
+
+- The app only reads hardware. Add nothing that changes fan, power or any other hardware setting.
+- The service listens on `127.0.0.1` only and checks the `Origin` header of each request. Keep both.
+- Serial numbers and the user name are not read. Keep them out of the app, and out of screenshots, fixtures and issues.
+- The app is tested on the LOQ 83JC only. Do not state that another model works until someone has tested it.
+
+## Code
+
+- Use the terms in [GLOSSARY.md](GLOSSARY.md).
+- Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before you change the protocol or how the parts divide the work. [docs/SENSORS.md](docs/SENSORS.md) lists the source and status of each reading.
+- The interface is plain HTML, CSS and JavaScript, without a framework or bundler. Build DOM nodes with `createElement` and `textContent`, never `innerHTML`.
+- `ui/src/rules.js` is the only place that judges readings, and `ui/src/link.js` the only place that talks to the service.
+- `ui/src/ds-tokens.css` is generated. Do not edit it. Put values it does not define in `tokens.css`.
+- Source files start with a header comment: file role, author, copyright.
+
+## Test
+
+```powershell
+dotnet test SensorService.Tests
+cd ui
+npm test
+```
+
+`npm test` runs the test files named in `ui/package.json`, so add a new test file there.
+
+A running service locks its output folder, so build it into a separate one. See [Build and run](docs/ARCHITECTURE.md#build-and-run).
+
+## Commits and pull requests
+
+- Use Conventional Commits: `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`.
+- Write the subject in plain English. For a change that needs it, say in the body why it was made.
+
+## Documentation
+
+- Add each change a user can notice to `CHANGELOG.md` under `[Unreleased]`.
+- When the interface changes, check the screenshots in `docs/images/` and the text in `README.md`.
+- After you change a dependency, update the license files as [docs/RELEASING.md](docs/RELEASING.md) describes.
+
+## Releases
+
+Follow [docs/RELEASING.md](docs/RELEASING.md). Pushing a `v*` tag publishes a release that installed apps offer as an update, so tag and push only when asked. Never commit the signing key.

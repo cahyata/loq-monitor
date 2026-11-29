@@ -30,11 +30,11 @@ LOQ Monitor shows what the CPU, GPU, memory, drives, battery and network are doi
 
 | Insights | Drive health |
 |---|---|
-| <img src="docs/images/insights.png" alt="Insights page with top programs, power use, GPU limits and power limits per mode" width="400" /> | <img src="docs/images/storage.png" alt="Storage card with life left and data written for two drives" width="400" /> |
+| <img src="docs/images/insights.png" alt="Insights page with the programs that use the most CPU" width="400" /> | <img src="docs/images/storage.png" alt="Storage card with life left, data written, temperature and age for each drive" width="400" /> |
 
 | System | Overlay settings |
 |---|---|
-| <img src="docs/images/system.png" alt="System page with device, firmware, Windows, processor, graphics, battery and memory facts" width="400" /> | <img src="docs/images/overlay.png" alt="Choice of overlay readings and its placement and look settings" width="400" /> |
+| <img src="docs/images/system.png" alt="System page with device, firmware, Windows, processor, graphics, battery and memory facts" width="400" /> | <img src="docs/images/overlay.png" alt="Overlay page with a live preview, the choice of readings and the placement and look settings" width="400" /> |
 
 ## Features
 
