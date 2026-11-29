@@ -2,6 +2,12 @@
 
 This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The system log marks RAM and video memory from 90 % as CRIT, like their cards and the summary, instead of WARN.
+
 ## [0.5.1] - 2026-11-27
 
 ### Changed

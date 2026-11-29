@@ -101,7 +101,7 @@ The service assumes that a positive rate means charging and a negative rate mean
 | SSD used space | 80 % or more on the drive card, 90 % or more in the summary, the log and Care | none |
 | Battery level | below 30 % | below 15 % |
 
-The Overview summary lists every row above. The system log leaves out the GPU hotspot below its critical level and lists RAM and VRAM only from 90 %.
+The Overview summary lists every row above. The system log leaves out the GPU hotspot below its critical level and lists RAM and VRAM only from 90 %, where they are critical.
 
 ## Investigating a new sensor
 

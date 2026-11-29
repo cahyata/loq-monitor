@@ -143,7 +143,7 @@ function logLines(s) {
   if (cpu) add(cpu.level, `cpu.temp ${tdeg(cpu.value)}${cpu.level === "hot" ? ", near thermal limit" : ""}`);
   if (spot) add(spot.level, `gpu.hotspot ${tdeg(spot.value)}`);
   else if (gpu) add(gpu.level, `gpu.temp ${tdeg(gpu.value)}`);
-  for (const part of ["vram", "ram"]) { const f = of(part); if (f?.level === "hot") add("warn", `${part} ${fmt(f.value)}% used`); }
+  for (const part of ["vram", "ram"]) { const f = of(part); if (f?.level === "hot") add(f.level, `${part} ${fmt(f.value)}% used`); }
   const DRIVE = { temp: (f) => tdeg(f.value), fill: (f) => `${fmt(f.value)}% full`, life: (f) => `${fmt(f.value)}% life left`, spare: () => "spare blocks low" };
   for (const f of found) if (f.part === "drive") add(f.level, `ssd ${f.name} ${DRIVE[f.kind](f)}`);
   const bat = of("battery");
