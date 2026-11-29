@@ -1,0 +1,45 @@
+name: Model report
+description: Tell us how LOQ Monitor works on your LOQ model, including when everything works.
+title: "Model report: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        LOQ Monitor is tested on the LOQ 83JC only. Your report shows what works on other models.
+        This issue is public. Check what you paste for serial numbers, host names and addresses.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: The model shown on the System page or on the label under the laptop.
+      placeholder: LOQ 83JC
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: LOQ Monitor version
+      placeholder: 0.6.0
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What works and what does not
+      description: Name the readings that are missing or look wrong, for example CPU temperature or fan speed.
+    validations:
+      required: true
+  - type: textarea
+    id: system-report
+    attributes:
+      label: System report
+      description: Open the System page, hide addresses, copy the report and paste it here.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: probe
+    attributes:
+      label: SensorProbe output (optional)
+      description: Needs the .NET 8 SDK and the source code. Run `dotnet run --project SensorProbe` in an administrator shell.
+      render: text
