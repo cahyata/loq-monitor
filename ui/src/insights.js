@@ -102,13 +102,23 @@
   /* ---- drawing ---- */
   const FORMATS = {
     cpu: { unit: "%", fmt: (v) => v.toFixed(1) + " %", empty: "Nothing is using noticeable CPU right now." },
-    memMB: { unit: "MB", fmt: (v) => (v >= 1024 ? (v / 1024).toFixed(1) + " GB" : Math.round(v) + " MB"), empty: "No data yet." },
+    memMB: { unit: "MB", relative: true, fmt: (v) => (v >= 1024 ? (v / 1024).toFixed(1) + " GB" : Math.round(v) + " MB"), empty: "No data yet." },
     gpu: { unit: "%", fmt: (v) => v.toFixed(0) + " %", empty: "No program is using the GPU right now." },
+    disk: { unit: "MB/s", relative: true, fmt: (v) => speed(v), empty: "No program is reading or writing a drive right now." },
   };
+  const PROCS_SHOWN = 5;
+  const NO_DISK_ACCESS = "Windows did not allow measuring disk activity. The sensor service needs administrator rights.";
+  const OLD_SERVICE_DISK = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
+
+  /** The service sends reading and writing apart; the ranking adds them and keeps both for the tooltip. */
+  const diskRanking = (rows) => rows && rows.slice(0, PROCS_SHOWN).map((r) => ({
+    name: r.name, count: r.count, value: r.readMBs + r.writeMBs, detail: `Reading ${speed(r.readMBs)}, writing ${speed(r.writeMBs)}.`,
+  }));
 
   function paintProcs(s) {
     const list = $("insProcs"), f = FORMATS[procKey];
-    const rows = s?.processes?.[procKey];
+    const sent = s?.processes?.[procKey];
+    const rows = procKey === "disk" ? diskRanking(sent) : sent;
     $("insProcNote").textContent = s?.processes ? "Updates every 3 s" : "";
     if (!s?.processes) {
       // An older sensor service ignores the request, so say so instead of waiting for ever.
@@ -117,12 +127,15 @@
         : "Measuring... the first numbers appear in a few seconds."));
       return;
     }
+    // Only the disk ranking can be missing: null without a trace, absent from an older service.
+    if (!rows) { list.replaceChildren(el("li", "empty", rows === null ? NO_DISK_ACCESS : OLD_SERVICE_DISK)); return; }
     if (!rows.length) { list.replaceChildren(el("li", "empty", f.empty)); return; }
-    const top = procKey === "memMB" ? Math.max(...rows.map((r) => r.value)) : 100;
+    const top = f.relative ? Math.max(...rows.map((r) => r.value)) : 100;
     list.replaceChildren(...rows.map((r, i) => {
       const li = el("li");
       const name = el("span", "pname", r.name + (r.count > 1 ? "  ×" + r.count : ""));
       name.title = r.count > 1 ? r.name + " runs " + r.count + " processes. The numbers are added together." : r.name;
+      if (r.detail) { name.title += "\n" + r.detail; li.title = r.detail; }   // the rest of the row shows the split too
       const bar = el("span", "pbar"), fill = el("i"); fill.style.transform = `scaleX(${Math.max(0.02, Math.min(1, r.value / top))})`; bar.append(fill);
       li.append(el("span", "prank", String(i + 1)), name, bar, el("b", "pval", f.fmt(r.value)));
       return li;
@@ -403,9 +416,9 @@
 
     const wrap = $("insDiskProcs"), rows = s.processes?.disk, more = $("insDiskMore");
     more.hidden = !(rows?.length > DISK_SHOWN);
-    if (s.processes && rows === null) { wrap.replaceChildren(el("p", "note", "Windows did not allow measuring disk activity. The sensor service needs administrator rights.")); return; }
+    if (s.processes && rows === null) { wrap.replaceChildren(el("p", "note", NO_DISK_ACCESS)); return; }
     if (!rows) {
-      wrap.replaceChildren(el("p", "note", Link.overdue("procs") ? "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install." : "Measuring... the first numbers appear in a few seconds."));
+      wrap.replaceChildren(el("p", "note", Link.overdue("procs") ? OLD_SERVICE_DISK : "Measuring... the first numbers appear in a few seconds."));
       return;
     }
     const line = (cells, head) => { const x = row(cells, head); x.classList.add("diskrow"); return x; };

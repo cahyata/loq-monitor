@@ -41,7 +41,7 @@ LOQ Monitor shows what the CPU, GPU, memory, drives, battery and network are doi
 | Page | What you get |
 |---|---|
 | **Overview** | CPU, GPU, RAM, VRAM, storage and battery panels, temperature charts over 1, 10 or 60 minutes, the reason the GPU is held back, and the battery time left. |
-| **Insights** | Programs that use the most CPU, memory and GPU. Drive health, total data written and the programs using the drives. Power draw, energy and cost. CPU and GPU power limits per power mode. Network speed, Wi-Fi signal and ping. Session minimum, average and maximum. |
+| **Insights** | Programs that use the most CPU, memory, GPU and disk. Drive health, total data written and the programs using the drives. Power draw, energy and cost. CPU and GPU power limits per power mode. Network speed, Wi-Fi signal and ping. Session minimum, average and maximum. |
 | **Detailed** | Every sensor grouped by hardware, with value, minimum and maximum, a filter and pinned favorites. |
 | **System** | Device, firmware, Windows, processor, graphics, memory, drives, network and battery facts, with hidden addresses and a plain text report to copy. |
 | **Diagnosis** | The times a temperature passed its limit. Hardware errors, blue screens, driver and drive errors and program crashes from the Windows Event Log. CSV export of the sensor readings of the last 6 hours. |
