@@ -52,9 +52,14 @@ const Detail = (() => {
       if (sort === "name") rows.sort((p, q) => p.x.name.localeCompare(q.x.name, undefined, { numeric: true }));
       [...new Set(rows.map((r) => r.x.type))].sort((p, q) => rank(p) - rank(q)).forEach((t) => {
         const g = document.createElement("div"); g.className = "grp"; g.setAttribute("role", "table"); g.setAttribute("aria-label", (h.name + " " + (NAMES[t] ?? t)).trim());
-        const h4 = document.createElement("h4"); h4.textContent = NAMES[t] ?? t; h4.title = SensorHelp.group(t); g.append(h4);
         const head = document.createElement("div"); head.className = "srow head"; head.setAttribute("role", "row");
-        ["SENSOR", "VALUE", "MIN", "MAX"].forEach((c) => { const s = document.createElement("span"); s.textContent = c; s.title = SensorHelp.column(c); s.setAttribute("role", "columnheader"); head.append(s); });
+        // The group name heads the sensor column, so each group needs one line above its readings instead of two.
+        ["SENSOR", "VALUE", "MIN", "MAX"].forEach((c) => {
+          const s = document.createElement("span"); s.setAttribute("role", "columnheader");
+          if (c === "SENSOR") { const h4 = document.createElement("h4"); h4.textContent = NAMES[t] ?? t; s.append(h4); s.title = SensorHelp.group(t); }
+          else { s.textContent = c; s.title = SensorHelp.column(c); }
+          head.append(s);
+        });
         g.append(head);
         rows.filter((r) => r.x.type === t).forEach(({ x, i }) => {
           const r = document.createElement("div"); r.className = "srow"; r.dataset.i = i; r.setAttribute("role", "row");

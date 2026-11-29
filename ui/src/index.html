@@ -86,7 +86,7 @@
       <span class="seg" id="rangeSeg" role="group" aria-label="Temperature history range"><span class="seglab">HISTORY</span><button data-r="60" aria-pressed="false">1 MIN</button><button data-r="600" aria-pressed="false">10 MIN</button><button data-r="3600" aria-pressed="false">1 HOUR</button></span>
     </div>
     <main id="overview" role="tabpanel" aria-labelledby="tabOverview">
-      <section class="panel pink" id="cpu">
+      <section class="panel" id="cpu">
         <div class="ph"><h2 class="ptit">CPU</h2><span class="dim" id="cpuName"></span></div>
         <div class="hero"><span class="big" id="cpuTemp">--</span><span class="unit u-deg">°C</span><span class="tag" id="cpuTag" title="CPU temperature status. Limits are in Settings.">--</span></div>
         <div class="loadrow"><span>LOAD</span><div class="meter load"><i id="cpuLoadBar"></i></div><b id="cpuLoad">--</b></div>
@@ -107,31 +107,33 @@
         <div class="loadrow"><span>LOAD</span><div class="meter load"><i id="gpuLoadBar"></i></div><b id="gpuLoad">--</b></div>
         <canvas id="gpuChart" height="96" role="img" aria-label="GPU temperature history"></canvas>
         <div class="cap" id="gpuCap"></div>
-        <dl>
+        <dl class="first">
           <div><dt tabindex="0" title="Hottest point on the GPU die. Usually 5 to 15 degrees above the core temperature">HOTSPOT</dt><dd id="gpuHot">--</dd></div>
-          <div><dt tabindex="0" title="GPU board power draw in watts">POWER</dt><dd id="gpuPower">--</dd></div>
-          <div><dt tabindex="0" title="GPU fan speed">FAN</dt><dd id="gpuFan">--</dd></div>
-          <div><dt tabindex="0" title="GPU core clock">CLOCK</dt><dd id="gpuClock">--</dd></div>
           <div><dt tabindex="0" title="Video memory temperature">VRAM°</dt><dd id="gpuVt">--</dd></div>
+          <div><dt tabindex="0" title="GPU fan speed">FAN</dt><dd id="gpuFan">--</dd></div>
+          <div><dt tabindex="0" title="GPU board power draw in watts">POWER</dt><dd id="gpuPower">--</dd></div>
+        </dl>
+        <dl>
+          <div><dt tabindex="0" title="GPU core clock">CLOCK</dt><dd id="gpuClock">--</dd></div>
           <div><dt tabindex="0" title="Video memory clock">MEM CLK</dt><dd id="gpuMem">--</dd></div>
           <div><dt tabindex="0" title="Data the GPU receives from the system over the PCIe bus">PCIE RX</dt><dd id="gpuRx">--</dd></div>
           <div><dt tabindex="0" title="Data the GPU sends to the system over the PCIe bus">PCIE TX</dt><dd id="gpuTx">--</dd></div>
         </dl>
       </section>
 
-      <section class="panel mini yellow"><div class="ph"><h2 class="ptit">RAM</h2></div>
+      <section class="panel mini"><div class="ph"><h2 class="ptit">RAM</h2></div>
         <div class="vrow"><div class="v" id="ramV">--</div><span class="tag ok" id="ramTag" title="Memory use status">--</span></div><div class="meter"><i id="ramBar"></i></div><div class="dim" id="ramSub"></div></section>
-      <section class="panel mini orange"><div class="ph"><h2 class="ptit">VRAM</h2></div>
+      <section class="panel mini"><div class="ph"><h2 class="ptit">VRAM</h2></div>
         <div class="vrow"><div class="v" id="vramV">--</div><span class="tag ok" id="vramTag" title="Video memory use status">--</span></div><div class="meter"><i id="vramBar"></i></div><div class="dim" id="vramSub"></div></section>
-      <section class="panel mini green span2"><div class="ph"><h2 class="ptit">BATTERY</h2></div>
+      <section class="panel mini span2"><div class="ph"><h2 class="ptit">BATTERY</h2></div>
         <div class="vrow"><div class="v" id="batV">--</div><span class="tag ok" id="batTag" title="Battery level status">--</span></div><div class="meter"><i id="batBar"></i></div>
         <div class="dim" id="batSub"></div><div class="dim" id="batRate"></div></section>
 
-      <section class="panel mini cyan span2"><div class="ph"><h2 class="ptit">STORAGE</h2></div>
-        <div id="storage" class="disks"></div></section>
-      <section class="panel mini pinkb span2"><div class="ph"><h2 class="ptit">SYSTEM LOG</h2></div>
+      <section class="panel mini span2 stack"><div class="ph"><h2 class="ptit">STORAGE</h2></div>
+        <div id="storage" class="disks" role="table" aria-label="Drives"></div></section>
+      <section class="panel mini span2 stack"><div class="ph"><h2 class="ptit">SYSTEM LOG</h2></div>
         <div id="log" class="log"></div></section>
-      <section class="panel mini yellow wide" id="favPanel" hidden><div class="ph"><h2 class="ptit">FAVORITES</h2><span class="dim">pin sensors with the star in the Detailed tab</span></div>
+      <section class="panel mini wide" id="favPanel" hidden><div class="ph"><h2 class="ptit">FAVORITES</h2><span class="dim">pin sensors with the star in the Detailed tab</span></div>
         <div id="favList" class="favs"></div></section>
     </main>
     <section id="detail" role="tabpanel" aria-labelledby="tabDetail" hidden>
@@ -142,27 +144,29 @@
       <div id="dtree"></div>
     </section>
     <section id="insightsTab" role="tabpanel" aria-labelledby="tabInsights" hidden>
+      <div class="seg" id="insSecSeg" role="group" aria-label="Section of Insights"><span class="seglab">SECTION</span>
+        <button type="button" data-sec="procs">PROGRAMS</button><button type="button" data-sec="power">POWER</button><button type="button" data-sec="net">NETWORK</button><button type="button" data-sec="disks">STORAGE</button><button type="button" data-sec="session">SESSION</button></div>
       <div class="insgrid">
-        <section class="panel mini cyan wide">
+        <section class="panel mini wide" data-sec="procs">
           <div class="ph"><h2 class="ptit">TOP PROGRAMS</h2><span class="dim" id="insProcNote"></span></div>
           <div class="seg" id="insProcSeg" role="group" aria-label="Rank programs by"><span class="seglab">RANK BY</span>
             <button type="button" data-k="cpu" aria-pressed="true" class="on">CPU</button><button type="button" data-k="memMB" aria-pressed="false">MEMORY</button><button type="button" data-k="gpu" aria-pressed="false">GPU</button></div>
           <ol id="insProcs" class="proclist" aria-live="off"></ol>
-          <p class="note">Programs with several processes, such as a browser, are added together. This list is measured only while this tab is open.</p>
+          <p class="foot">A program's processes are added together. Measured only while this tab is open.</p>
         </section>
-        <section class="panel mini yellow">
+        <section class="panel mini" data-sec="power">
           <div class="ph"><h2 class="ptit">POWER</h2></div>
           <div class="bigrow"><span class="bignum" id="insWatts">--</span><span class="unit">W</span></div>
-          <p class="note" id="insWattsNote"></p>
           <dl class="kv" id="insEnergy"></dl>
           <p class="more"><button type="button" id="insTariff" class="act" hidden>SET ELECTRICITY PRICE</button></p>
+          <p class="foot" id="insWattsNote"></p>
         </section>
-        <section class="panel mini pinkb">
+        <section class="panel mini" data-sec="power">
           <div class="ph"><h2 class="ptit">GPU LIMITS</h2><span class="dim" id="insLimitState"></span></div>
-          <p class="note" id="insLimitNow"></p>
+          <p class="note lead" id="insLimitNow"></p>
           <div class="systable" id="insLimits" role="table"></div>
         </section>
-        <section class="panel mini yellow wide">
+        <section class="panel mini wide" data-sec="power">
           <div class="ph"><h2 class="ptit">POWER LIMITS</h2><span class="dim" id="insPLMode"></span></div>
           <div class="plgrid">
             <div>
@@ -174,14 +178,15 @@
               <div class="systable" id="insPLModes" role="table"></div>
             </div>
           </div>
-          <p class="note" id="insPLNote"></p>
+          <p class="foot" id="insPLNote"></p>
         </section>
-        <section class="panel mini cyan wide">
+        <section class="panel mini wide" data-sec="net">
           <div class="ph"><h2 class="ptit">NETWORK</h2><span class="dim" id="insNetVerdict"></span></div>
+          <p class="note lead" id="insNetNote"></p>
           <div class="netgrid">
             <div class="netspeed">
               <div class="netnow"><span>DOWNLOAD <b id="insDown">--</b></span><span>UPLOAD <b id="insUp">--</b></span></div>
-              <canvas id="insNetChart" height="96" role="img" aria-label="Download and upload speed, last 5 minutes"></canvas>
+              <canvas id="insNetChart" height="96" role="img" aria-label="Download and upload speed"></canvas>
               <div class="cap" id="insNetCap"></div>
             </div>
             <div class="netinfo">
@@ -191,22 +196,22 @@
               <div class="systable" id="insPing" role="table"></div>
             </div>
           </div>
-          <p class="note" id="insNetNote"></p>
           <p class="more"><button type="button" id="insNetMask" class="act"></button></p>
         </section>
-        <section class="panel mini cyan wide">
+        <section class="panel mini wide" data-sec="disks">
           <div class="ph"><h2 class="ptit">STORAGE</h2><span class="dim" id="insDiskState"></span></div>
-          <div class="drvgrid" id="insDrives"></div>
-          <p class="note">Wear and totals come from each drive's own health report (SMART), which counts in whole gigabytes. Life left is the drive's estimate, not a guarantee. "Today" counts from the first reading the app took today.</p>
+          <div id="insDrives"></div>
+          <p class="foot">From each drive's SMART report, in whole gigabytes. Life left is the drive's estimate, not a guarantee. "Today" starts at the app's first reading today.</p>
           <h3 class="sub">PROGRAMS USING THE DRIVES NOW</h3>
           <div class="systable" id="insDiskProcs" role="table"></div>
-          <p class="note">Only data that really goes to or from a drive is counted, and only while this tab is open; the totals start when you open it. Windows saves much of what programs write a little later, and that part is listed under System.</p>
+          <p class="more"><button type="button" id="insDiskMore" class="act" hidden></button></p>
+          <p class="foot">Counts only data that reaches a drive, since this tab was opened. What Windows saves later is listed under System.</p>
         </section>
-        <section class="panel mini green wide">
+        <section class="panel mini wide" data-sec="session">
           <div class="ph"><h2 class="ptit">THIS SESSION</h2><span class="dim" id="insSessionLen"></span></div>
           <div class="systable" id="insStats" role="table"></div>
           <p class="more"><button type="button" id="insReset" class="act">RESET SESSION</button></p>
-          <p class="note">A session starts when the app opens. Min, average and max are kept while the window is in the tray too.</p>
+          <p class="foot">A session starts when the app opens and keeps counting in the tray.</p>
         </section>
       </div>
     </section>
@@ -222,14 +227,14 @@
     </section>
     <section id="diagTab" role="tabpanel" aria-labelledby="tabDiag" hidden>
       <div class="insgrid">
-        <section class="panel mini pinkb wide">
+        <section class="panel mini wide">
           <div class="ph"><h2 class="ptit">HEAT HISTORY</h2><span class="dim" id="diagHeatState"></span></div>
-          <p class="note" id="diagHeatSum"></p>
+          <p class="note lead" id="diagHeatSum"></p>
           <div class="systable" id="diagHeat" role="table"></div>
           <p class="more"><button type="button" id="diagHeatMore" class="act" hidden></button> <button type="button" id="diagHeatClear" class="act" hidden>CLEAR HISTORY</button></p>
-          <p class="note">An entry is added when a temperature stays at or above its limit for the alert delay set in Settings, also while notifications are off. It is recorded only while the app runs, in the window or in the tray, and the newest 500 entries are kept.</p>
+          <p class="foot">An entry is added when a temperature stays at or above its limit for the alert delay set in Settings, also while notifications are off. It is recorded only while the app runs, in the window or in the tray, and the newest 500 entries are kept.</p>
         </section>
-        <section class="panel mini yellow wide">
+        <section class="panel mini wide">
           <div class="ph"><h2 class="ptit">WINDOWS PROBLEMS</h2><span class="dim" id="diagEvState"></span></div>
           <div class="diagbar">
             <label>Period <select id="diagEvDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
@@ -241,9 +246,9 @@
           <h3 class="sub" id="diagProgTitle" hidden>PROGRAMS THAT CRASHED OR STOPPED RESPONDING</h3>
           <div class="systable" id="diagPrograms" role="table"></div>
           <p class="more"><button type="button" id="diagProgMore" class="act" hidden></button></p>
-          <p class="note">This comes from the Windows Event Log. A few entries over some weeks are common. Repeated blue screens, hardware errors or drive errors are a reason to back up your files and check the laptop. A shutdown without warning is dated at the next start.</p>
+          <p class="foot">This comes from the Windows Event Log. A few entries over some weeks are common. Repeated blue screens, hardware errors or drive errors are a reason to back up your files and check the laptop. A shutdown without warning is dated at the next start.</p>
         </section>
-        <section class="panel mini cyan wide">
+        <section class="panel mini wide">
           <div class="ph"><h2 class="ptit">EXPORT SENSOR HISTORY</h2><span class="dim" id="diagKept"></span></div>
           <div class="diagbar">
             <label>Time range <select id="diagRange"><option value="0">Everything kept</option><option value="3600">Last hour</option><option value="600">Last 10 minutes</option></select></label>
@@ -253,36 +258,37 @@
           </div>
           <p class="note" id="diagExportNote"></p>
           <p class="note" id="diagCsvMsg" role="status"></p>
-          <p class="note">The app keeps one reading per second for the last 6 hours while it runs, and quitting it clears them. The file goes to your Downloads folder. If Excel puts everything in one column, choose the other format.</p>
+          <p class="foot">The app keeps one reading per second for the last 6 hours while it runs, and quitting it clears them. The file goes to your Downloads folder. If Excel puts everything in one column, choose the other format.</p>
         </section>
       </div>
     </section>
     <section id="careTab" role="tabpanel" aria-labelledby="tabCare" hidden>
       <div class="insgrid">
-        <section class="panel mini yellow wide">
+        <section class="panel mini wide">
           <div class="ph"><h2 class="ptit">FOR THIS LAPTOP NOW</h2><span class="dim" id="careState"></span></div>
           <ul class="advice" id="careNow"></ul>
           <p class="note warn" id="careMsg" role="status"></p>
-          <p class="note">Based on the current readings and the heat history. This is general advice, not a diagnosis; the guide for your model comes first.</p>
+          <p class="foot">Based on the current readings and the heat history. This is general advice, not a diagnosis; the guide for your model comes first.</p>
         </section>
-        <div class="caregrid wide" id="careTopics"></div>
-        <p class="note wide">The tips are short summaries of the pages they link to, and some of those pages cover other Lenovo models. <span id="careChecked"></span>. LOQ Monitor is not affiliated with the publishers.</p>
+        <div class="seg wide" id="careSeg" role="group" aria-label="Care topic"><span class="seglab">TOPIC</span></div>
+        <div class="wide" id="careTopics"></div>
+        <p class="foot wide">The tips are short summaries of the pages they link to, and some of those pages cover other Lenovo models. <span id="careChecked"></span>. LOQ Monitor is not affiliated with the publishers.</p>
       </div>
     </section>
     <section id="overlayTab" role="tabpanel" aria-labelledby="tabOverlay" hidden>
       <div class="ovwrap">
         <div class="ovcol">
-          <section class="panel mini cyan">
+          <section class="panel mini">
             <div class="ph"><h2 class="ptit">GAME OVERLAY</h2><span class="dim" id="ovState">Hidden</span></div>
-            <p class="note">A small see-through panel that sits on top of your game and shows the readings you choose. Clicks pass through it to the game.</p>
+            <p class="note dim">A small see-through panel that sits on top of your game and shows the readings you choose. Clicks pass through it to the game.</p>
             <div class="ovrow">
               <button id="ovToggle" class="act" aria-pressed="false">SHOW OVERLAY</button>
               <span class="keyrow">Hotkey <kbd id="ovKey">Ctrl+Shift+O</kbd> <button id="ovKeyBtn" class="act ghost">CHANGE</button></span>
             </div>
             <p class="note" id="ovMsg" role="status"></p>
-            <p class="note warn">It shows over games in windowed or borderless fullscreen mode. It cannot draw over a game in exclusive fullscreen. FPS comes from the game that has the focus, and shows only while the overlay is on.</p>
+            <p class="foot">It shows over games in windowed or borderless fullscreen mode. It cannot draw over a game in exclusive fullscreen. FPS comes from the game that has the focus, and shows only while the overlay is on.</p>
           </section>
-          <section class="panel mini yellow">
+          <section class="panel mini">
             <div class="ph"><h2 class="ptit">WHAT TO SHOW</h2><span class="dim" id="ovCount"></span></div>
             <div class="presets" id="ovPresets"><span class="seglab">PRESET</span>
               <button data-p="minimal">MINIMAL</button><button data-p="gaming">GAMING</button><button data-p="full">FULL</button><button data-p="none">CLEAR</button><button type="button" id="ovUndo" hidden>UNDO</button></div>
@@ -292,12 +298,12 @@
           </section>
         </div>
         <aside class="ovcol ovside">
-          <section class="panel mini green">
+          <section class="panel mini">
             <div class="ph"><h2 class="ptit">PREVIEW</h2><span class="dim">Live</span></div>
             <div id="ovStage" class="stage" data-theme="dark"><div id="ovPreview" class="ov"></div></div>
-            <p class="note">Shows how the overlay will look.</p>
+            <p class="note dim">Shows how the overlay will look.</p>
           </section>
-          <section class="panel mini pinkb">
+          <section class="panel mini">
             <div class="ph"><h2 class="ptit">APPEARANCE</h2><span class="dim">Changes show in the preview</span></div>
             <div class="ovform">
               <h3 class="sub first">PLACEMENT</h3>
@@ -353,7 +359,7 @@
       <p class="more"><span id="updVersion" class="dim"></span> <button type="button" id="updCheck">CHECK NOW</button></p>
       <p class="note" id="updMsg" role="status"></p>
       <p class="err" id="cfgErr" role="status"></p>
-      <p class="note">Changes are saved as you make them.</p>
+      <p class="note dim">Changes are saved as you make them.</p>
       <div class="btns"><button type="button" id="cfgReset" title="Restore the temperature limits and the alert delay">RESET LIMITS</button><button type="submit" class="go">CLOSE</button></div>
     </form>
   </dialog>

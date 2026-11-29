@@ -115,15 +115,15 @@ function caption(el, series, canvas, name) {
   canvas.setAttribute("aria-label", `${name} temperature history, ${el.textContent.replace(/\u00B0/g, " degrees")}`);
 }
 function drawAll() {
-  drawChart($("cpuChart"), hist.cpu, css("--accent-primary"));
+  drawChart($("cpuChart"), hist.cpu, css("--accent-secondary"));
   drawChart($("gpuChart"), hist.gpu, css("--accent-secondary"));
   caption($("cpuCap"), hist.cpu, $("cpuChart"), "CPU"); caption($("gpuCap"), hist.gpu, $("gpuChart"), "GPU");
 }
-document.querySelectorAll(".seg button").forEach((b) => {
+document.querySelectorAll("#rangeSeg button").forEach((b) => {
   b.classList.toggle("on", +b.dataset.r === range); b.setAttribute("aria-pressed", String(+b.dataset.r === range));
   b.onclick = () => {
     range = +b.dataset.r; store.set("range", String(range));
-    document.querySelectorAll(".seg button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+    document.querySelectorAll("#rangeSeg button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
     drawAll();
   };
 });
@@ -140,16 +140,16 @@ function logLines(s) {
   const out = [];
   const add = (level, msg) => out.push([level === "hot" ? "CRIT" : "WARN", msg]);
   const cpu = of("cpu"), gpu = of("gpu"), spot = of("hotspot");
-  if (cpu) add(cpu.level, `cpu.temp ${tdeg(cpu.value)}${cpu.level === "hot" ? ", near thermal limit" : ""}`);
-  if (spot) add(spot.level, `gpu.hotspot ${tdeg(spot.value)}`);
-  else if (gpu) add(gpu.level, `gpu.temp ${tdeg(gpu.value)}`);
-  for (const part of ["vram", "ram"]) { const f = of(part); if (f?.level === "hot") add(f.level, `${part} ${fmt(f.value)}% used`); }
-  const DRIVE = { temp: (f) => tdeg(f.value), fill: (f) => `${fmt(f.value)}% full`, life: (f) => `${fmt(f.value)}% life left`, spare: () => "spare blocks low" };
-  for (const f of found) if (f.part === "drive") add(f.level, `ssd ${f.name} ${DRIVE[f.kind](f)}`);
+  if (cpu) add(cpu.level, `CPU temperature ${tdeg(cpu.value)}${cpu.level === "hot" ? ", near thermal limit" : ""}`);
+  if (spot) add(spot.level, `GPU hotspot ${tdeg(spot.value)}`);
+  else if (gpu) add(gpu.level, `GPU temperature ${tdeg(gpu.value)}`);
+  for (const part of ["vram", "ram"]) { const f = of(part); if (f?.level === "hot") add(f.level, `${part === "ram" ? "RAM" : "Video memory"} ${fmt(f.value)}% used`); }
+  const DRIVE = { temp: (f) => `is at ${tdeg(f.value)}`, fill: (f) => `is ${fmt(f.value)}% full`, life: (f) => `has ${fmt(f.value)}% life left`, spare: () => "is low on spare blocks" };
+  for (const f of found) if (f.part === "drive") add(f.level, `${f.name} ${DRIVE[f.kind](f)}`);
   const bat = of("battery");
-  if (bat) add(bat.level, `battery ${fmt(bat.value)}%`);
-  if (!out.length) out.push(["OK", "all sensors within normal range"]);
-  if (s.hardware?.some((h) => h.type === "Lenovo")) out.push(["INFO", "ec.wmi link established"]);   // only when the Lenovo controller answers
+  if (bat) add(bat.level, `Battery at ${fmt(bat.value)}%`);
+  if (!out.length) out.push(["OK", "All sensors are within the normal range"]);
+  if (s.hardware?.some((h) => h.type === "Lenovo")) out.push(["INFO", "Lenovo controller connected"]);   // only when the Lenovo controller answers
   return out;
 }
 
@@ -204,7 +204,7 @@ function draw(s) {
   setBig("vramV", fmt(gpu.vramUsedMB / 1024, 1), `/ ${fmt(gpu.vramTotalMB / 1024, 1)} GB`);
   const vp = Rules.vramPct(gpu), vs = Rules.capacity(vp);
   setMeter("vramBar", vp, vs); setChip($("vramTag"), vs, CAP_LABEL);
-  $("vramSub").textContent = `free ${fmt((gpu.vramTotalMB - gpu.vramUsedMB) / 1024, 1)} GB · ${fmt(gpu.memClockMHz)} MHz`;
+  $("vramSub").textContent = `free\u00a0${fmt((gpu.vramTotalMB - gpu.vramUsedMB) / 1024, 1)}\u00a0GB · ${fmt(gpu.memClockMHz)}\u00a0MHz`;
 
   // Battery
   const b = s.battery;
@@ -221,7 +221,7 @@ function draw(s) {
   }
 
   // Storage
-  $("storage").replaceChildren(...Rules.drives(s).map(diskCard));
+  $("storage").replaceChildren(diskHead(), ...Rules.drives(s).map(diskRow));
 
   renderFavs(s);
 
@@ -234,23 +234,32 @@ function draw(s) {
   }));
 }
 
-function diskCard(d) {
-  const el = document.createElement("div"); el.className = "disk";
-  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const hd = mk("div", "hd");
-  const n = mk("span", "n", d.name.replace(/\s*(SSD|\d+GB)\s*/g, " ").trim()); n.title = d.name;
-  hd.append(n, mk("span", "t " + Rules.driveTemp(d.temp, d.tempWarn), tdeg(d.temp)));
+/** One row of the drive table. Its meter shows how full the drive is. */
+function diskCells(row, role, cells) {
+  row.setAttribute("role", "row");
+  cells.forEach((c) => c.setAttribute("role", role));
+  row.append(...cells);
+  return row;
+}
+const cell = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
+function diskHead() {
+  const row = cell("div", "disk head", "");
+  return diskCells(row, "columnheader", ["DRIVE", "USED", "LIFE", "TEMP", "R/W MB/s"].map((t) => cell("span", "", t)));
+}
+function diskRow(d) {
+  const level = (l) => (l === "ok" ? "" : l);
+  const n = cell("span", "n", d.name.replace(/\s*(SSD|\d+GB)\s*/g, " ").trim()); n.title = d.name;
   const us = Rules.driveFill(d.fill);
-  const meter = mk("div", "meter st-" + us); const bar = document.createElement("i");
-  bar.style.transform = `scaleX(${Math.min(100, d.fill ?? 0) / 100})`; meter.append(bar);
-  const line = (label, valueEl, chip) => { const l = mk("div", "ln"); const lab = mk("span", null, label); if (chip) lab.append(chip); l.append(lab, valueEl); return l; };
-  const lifeLevel = Rules.driveLife(d.life), full = Rules.driveIssues(d).some((x) => x.kind === "fill");
-  const life = mk("b", lifeLevel === "ok" ? "" : lifeLevel, fmt(d.life) + "%");
-  const used = mk("b", full ? "warn" : "", fmt(d.fill) + "%");
-  const io = mk("b", "", `${fmt(d.readMBs, 1)} / ${fmt(d.writeMBs, 1)} MB/s`);
-  const usedChip = us === "ok" ? null : mk("span", "tag " + us, CAP_LABEL[us]);
-  el.append(hd, meter, line("USED", used, usedChip), line("LIFE LEFT", life), line("R / W", io));
-  return el;
+  const pct = (v) => (v == null ? "--" : fmt(v) + "%");
+  const row = diskCells(cell("div", "disk", ""), "cell", [n,
+    cell("b", level(us), pct(d.fill)),
+    cell("b", level(Rules.driveLife(d.life)), pct(d.life)),
+    cell("b", level(Rules.driveTemp(d.temp, d.tempWarn)), tdeg(d.temp)),
+    cell("b", "", `${fmt(d.readMBs, 1)} / ${fmt(d.writeMBs, 1)}`)]);
+  const meter = cell("div", "meter st-" + us, ""), bar = document.createElement("i");
+  meter.setAttribute("aria-hidden", "true");
+  bar.style.transform = `scaleX(${Math.min(100, d.fill ?? 0) / 100})`; meter.append(bar); row.append(meter);
+  return row;
 }
 
 /** Hours as a short phrase: "35 min", "1 h 05 min". */

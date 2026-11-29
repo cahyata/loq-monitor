@@ -11,6 +11,8 @@
 (() => {
   let active = false, last = null, procKey = store.get("insproc", "cpu");
   let prevAt = 0;
+  const DISK_SHOWN = 5;
+  let allDisk = false;
 
   /** One bucket of statistics per measured value. */
   const bucket = () => ({ min: Infinity, max: -Infinity, sum: 0, n: 0 });
@@ -157,9 +159,9 @@
     // Only the limits that happened are listed, so the table is not a wall of zeros.
     const hit = Rules.GPU_LIMITS.filter((l) => (sess.limitSec[l.bit] ?? 0) > 0 || (day.limitSec[l.bit] ?? 0) > 0);
     const wrap = $("insLimits");
-    wrap.replaceChildren(row(["LIMIT", "THIS SESSION", "TODAY"], true),
-      ...(hit.length ? hit.map((l) => { const x = row([l.name, clock(sess.limitSec[l.bit] ?? 0), clock(day.limitSec[l.bit] ?? 0)]); x.title = l.text; return x; })
-                     : [el("p", "note", "No limit has held the GPU back so far today.")]));
+    wrap.replaceChildren(...(hit.length
+      ? [row(["LIMIT", "THIS SESSION", "TODAY"], true), ...hit.map((l) => { const x = row([l.name, clock(sess.limitSec[l.bit] ?? 0), clock(day.limitSec[l.bit] ?? 0)]); x.title = l.text; return x; })]
+      : [el("p", "note dim", "No limit has held the GPU back so far today.")]));
   }
 
   /* ---- power limits card ---- */
@@ -210,9 +212,24 @@
         row(["GPU base", ...W("gpuBaseW")]), row(["GPU boost", ...W("gpuBoostW")]));
     } else wrap.replaceChildren(el("p", "note", modes ? "This laptop does not list limits per mode." : "Reading..."));
 
-    $("insPLNote").textContent = "These limits come from the laptop firmware (CPU) and the NVIDIA driver (GPU). LOQ Monitor only reads them. Change the power mode with Fn+Q or in Lenovo Vantage. When power sits at its limit the chip is held back, which is normal under heavy load."
+    $("insPLNote").textContent = "Read from the firmware (CPU) and the NVIDIA driver (GPU). Change the mode with Fn+Q or Lenovo Vantage. Reaching a limit is normal under heavy load."
       + (Rules.powerMode(s.powerMode) === "Custom" ? " Custom mode uses your own values, so the table shows only the defaults of the other modes." : "");
   }
+
+  /* ---- one section at a time ---- */
+  const SECTIONS = ["procs", "power", "net", "disks", "session"];
+  const sectionButtons = [...$("insSecSeg").querySelectorAll("button")];
+  function showSection(name) {
+    for (const panel of document.querySelectorAll("#insightsTab .insgrid > [data-sec]")) panel.hidden = panel.dataset.sec !== name;
+    for (const b of sectionButtons) { const on = b.dataset.sec === name; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+  }
+  for (const b of sectionButtons) b.onclick = () => {
+    store.set("inssec", b.dataset.sec); showSection(b.dataset.sec);
+    $("scroller").scrollTop = 0;
+    paint();   // the network chart has no width until its section shows
+  };
+  const saved = store.get("inssec", SECTIONS[0]);
+  showSection(SECTIONS.includes(saved) ? saved : SECTIONS[0]);
 
   /* ---- network card ---- */
   let netMask = store.get("insmask", "on") === "on";
@@ -238,7 +255,7 @@
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     const cs = getComputedStyle(document.documentElement);
-    const cyan = cs.getPropertyValue("--accent-secondary").trim(), pink = cs.getPropertyValue("--accent-primary").trim(), grid = cs.getPropertyValue("--divider").trim(), muted = cs.getPropertyValue("--text-muted").trim();
+    const cyan = cs.getPropertyValue("--accent-secondary").trim(), grid = cs.getPropertyValue("--divider").trim(), muted = cs.getPropertyValue("--text-muted").trim();
     const peak = Math.max(1e5, ...netHist.map((p) => Math.max(p.down, p.up)));
     const top = niceTop(peak);
     const L = 58, R = 4, T = 8, B = 4, pw = w - L - R, ph = h - T - B;
@@ -248,9 +265,11 @@
       g.strokeStyle = grid; g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke();
       g.fillStyle = muted; g.fillText(rate(top * f), 0, Math.min(h - 6, Math.max(8, y)));
     }
-    const x = (i) => L + (pw * i) / (NET_KEEP - 1), y = (v) => T + ph * (1 - Math.min(1, v / top));
-    const off = NET_KEEP - netHist.length;
-    for (const [key, color, fill] of [["up", pink, false], ["down", cyan, true]]) {
+    // The width stands for the readings kept so far, at least a minute, so a new chart is not mostly empty.
+    const span = Math.min(NET_KEEP, Math.max(60, netHist.length));
+    const x = (i) => L + (pw * i) / (span - 1), y = (v) => T + ph * (1 - Math.min(1, v / top));
+    const off = span - netHist.length;
+    for (const [key, color, fill] of [["up", muted, false], ["down", cyan, true]]) {
       if (!netHist.length) break;
       g.beginPath();
       netHist.forEach((p, i) => (i ? g.lineTo(x(i + off), y(p[key])) : g.moveTo(x(i + off), y(p[key]))));
@@ -312,7 +331,7 @@
     const rows = [row(["TARGET", "NOW", "AVERAGE", "JITTER", "LOSS"], true), line("Router" + (netMask ? "" : " " + (n.gateway?.ip ?? "")), n.gateway)];
     if (n.dns && n.dns.ip !== n.gateway?.ip) rows.push(line("DNS" + (netMask ? "" : " " + n.dns.ip), n.dns));
     ping.replaceChildren(...rows.filter(Boolean));
-    if (n.dns && n.dns.ip === n.gateway?.ip) ping.append(el("p", "note", "The DNS server is the router, so one measurement covers both."));
+    if (n.dns && n.dns.ip === n.gateway?.ip) ping.append(el("p", "note dim", "The DNS server is the router, so one measurement covers both."));
   }
 
   /* ---- storage card ---- */
@@ -330,34 +349,60 @@
     return { level, label };
   }
 
-  function driveBox(d) {
+  /** The head of a drive's column: its name, its state and the life it has left. */
+  function driveHead(d) {
     const box = el("div", "drv"), head = el("div", "drvhead"), state = driveState(d);
     const name = el("h3", "drvname", d.name); name.title = d.name;
     head.append(name, el("span", "dim " + state.level, state.label));
-    const life = el("div", "drvlife"); life.append(el("span", "bignum", d.life == null ? "--" : d.life.toFixed(0)), el("span", "unit", "% life left"));
-    const track = el("div", "ltrack"), fill = el("i"); fill.className = state.level;
-    fill.style.transform = `scaleX(${d.life == null ? 0 : Math.max(0, Math.min(1, d.life / 100))})`; track.append(fill);
-    const since = (base) => (d.written == null || base == null ? "--" : bytes(Math.max(0, d.written - base)));
-    const dl = el("dl", "kv");
-    const item = (label, value) => dl.append(el("dt", null, label), el("dd", null, value));
-    item("Written in total", bytes(d.written));
-    item("Read in total", bytes(d.read));
-    item("Written this session", since(sess.disk[d.key]));
-    item("Written today", since(day.disk[d.key]));
-    item("Powered on", d.hours == null ? "--" : Math.round(d.hours).toLocaleString("en-US") + " h");
-    item("Power cycles", d.cycles == null ? "--" : Math.round(d.cycles).toLocaleString("en-US"));
-    item("Spare blocks", d.spare == null ? "--" : d.spare.toFixed(0) + " %" + (d.spareMin == null ? "" : " (warns at " + d.spareMin.toFixed(0) + " %)"));
-    item("Temperature", d.temp == null ? "--" : tf(d.temp) + deg() + (d.tempWarn == null ? "" : " (warns at " + tf(d.tempWarn) + deg() + ")"));
-    box.append(head, life, track, dl);
+    box.append(head);
+    if (d.life == null) box.append(el("p", "note dim", "This drive does not report how much life it has left."));
+    else {
+      const life = el("div", "drvlife"); life.append(el("span", "bignum " + state.level, d.life.toFixed(0)), el("span", "unit", "% life left"));
+      const track = el("div", "ltrack"), fill = el("i"); fill.className = state.level;
+      fill.style.transform = `scaleX(${Math.max(0, Math.min(1, d.life / 100))})`; track.append(fill);
+      box.append(life, track);
+    }
     return box;
+  }
+
+  /** The drives side by side, so each reading is named once. A reading no drive reports is left out. */
+  function driveTable(list) {
+    const total = (gb) => (gb == null ? null : bytes(gb));
+    const since = (d, base) => (d.written == null || base == null ? null : bytes(Math.max(0, d.written - base)));
+    const count = (v, unit = "") => (v == null ? null : Math.round(v).toLocaleString("en-US") + unit);
+    const groups = [
+      ["DATA", [["Written in total", (d) => total(d.written)], ["Written this session", (d) => since(d, sess.disk[d.key])],
+        ["Written today", (d) => since(d, day.disk[d.key])], ["Read in total", (d) => total(d.read)]]],
+      ["CONDITION", [
+        ["Temperature", (d) => (d.temp == null ? null : tf(d.temp) + deg() + (d.tempWarn == null ? "" : " (warns at " + tf(d.tempWarn) + deg() + ")"))],
+        ["Spare blocks", (d) => (d.spare == null ? null : d.spare.toFixed(0) + " %" + (d.spareMin == null ? "" : " (warns at " + d.spareMin.toFixed(0) + " %)"))]]],
+      ["AGE", [["Powered on", (d) => count(d.hours, " h")], ["Power cycles", (d) => count(d.cycles)]]],
+    ];
+    const table = el("div", "drvtable"); table.setAttribute("role", "table"); table.setAttribute("aria-label", "Drive health");
+    table.style.setProperty("--drives", String(list.length));
+    const line = (cls, cells) => {
+      const r = el("div", "drvrow " + cls); r.setAttribute("role", "row");
+      cells.forEach(([role, node]) => { node.setAttribute("role", role); r.append(node); });
+      table.append(r);
+    };
+    line("head", [["columnheader", el("span")], ...list.map((d) => ["columnheader", driveHead(d)])]);
+    for (const [title, readings] of groups) {
+      const known = readings.map(([label, of]) => [label, list.map(of)]).filter(([, values]) => values.some((v) => v != null));
+      if (!known.length) continue;
+      line("group", [["rowheader", el("h4", null, title)]]);
+      for (const [label, values] of known)
+        line("", [["rowheader", el("span", "drvlabel", label)], ...values.map((v) => ["cell", el("span", "drvval", v ?? "--")])]);
+    }
+    return table;
   }
 
   function paintStorage(s) {
     const list = Rules.drives(s);
     $("insDiskState").textContent = list.length ? list.length + (list.length === 1 ? " drive" : " drives") : "";
-    $("insDrives").replaceChildren(...(list.length ? list.map(driveBox) : [el("p", "note", "No drive reports its health.")]));
+    $("insDrives").replaceChildren(list.length ? driveTable(list) : el("p", "note", "No drive reports its health."));
 
-    const wrap = $("insDiskProcs"), rows = s.processes?.disk;
+    const wrap = $("insDiskProcs"), rows = s.processes?.disk, more = $("insDiskMore");
+    more.hidden = !(rows?.length > DISK_SHOWN);
     if (s.processes && rows === null) { wrap.replaceChildren(el("p", "note", "Windows did not allow measuring disk activity. The sensor service needs administrator rights.")); return; }
     if (!rows) {
       wrap.replaceChildren(el("p", "note", Link.overdue("procs") ? "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install." : "Measuring... the first numbers appear in a few seconds."));
@@ -365,8 +410,9 @@
     }
     const line = (cells, head) => { const x = row(cells, head); x.classList.add("diskrow"); return x; };
     wrap.replaceChildren(line(["PROGRAM", "READING", "WRITING", "READ TOTAL", "WRITTEN TOTAL"], true),
-      ...(rows.length ? rows.map((r) => line([r.name + (r.count > 1 ? "  ×" + r.count : ""), speed(r.readMBs), speed(r.writeMBs), moved(r.readMB), moved(r.writtenMB)]))
+      ...(rows.length ? rows.slice(0, allDisk ? rows.length : DISK_SHOWN).map((r) => line([r.name + (r.count > 1 ? "  ×" + r.count : ""), speed(r.readMBs), speed(r.writeMBs), moved(r.readMB), moved(r.writtenMB)]))
                       : [el("p", "note", "No program is reading or writing a drive right now.")]));
+    if (!more.hidden) more.textContent = allDisk ? "SHOW FEWER PROGRAMS" : `SHOW ALL ${rows.length} PROGRAMS`;
   }
 
   function paintStats() {
@@ -394,6 +440,7 @@
   };
   document.querySelectorAll("#insProcSeg button").forEach((b) => { b.onclick = () => setKey(b.dataset.k); });
   setKey(procKey in FORMATS ? procKey : "cpu");
+  $("insDiskMore").onclick = () => { allDisk = !allDisk; if (last) paintStorage(last); };
   $("insNetMask").onclick = () => { netMask = !netMask; store.set("insmask", netMask ? "on" : "off"); if (last) paintNetwork(last); };
   confirmTwice($("insReset"), "CLICK AGAIN TO RESET", () => { sess = fresh(); if (last) { markDrives(last); paint(); } });
   $("insTariff").onclick = () => $("btnSettings").click();
