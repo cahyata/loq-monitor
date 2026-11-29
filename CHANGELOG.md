@@ -8,6 +8,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 - Top programs can rank by disk: the five programs moving the most data to and from the drives now, with reading and writing in the tooltip.
 
+### Fixed
+
+- When Windows refuses to measure disk activity, Insights says that the service needs administrator rights. It blamed an older sensor service before.
+
 ### Changed
 
 - Every page has a clearer order: larger card titles, quieter sub headings, and long explanations set below the data in small muted text.

@@ -3,6 +3,8 @@
 // Copyright (c) 2026 cahyata
 
 // The records the service serializes. They define the schema the app reads.
+using System.Text.Json.Serialization;
+
 
 record Snapshot(long Ts, CpuInfo Cpu, GpuInfo Gpu, RamInfo Ram, StorageInfo[] Storage, BatteryInfo? Battery, int? PowerMode, List<HwInfo> Hardware, FpsInfo? Fps = null, ProcessInfo? Processes = null, NetworkInfo? Network = null, PowerLimits? Limits = null);
 record HwInfo(string Name, string Type, SensorInfo[] Sensors);
@@ -22,7 +24,12 @@ record FpsInfo(string? Process, float? Fps, float? FrameMs, float? Low1Fps);
 record ProcRow(string Name, int Count, float Value);
 /// <summary>Data a program moves to and from the drives now (MB/s) and since the list was opened (MB).</summary>
 record DiskRow(string Name, int Count, float ReadMBs, float WriteMBs, double ReadMB, double WrittenMB);
-record ProcessInfo(ProcRow[] Cpu, ProcRow[] MemMB, ProcRow[] Gpu, DiskRow[]? Disk);
+/// <summary>
+/// Disk is null when Windows refuses the trace. It is written even then, unlike other nulls, so the app can tell
+/// this from an older service, which does not send the field.
+/// </summary>
+record ProcessInfo(ProcRow[] Cpu, ProcRow[] MemMB, ProcRow[] Gpu,
+                   [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DiskRow[]? Disk);
 record WifiInfo(string Ssid, int SignalPct, int RxMbps, int TxMbps, string Standard, int? Channel, string? Band);
 record PingInfo(string Ip, int? RttMs, float? AvgMs, float? JitterMs, float LossPct);
 record NetworkInfo(string? Adapter, WifiInfo? Wifi, PingInfo? Gateway, PingInfo? Dns);
