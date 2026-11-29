@@ -2,6 +2,29 @@
 
 This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Every page has a clearer order: larger card titles, quieter sub headings, and long explanations set below the data in small muted text.
+- Pink and yellow now mark only a warm or hot reading. Card titles, card edges, chart lines and normal numbers use neutral colors or cyan.
+- Cards are solid, so the background grid no longer shows through the text.
+- The Overview storage card lists the drives in one table, and the GPU readings are split into heat and power, then clocks and PCIe.
+- The Insights storage card is one table with a column for each drive, grouped under Data, Condition and Age.
+- The network result is at the top of its card, and the GPU limits table appears only when a limit was hit.
+- Each sensor group on the Detailed tab has one heading line, and the drive volumes on the System tab have their own heading.
+- Insights shows one section at a time: programs, power, network, storage or session. The last one is remembered.
+- Care names each source once at the foot of its card, instead of under every tip.
+- A new network chart shows the last minute across its width, then widens up to five minutes.
+- A drive without wear data no longer shows "--%", the status line is no longer cut off in a narrow
+  window, the PCIe values keep apart, and the closing note on Care has its own background.
+- In a narrow window the overlay preview sits above the choices and stays in view.
+- Long drive, adapter and part names on the System tab wrap instead of being cut off.
+- The System Log uses plain words.
+- Footnotes are 12 px, and the RAM and VRAM cards keep one layout in a narrow window.
+- Care shows one topic at a time, starting with the topic of the most urgent advice, with causes and remedies side by side.
+- Insights lists five programs using the drives until you ask for all of them, and its footnotes are brief.
+
 ## [0.5.2] - 2026-11-29
 
 ### Fixed

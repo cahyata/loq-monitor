@@ -4,13 +4,17 @@
 /* App-level tokens on top of the NeonNet design system (ds-tokens.css, generated; do not edit it).
    Colours use the system role names. Only values the system does not define live here. */
 :root {
-  --orange: #ff9a3c;
+  /* One type scale for the pages: a card title, its sub headings, a label, a value and a footnote. */
+  --fs-title: 14px;
+  --fs-sub: 11px;
+  --fs-label: 12px;
+  --fs-value: 14px;
+  --fs-foot: 12px;
   --sky: linear-gradient(var(--surface) 0%, #2a0f55 55%, color-mix(in srgb, var(--accent-primary) 24%, var(--surface)) 100%);
   --display: italic 900 1em var(--font-display);
   --clip: polygon(0 0, calc(100% - var(--cut-lg)) 0, 100% var(--cut-lg), 100% 100%, var(--cut-lg) 100%, 0 calc(100% - var(--cut-lg)));
   --clip-sm: polygon(0 0, calc(100% - var(--cut-sm)) 0, 100% var(--cut-sm), 100% 100%, 0 100%);
 }
 html.light {
-  --orange: #b45309;
   --sky: linear-gradient(var(--surface) 0%, #e7dff7 55%, color-mix(in srgb, var(--accent-primary) 16%, var(--surface)) 100%);
 }

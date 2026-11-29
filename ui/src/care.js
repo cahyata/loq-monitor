@@ -27,7 +27,7 @@
 
   // [title, text, source keys]. "wear" is what shortens the life of the part, "help" is what to do.
   const TOPICS = [
-    { title: "BATTERY", color: "green", wear: [
+    { title: "BATTERY", short: "BATTERY", wear: [
       ["Heat", "Heat ages a lithium-ion battery permanently. Lenovo says charging while the system is above 35 °C (95 °F) costs capacity for good.", ["lenovoQa", "msBattery"]],
       ["Staying near 100 %", "A high charge level wears the battery faster. In one year of storage at 25 °C, Battery University estimates 96 % capacity left at 40 % charge and 80 % at full charge. At 40 °C the figures are 85 % and 65 %.", ["bu808", "msBattery"]],
       ["Deep discharges", "Running the battery nearly empty often stresses it more than short, partial discharges.", ["bu808", "msBattery"]],
@@ -37,7 +37,7 @@
       ["Storing it for months", "Charge it to about half, switch the laptop off, keep it somewhere cool and dry, and check it every few months.", ["lenovoQa", "msBattery"]],
       ["A swollen battery", "A bulging battery or case is not normal. Handle it carefully, do not press or puncture it, and contact Lenovo service for a replacement.", ["lenovoQa"]],
     ] },
-    { title: "HEAT AND AIRFLOW", color: "pink", wear: [
+    { title: "HEAT AND AIRFLOW", short: "HEAT", wear: [
       ["Blocked vents", "A bed, cushion or blanket can cover the vents and trap heat. Dust around the openings restricts the airflow too.", ["lenovoCool"]],
       ["Hot surroundings", "Direct sunlight and places without air movement raise the temperature of the whole laptop.", ["lenovoCool"]],
     ], help: [
@@ -45,7 +45,7 @@
       ["Clean out dust", "Switch the laptop off first. Lenovo suggests compressed air every 3 to 6 months, depending on the room. Do not push objects into the vents.", ["lenovoFan", "lenovoClean", "lenovoCool"]],
       ["Ease the load when it runs hot", "Close programs you do not use, or pick a quieter power mode (Fn+Q). Avoid unsupported tools that take over the fans.", ["lenovoCool"]],
     ] },
-    { title: "SSD AND YOUR FILES", color: "cyan", wear: [
+    { title: "SSD AND YOUR FILES", short: "SSD", wear: [
       ["Writing a lot of data", "An SSD wears as data is written to it. Its rating, total bytes written (TBW), says how much it is built to take. The Insights tab shows what your drives have written.", ["kingstonTbw"]],
       ["A drive that is nearly full", "A full SSD slows down and has less room for its own upkeep.", ["kingstonCare"]],
       ["Overheating and forced shutdowns", "Heat shortens its life (Crucial rates most of its drives for 0 to 70 °C), and forcing the laptop off can corrupt data.", ["kingstonCare", "crucialSmart"]],
@@ -54,7 +54,7 @@
       ["Let Windows look after it", "Windows optimizes drives on its own and uses TRIM for SSDs.", ["msDrives"]],
       ["Back up what matters", "No health reading can promise a drive will not fail. Keep a second copy of important files.", ["kingstonCare"]],
     ] },
-    { title: "POWER AND HANDLING", color: "yellow", wear: [
+    { title: "POWER AND HANDLING", short: "POWER", wear: [
       ["Liquids", "Spills can short a circuit and corrode connectors over time. Keep drinks away from the laptop and its adapter.", ["lenovoSafety"]],
       ["A damaged or covered adapter", "Do not cover the adapter or wrap the cord around it while it is in use. Stop using a cracked, corroded or heat-damaged adapter or cord.", ["lenovoSafety"]],
       ["Overloaded power strips", "Use extension cords and surge protectors that are rated for the load.", ["lenovoSafety"]],
@@ -62,7 +62,7 @@
       ["Use the maker's adapter", "Lenovo says to use only the adapter and cords supplied by the manufacturer.", ["lenovoSafety"]],
       ["Clean gently", "Switch off. Use a soft lint-free cloth, lightly damp. Never spray or pour cleaner on the screen or keyboard.", ["lenovoClean"]],
     ] },
-    { title: "UPDATES", color: "orange", wear: [
+    { title: "UPDATES", short: "UPDATES", wear: [
       ["An interrupted BIOS update", "A power cut or freeze during the update can corrupt the firmware and stop the laptop from starting.", ["lenovoBios"]],
     ], help: [
       ["Update safely", "Use Lenovo Vantage or Lenovo System Update, keep the adapter connected and the battery charged, and let the update finish.", ["lenovoBios"]],
@@ -81,44 +81,66 @@
     return b;
   }
 
-  function tip([title, text, sources]) {
-    const li = el("li"), from = el("p", "srcs");
-    from.append(...sources.map(link));
-    li.append(el("b", null, title), el("p", null, text), from);
+  function tip([title, text]) {
+    const li = el("li");
+    li.append(el("b", null, title), el("p", null, text));
     return li;
   }
 
-  $("careTopics").replaceChildren(...TOPICS.map((t) => {
-    const card = el("section", "panel mini " + t.color), head = el("div", "ph"); head.append(el("h2", "ptit", t.title)); card.append(head);
+  /** Each page a card draws on, named once at the foot of the card. */
+  function cardSources(t) {
+    const from = el("p", "srcs");
+    from.append(...[...new Set([...t.wear, ...t.help].flatMap(([, , sources]) => sources))].map(link));
+    return from;
+  }
+
+  /* One topic is shown at a time. Until one is picked, it is the topic of the most urgent advice. */
+  let picked = false;
+  const cards = TOPICS.map((t) => {
+    const card = el("section", "panel mini"), head = el("div", "ph"), columns = el("div", "carecols");
+    head.append(el("h2", "ptit", t.title));
     for (const [label, cls, list] of [["WHAT SHORTENS ITS LIFE", "wear", t.wear], ["WHAT HELPS", "help", t.help]]) {
-      const ul = el("ul", "tips " + cls); ul.append(...list.map(tip));
-      card.append(el("h3", "sub" + (cls === "wear" ? " first" : ""), label), ul);
+      const column = el("div"), ul = el("ul", "tips " + cls); ul.append(...list.map(tip));
+      column.append(el("h3", "sub first", label), ul); columns.append(column);
     }
+    card.append(head, columns, el("h3", "sub", "SOURCES"), cardSources(t));
     return card;
-  }));
+  });
+  const buttons = TOPICS.map((t, i) => {
+    const b = el("button", null, t.short); b.type = "button";
+    b.onclick = () => { picked = true; showTopic(i); };
+    return b;
+  });
+  function showTopic(at) {
+    cards.forEach((card, i) => { card.hidden = i !== at; });
+    buttons.forEach((b, i) => { b.classList.toggle("on", i === at); b.setAttribute("aria-pressed", String(i === at)); });
+  }
+  $("careSeg").append(...buttons);
+  $("careTopics").replaceChildren(...cards);
+  showTopic(0);
   $("careChecked").textContent = "Sources read on " + CHECKED;
 
   /* ---- what applies to this laptop right now ---- */
-  /** Advice drawn from the live readings. Each entry is [level, text, source key or null]. */
+  /** Advice drawn from the live readings. Each entry is [level, text, source key or null, topic index]. */
   function advice(s) {
-    const out = [];
+    const out = [], topic = (short) => TOPICS.findIndex((t) => t.short === short);
     const DRIVE = {
       spare: (d) => [`${d.name} is running out of spare blocks. Back up your files and plan a replacement.`, null],
       life: (d) => [`${d.name} reports ${Math.round(d.life)} % life left. Back up your files and plan a replacement.`, "kingstonCare"],
       temp: (d) => [`${d.name} is at ${tdeg(d.temp)}. Check the airflow and pause long copies until it cools.`, "kingstonCare"],
       fill: (d) => [`${d.name} is ${Math.round(d.fill)} % full. Free up space so at least 10 % stays empty.`, "kingstonCare"],
     };
-    for (const d of Rules.drives(s)) for (const x of Rules.driveIssues(d)) out.push([x.level, ...DRIVE[x.kind](d)]);
+    for (const d of Rules.drives(s)) for (const x of Rules.driveIssues(d)) out.push([x.level, ...DRIVE[x.kind](d), topic("SSD")]);
     const b = s.battery;
     if (b) {
-      if (b.acOnline && (b.levelPct ?? 0) >= 95) out.push(["warn", `The battery is at ${Math.round(b.levelPct)} % on mains power. If the laptop usually stays plugged in, turn on Conservation Mode in Lenovo Vantage.`, "lenovoQa"]);
-      if ((b.levelPct ?? 100) < 20 && !b.acOnline) out.push(["warn", `The battery is at ${Math.round(b.levelPct)} %. Plug in soon to avoid a deep discharge.`, "msBattery"]);
-      if ((b.degradationPct ?? 0) >= 20) out.push(["warn", `The battery now holds ${Math.round(100 - b.degradationPct)} % of its design capacity. This wear is permanent; replace the battery when the running time no longer suits you.`, null]);
+      if (b.acOnline && (b.levelPct ?? 0) >= 95) out.push(["warn", `The battery is at ${Math.round(b.levelPct)} % on mains power. If the laptop usually stays plugged in, turn on Conservation Mode in Lenovo Vantage.`, "lenovoQa", topic("BATTERY")]);
+      if ((b.levelPct ?? 100) < 20 && !b.acOnline) out.push(["warn", `The battery is at ${Math.round(b.levelPct)} %. Plug in soon to avoid a deep discharge.`, "msBattery", topic("BATTERY")]);
+      if ((b.degradationPct ?? 0) >= 20) out.push(["warn", `The battery now holds ${Math.round(100 - b.degradationPct)} % of its design capacity. This wear is permanent; replace the battery when the running time no longer suits you.`, null, topic("BATTERY")]);
     }
     let heat = [];
     try { heat = JSON.parse(store.get("heatlog", "[]")); } catch { /* no history */ }
     const recent = Array.isArray(heat) ? heat.filter((r) => r?.e >= Date.now() - 7 * 86_400_000).length : 0;
-    if (recent) out.push(["warn", `A temperature passed its limit ${recent === 1 ? "once" : recent + " times"} in the last 7 days (see Diagnosis). Check that the vents are free of dust and the laptop stands on a firm surface.`, "lenovoCool"]);
+    if (recent) out.push(["warn", `A temperature passed its limit ${recent === 1 ? "once" : recent + " times"} in the last 7 days (see Diagnosis). Check that the vents are free of dust and the laptop stands on a firm surface.`, "lenovoCool", topic("HEAT")]);
     return out;
   }
 
@@ -127,6 +149,9 @@
     const list = advice(s), signature = JSON.stringify(list);
     if (signature === shown) return;     // redraw only on a change, so a focused link stays focused
     shown = signature;
+    // Chosen once, from the first advice: the page does not change topic under a reader.
+    const urgent = list.find(([level]) => level === "hot") ?? list[0];
+    if (urgent && !picked) { picked = true; showTopic(urgent[3]); }
     $("careState").textContent = list.length ? list.length + (list.length === 1 ? " point" : " points") : "";
     $("careNow").replaceChildren(...(list.length ? list.map(([level, text, source]) => {
       const li = el("li"); li.append(el("span", "mark " + level, level === "hot" ? "ACT NOW" : "ADVICE"), el("p", null, text));

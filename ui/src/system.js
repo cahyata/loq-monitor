@@ -21,30 +21,30 @@
     return (d ? d + " d " : "") + h + " h " + m + " min";
   }
 
-  /** A card is a title, an accent color, and rows of [label, value]. A row with a `live` key refreshes from the snapshot. */
+  /** A card is a title and rows of [label, value]. A row with a `live` key refreshes from the snapshot. */
   function cards() {
     if (!data) return [];
     const d = data.device ?? {}, f = data.firmware ?? {}, o = data.os ?? {}, c = data.cpu ?? {}, b = data.battery;
     const gpus = data.gpus ?? [], mem = data.memory ?? [];
     const out = [];
 
-    out.push({ title: "DEVICE", color: "cyan", rows: [
+    out.push({ title: "DEVICE", rows: [
       ["Model", [d.productName ?? d.family, d.model && "(" + d.model + ")"].filter(Boolean).join(" ")],
       ["Manufacturer", d.manufacturer], ["Host name", hide(d.name)], ["System type", d.type],
       ["Mainboard", [d.board?.manufacturer, d.board?.product].filter(Boolean).join(" ")],
     ] });
 
-    out.push({ title: "FIRMWARE", color: "pink", rows: [
+    out.push({ title: "FIRMWARE", rows: [
       ["BIOS version", f.bios?.version], ["BIOS date", f.bios?.releaseDate], ["BIOS vendor", f.bios?.vendor], ["SMBIOS", f.bios?.smbios],
       ["Boot mode", f.uefi == null ? null : f.uefi ? "UEFI" : "Legacy BIOS"], ["Secure Boot", f.secureBoot == null ? null : f.secureBoot ? "On" : "Off"],
     ] });
 
-    out.push({ title: "OPERATING SYSTEM", color: "yellow", rows: [
+    out.push({ title: "OPERATING SYSTEM", rows: [
       ["Edition", o.name], ["Version", [o.release, o.build && "build " + o.build + (o.revision ? "." + o.revision : "")].filter(Boolean).join(", ")],
       ["Architecture", o.architecture], ["Installed", o.installed], ["Last boot", when(o.bootTime)], ["Uptime", uptime(o.bootTime), "uptime"],
     ] });
 
-    out.push({ title: "PROCESSOR", color: "green", rows: [
+    out.push({ title: "PROCESSOR", rows: [
       ["Name", c.name], ["Vendor", c.vendor], ["Cores and threads", c.cores ? c.cores + " cores, " + c.threads + " threads" : null],
       ["Base clock", c.maxMHz ? (c.maxMHz / 1000).toFixed(2) + " GHz" : null],
       ["Cache", c.l2KB ? "L2 " + (c.l2KB / 1024).toFixed(0) + " MB, L3 " + (c.l3KB / 1024).toFixed(0) + " MB" : null],
@@ -52,34 +52,34 @@
     ] });
 
     for (const g of gpus) {
-      out.push({ title: "GRAPHICS", color: "pink", rows: [
+      out.push({ title: "GRAPHICS", rows: [
         ["Name", g.name], ["Vendor", g.vendor], ["Driver", [g.driver, g.driverDate && "(" + g.driverDate + ")"].filter(Boolean).join(" ")],
         ["Video memory", null, "vram"], ["Display", g.width ? g.width + " x " + g.height + (g.refreshHz ? " at " + g.refreshHz + " Hz" : "") : null],
       ] });
     }
 
     if (b) {
-      out.push({ title: "BATTERY", color: "yellow", rows: [
+      out.push({ title: "BATTERY", rows: [
         ["Model", b.name], ["Design capacity", null, "batDesign"], ["Full charge capacity", null, "batFull"], ["Health", null, "batHealth"],
         ["Charge cycles", b.cycleCount], ["Design voltage", b.designMilliVolts ? (b.designMilliVolts / 1000).toFixed(1) + " V" : null],
       ] });
     }
 
     const total = mem.reduce((a, m) => a + (m.bytes ?? 0), 0);
-    out.push({ title: "MEMORY", color: "orange", wide: true, rows: [
+    out.push({ title: "MEMORY", wide: true, rows: [
       ["Installed", total ? GB(total) + " in " + mem.length + " module" + (mem.length === 1 ? "" : "s") : null],
       ["In use", null, "ram"],
     ], table: { head: ["SLOT", "SIZE", "TYPE", "SPEED", "MAKER", "PART"], rows: mem.map((m, i) => [
       "Module " + (i + 1), GB(m.bytes), [m.type, m.formFactor].filter(Boolean).join(" "), m.speedMTs ? m.speedMTs + " MT/s" : "--", m.manufacturer, m.partNumber]) } });
 
     const vol = data.volumes ?? [];
-    out.push({ title: "STORAGE", color: "cyan", wide: true, rows: [], table: { head: ["DRIVE", "TYPE", "SIZE", "HEALTH", "FIRMWARE"], rows: (data.drives ?? []).map((x) => [
+    out.push({ title: "STORAGE", wide: true, rows: [], table: { head: ["DRIVE", "TYPE", "SIZE", "HEALTH", "FIRMWARE"], rows: (data.drives ?? []).map((x) => [
       x.name, [x.media, x.bus].filter(Boolean).join(" "), GB(x.bytes), x.health, x.firmware]) },
-      table2: { head: ["VOLUME", "LABEL", "FILE SYSTEM", "SIZE", "FREE"], rows: vol.map((v) => [
+      table2: { title: "VOLUMES", head: ["VOLUME", "LABEL", "FILE SYSTEM", "SIZE", "FREE"], rows: vol.map((v) => [
         v.drive, v.label, v.fileSystem, GB(v.bytes), v.bytes ? GB(v.freeBytes) + " (" + Math.round((v.freeBytes / v.bytes) * 100) + "%)" : "--"]) } });
 
     const nets = (data.network ?? []).filter((n) => showVirtual || !Rules.isVirtualAdapter((n.name ?? "") + " " + (n.connection ?? "")));
-    out.push({ title: "NETWORK", color: "green", wide: true, rows: [], table: { head: ["ADAPTER", "CONNECTION", "SPEED", "IPV4", "GATEWAY", "MAC"], rows: nets.map((n) => {
+    out.push({ title: "NETWORK", wide: true, rows: [], table: { head: ["ADAPTER", "CONNECTION", "SPEED", "IPV4", "GATEWAY", "MAC"], rows: nets.map((n) => {
       const v4 = (n.ip ?? []).find((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a));
       return [n.name, n.connection, n.speedMbps ? n.speedMbps + " Mbps" : "--", hide(v4 ?? "--"), hide(n.gateway ?? "--"), hide(n.mac ?? "--")];
     }) } });
@@ -104,7 +104,8 @@
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
   function table(t) {
-    const wrap = el("div", "systable"); wrap.setAttribute("role", "table");
+    const named = ["DRIVE", "ADAPTER"].includes(t.head[0]);   // the first column holds long names
+    const wrap = el("div", "systable" + (named ? " named" : "")); wrap.setAttribute("role", "table");
     const row = (cells, head) => {
       const r = el("div", "sysrow" + (head ? " head" : "")); r.setAttribute("role", "row"); r.style.setProperty("--cols", String(cells.length));
       cells.forEach((c) => { const x = el("span", null, dash(c)); x.setAttribute("role", head ? "columnheader" : "cell"); x.title = dash(c); r.append(x); });
@@ -119,7 +120,7 @@
     const grid = $("sysGrid");
     if (!data) { grid.replaceChildren(); return; }
     grid.replaceChildren(...cards().map((c) => {
-      const sec = el("section", "panel mini " + c.color + (c.wide ? " wide" : ""));
+      const sec = el("section", "panel mini" + (c.wide ? " wide" : ""));
       const ph = el("div", "ph"); ph.append(el("h2", "ptit", c.title)); sec.append(ph);
       if (c.rows.length) {
         const dl = el("dl", "kv");
@@ -131,7 +132,7 @@
         sec.append(dl);
       }
       if (c.table) sec.append(table(c.table));
-      if (c.table2) sec.append(table(c.table2));
+      if (c.table2) sec.append(el("h3", "sub", c.table2.title), table(c.table2));
       return sec;
     }));
     $("sysWhen").textContent = "Read at " + new Date(data.collectedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
