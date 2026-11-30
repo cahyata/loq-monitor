@@ -51,6 +51,7 @@ LOQ Monitor shows what the CPU, GPU, memory, drives, battery and network are doi
 Also included:
 
 - Desktop notifications when the CPU, GPU or GPU hotspot stays above your limits.
+- An option to start in the tray when you sign in (**SETTINGS > Startup**).
 - A tray icon, a small always-on-top mini window, dark, light and system themes, and °C or °F.
 - Settings that save as you change them.
 - Updates from GitHub Releases that install only when you click.

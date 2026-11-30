@@ -277,7 +277,28 @@ function fillCfg() {
   fillLimits();
   $("cfgTariff").value = store.get("tariff", ""); $("cfgCurrency").value = store.get("currency", "");
   $("cfgErr").textContent = "";
+  fillStartup();
 }
+
+// Windows holds this choice, not localStorage, because Task Manager can change it too.
+const autostart = window.__TAURI__?.autostart;
+/** Shows whether Windows starts the app at sign in. The box stays disabled until that is known. */
+async function fillStartup() {
+  const box = $("cfgStartup");
+  box.disabled = true;
+  if (!autostart) return;
+  try { box.checked = await autostart.isEnabled(); box.disabled = false; }
+  catch (e) { $("cfgErr").textContent = "Could not read the startup setting: " + e; }
+}
+$("cfgStartup").onchange = async () => {
+  const box = $("cfgStartup"), on = box.checked;
+  box.disabled = true;
+  let failed = "";
+  try { await (on ? autostart.enable() : autostart.disable()); }
+  catch (e) { failed = "Could not change the startup setting: " + e; }
+  await fillStartup();
+  $("cfgErr").textContent = failed;
+};
 
 /** Saves the four limits when they make sense together. Returns the reason when they do not. */
 function saveLimits() {

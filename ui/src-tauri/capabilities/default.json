@@ -17,6 +17,7 @@
     "core:window:allow-set-size",
     "core:window:allow-set-min-size",
     "core:window:allow-set-always-on-top",
-    "updater:default"
+    "updater:default",
+    "autostart:default"
   ]
 }

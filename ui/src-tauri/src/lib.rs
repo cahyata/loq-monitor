@@ -1,4 +1,4 @@
-// LOQ Monitor | Tauri app (tray, notifications, service start)
+// LOQ Monitor | Tauri app (tray, notifications, service start, run at startup, single instance)
 // Author: cahyata
 // Copyright (c) 2026 cahyata
 use std::sync::Mutex;
@@ -11,6 +11,8 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 
 const TRAY_ID: &str = "main";
+/// Argument of the sign-in entry that "Run at startup" writes.
+const AUTOSTART_ARG: &str = "--autostart";
 
 /// Updates the tray tooltip. The frontend calls this when the readings change.
 #[tauri::command]
@@ -302,7 +304,15 @@ fn show_main(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
+    // First in the list, so a second start ends before anything else is set up. The running app
+    // shows its window instead, except when that start is the sign-in entry.
+    .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+      if !args.iter().any(|a| a == AUTOSTART_ARG) {
+        show_main(app);
+      }
+    }))
     .plugin(tauri_plugin_notification::init())
+    .plugin(tauri_plugin_autostart::Builder::new().arg(AUTOSTART_ARG).build())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(
       tauri_plugin_global_shortcut::Builder::new()
@@ -385,6 +395,18 @@ pub fn run() {
         tray = tray.icon(icon.clone());
       }
       tray.build(app)?;
+
+      // The main window starts hidden. A start at sign in stays in the tray, and also starts the
+      // sensor service, which does nothing when it already runs. Any other start shows the window.
+      if std::env::args().any(|a| a == AUTOSTART_ARG) {
+        std::thread::spawn(|| {
+          if let Err(e) = start_service() {
+            log::warn!("the sensor service did not start: {e}");
+          }
+        });
+      } else {
+        show_main(app.handle());
+      }
       Ok(())
     })
     .run(tauri::generate_context!())

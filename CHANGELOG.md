@@ -2,6 +2,18 @@
 
 This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **SETTINGS > Startup** has a **Run at startup** option. When it is on, the app opens in the tray
+  when you sign in to Windows and starts the sensor service.
+
+### Changed
+
+- Opening the app while it already runs shows its window. Before, a second copy started with its
+  own tray icon.
+
 ## [0.6.0] - 2026-11-29
 
 ### Added

@@ -39,6 +39,10 @@ The overlay is a second Tauri window (`overlay`, page `overlay.html`). Rust crea
 
 `scripts/install-service.ps1` registers the scheduled task "LOQ Monitor Service", which starts SensorService at logon with the highest run level. `scripts/uninstall-service.ps1` removes it. The service allows one instance and has no console window. If the listener cannot start, it writes the reason to `service.log` next to the executable.
 
+The app has its own choice, **Run at startup** in SETTINGS, off by default. `tauri-plugin-autostart` keeps it in the `Run` registry key of the user, with the argument `--autostart`. The main window is created hidden: a start with that argument stays in the tray and runs the service task, and any other start shows the window. The task needs no elevation to run, so this also works without the logon trigger. The uninstaller removes the registry value, and an update keeps it.
+
+Only one copy of the app runs (`tauri-plugin-single-instance`). A second start ends at once, and the running app shows its window, unless that start carries `--autostart`. An installed copy and a development build share the identifier, so quit one before you start the other.
+
 ### UI
 
 `rules.js` is the one place that judges readings: the level of each temperature, fill, battery and drive value, what a snapshot has that needs attention, the power mode names and which network adapters are virtual. It is pure, so the pages pass in the limits of the user and decide the words and colors. The main window and the overlay load it first, and `npm test` in `ui/` runs its tests in Node. The terms are defined in `GLOSSARY.md`.
