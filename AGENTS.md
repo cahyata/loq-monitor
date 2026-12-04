@@ -36,6 +36,7 @@ A running service locks its output folder, so build it into a separate one. See 
 
 ## Commits and pull requests
 
+- Always make commits with the `/commit-craft` skill. It splits a mixed diff into one logical change per commit, blocks staged secrets and `.env` files, and lints each message.
 - Use Conventional Commits: `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`.
 - Write the subject in plain English. For a change that needs it, say in the body why it was made.
 
