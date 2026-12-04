@@ -131,12 +131,12 @@
       fill: (d) => [`${d.name} is ${Math.round(d.fill)} % full. Free up space so at least 10 % stays empty.`, "kingstonCare"],
     };
     for (const d of Rules.drives(s)) for (const x of Rules.driveIssues(d)) out.push([x.level, ...DRIVE[x.kind](d), topic("SSD")]);
-    const b = s.battery;
-    if (b) {
-      if (b.acOnline && (b.levelPct ?? 0) >= 95) out.push(["warn", `The battery is at ${Math.round(b.levelPct)} % on mains power. If the laptop usually stays plugged in, turn on Conservation Mode in Lenovo Vantage.`, "lenovoQa", topic("BATTERY")]);
-      if ((b.levelPct ?? 100) < 20 && !b.acOnline) out.push(["warn", `The battery is at ${Math.round(b.levelPct)} %. Plug in soon to avoid a deep discharge.`, "msBattery", topic("BATTERY")]);
-      if ((b.degradationPct ?? 0) >= 20) out.push(["warn", `The battery now holds ${Math.round(100 - b.degradationPct)} % of its design capacity. This wear is permanent; replace the battery when the running time no longer suits you.`, null, topic("BATTERY")]);
-    }
+    const BATTERY = {
+      high: (v) => [`The battery is at ${Math.round(v)} % on mains power. If the laptop usually stays plugged in, turn on Conservation Mode in Lenovo Vantage.`, "lenovoQa"],
+      low: (v) => [`The battery is at ${Math.round(v)} %. Plug in soon to avoid a deep discharge.`, "msBattery"],
+      degraded: (v) => [`The battery now holds ${Math.round(100 - v)} % of its design capacity. This wear is permanent; replace the battery when the running time no longer suits you.`, null],
+    };
+    for (const x of Rules.batteryCare(s.battery)) out.push([x.level, ...BATTERY[x.kind](x.value), topic("BATTERY")]);
     let heat = [];
     try { heat = JSON.parse(store.get("heatlog", "[]")); } catch { /* no history */ }
     const recent = Array.isArray(heat) ? heat.filter((r) => r?.e >= Date.now() - 7 * 86_400_000).length : 0;

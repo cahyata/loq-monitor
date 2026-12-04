@@ -22,7 +22,7 @@
   }
 
   /* ---- heat history ---- */
-  const SENSORS = [["cpu", "CPU", (s) => s.cpu?.tempC, () => CFG.hot], ["gpu", "GPU", (s) => s.gpu?.tempC, () => CFG.hot], ["spot", "GPU hotspot", (s) => s.gpu?.hotspotC, () => CFG.spot]];
+  const runs = Heat.createTracker();   // since when each sensor has been at its limit
   const LOG_MAX = 500, SHOWN = 15;
   const MERGE_MS = 10_000;   // a dip shorter than this does not start a new entry
   const GAP_MS = 15_000;     // readings stopped (sleep, lost connection): the entry ends at the last one
@@ -35,24 +35,23 @@
 
   function track(s, now) {
     let ended = false;
-    for (const [key, , read, limitOf] of SENSORS) {
-      const v = read(s), limit = limitOf();
+    const readings = Rules.heatReadings(s, CFG);
+    for (const { key, value: v, limit } of readings) {
       let st = live[key];
-      if (st && now - st.seen > GAP_MS) { delete live[key]; st = null; ended = true; heatDirty = true; }
+      if (st && now - st.seen > GAP_MS) { delete live[key]; runs.reset(key); st = null; ended = true; heatDirty = true; }
+      runs.update([{ key, value: v, limit }], now);   // after the gap check, so heat that outlasts a gap starts a new stretch
       const over = v != null && v >= limit;
       if (over) {
-        st ??= live[key] = { run: null, kept: false, rec: { s: key, t: now, e: now, p: v, l: limit, m: s.powerMode ?? null } };
-        st.run ??= now;
+        st ??= live[key] = { kept: false, rec: { s: key, t: now, e: now, p: v, l: limit, m: s.powerMode ?? null } };
         const r = st.rec;
         r.e = now;
         if (v > r.p) { r.p = v; r.m = s.powerMode ?? null; heatDirty = true; }
         // An entry is kept once the heat lasted as long as a notification needs: "Alert delay" in Settings.
-        if (!st.kept && now - st.run >= CFG.hold * 1000) {
+        if (!st.kept && now - runs.since(key) >= CFG.hold * 1000) {
           st.kept = true; log.push(r); if (log.length > LOG_MAX) log = log.slice(-LOG_MAX);
           save(); heatDirty = true;
         }
       } else if (st) {
-        st.run = null;
         if (now - st.rec.e >= MERGE_MS) { delete live[key]; ended = true; heatDirty = true; }
       }
       if (st) st.seen = now;
@@ -62,14 +61,14 @@
     if (ended || (running && Date.now() - savedAt > 10_000)) save();
   }
 
-  const NAME = Object.fromEntries(SENSORS.map(([k, n]) => [k, n]));
+  const NAME = Object.fromEntries(Rules.HEAT_SENSORS.map(({ key, label }) => [key, label]));
   function paintHeat() {
     heatDirty = false;
     const wrap = $("diagHeat"), week = Date.now() - 7 * 86_400_000;
     const recent = log.filter((r) => r.e >= week);
     const state = $("diagHeatState");
     state.textContent = log.length ? log.length + (log.length === 1 ? " entry" : " entries") : "";
-    const by = SENSORS.map(([k, n]) => [n, recent.filter((r) => r.s === k).length]).filter(([, n]) => n);
+    const by = Rules.HEAT_SENSORS.map(({ key, label }) => [label, recent.filter((r) => r.s === key).length]).filter(([, n]) => n);
     $("diagHeatSum").textContent = recent.length
       ? `Last 7 days: ${times(recent.length)} above the limit (${by.map(([n, c]) => n + " " + c).join(", ")}). Highest ${tdeg(Math.max(...recent.map((r) => r.p)))}.`
       : log.length ? "No temperature passed its limit in the last 7 days." : "No temperature has passed its limit since the app started keeping this history.";
@@ -87,7 +86,7 @@
     wrap.replaceChildren(line("heatrow", ["STARTED", "SENSOR", "PEAK", "LIMIT", "LASTED", "POWER MODE"], true), ...rows);
   }
 
-  confirmTwice($("diagHeatClear"), "CLICK AGAIN TO CLEAR", () => { log = []; for (const k of Object.keys(live)) delete live[k]; showAll = false; save(); paintHeat(); });
+  confirmTwice($("diagHeatClear"), "CLICK AGAIN TO CLEAR", () => { log = []; for (const k of Object.keys(live)) delete live[k]; runs.reset(); showAll = false; save(); paintHeat(); });
   $("diagHeatMore").onclick = () => { showAll = !showAll; paintHeat(); };
 
   /* ---- Windows problems ---- */

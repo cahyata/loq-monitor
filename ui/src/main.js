@@ -94,21 +94,19 @@ setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("en-G
 const invoke = window.__TAURI__?.core?.invoke;
 const ALERT_COOLDOWN_MS = 600_000;   // minimum gap between two notifications for one sensor
 const ALERT_REARM_DELTA = 5;         // °C below the limit before the sensor can alert again
-const alertState = {};
+const alertState = {}, alertHeat = Heat.createTracker();
 let lastTip = "";
 
-function checkAlert(key, label, value, limit) {
-  const st = (alertState[key] ??= { since: null, sent: 0, armed: true });
-  const now = Date.now();
-  if (value == null || value < limit) {
-    st.since = null;
-    if (value == null || value < limit - ALERT_REARM_DELTA) st.armed = true;
+function checkAlert(r, now) {
+  const st = (alertState[r.key] ??= { sent: 0, armed: true });
+  const since = alertHeat.since(r.key);
+  if (since == null) {
+    if (r.value == null || r.value < r.limit - ALERT_REARM_DELTA) st.armed = true;
     return;
   }
-  st.since ??= now;
-  if (st.armed && now - st.since >= CFG.hold * 1000 && now - st.sent >= ALERT_COOLDOWN_MS) {
+  if (st.armed && now - since >= CFG.hold * 1000 && now - st.sent >= ALERT_COOLDOWN_MS) {
     st.armed = false; st.sent = now;
-    invoke("notify", { title: "LOQ Monitor: " + label + " is hot", body: `${label} reached ${tdeg(value)}` }).catch(() => {});
+    invoke("notify", { title: "LOQ Monitor: " + r.label + " is hot", body: `${r.label} reached ${tdeg(r.value)}` }).catch(() => {});
   }
 }
 function trayUpdate(s) {
@@ -116,9 +114,9 @@ function trayUpdate(s) {
   const tip = `LOQ Monitor\nCPU ${tdeg(s.cpu.tempC)}   GPU ${tdeg(s.gpu.tempC)}`;
   if (tip !== lastTip) { lastTip = tip; invoke("set_tooltip", { text: tip }).catch(() => {}); }
   if (store.get("alerts", "on") !== "on") return;
-  checkAlert("cpu", "CPU", s.cpu.tempC, CFG.hot);
-  checkAlert("gpu", "GPU", s.gpu.tempC, CFG.hot);
-  checkAlert("hotspot", "GPU hotspot", s.gpu.hotspotC, CFG.spot);
+  const now = Date.now(), readings = Rules.heatReadings(s, CFG);
+  alertHeat.update(readings, now);
+  readings.forEach((r) => checkAlert(r, now));
 }
 
 /* ---------- pinned sensors (favorites) ---------- */
@@ -143,17 +141,16 @@ const Pins = (() => {
 })();
 /* ---------- sustained-heat banner ---------- */
 const HEAT_AFTER_MS = 30_000, SNOOZE_MS = 1_800_000;
-const heat = { cpu: {}, gpu: {}, spot: {}, snoozeUntil: 0 };
+const heat = { snoozeUntil: 0, dismissed: {} }, heatSince = Heat.createTracker();
 const duration = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? Math.floor(ms / 1000) + " s" : m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min"; };
 function heatUpdate(s) {
-  const now = Date.now();
-  const items = [["cpu", "CPU", s.cpu.tempC, CFG.hot], ["gpu", "GPU", s.gpu.tempC, CFG.hot], ["spot", "GPU hotspot", s.gpu.hotspotC, CFG.spot]];
+  const now = Date.now(), readings = Rules.heatReadings(s, CFG);
+  heatSince.update(readings, now);
   const live = [];
-  for (const [key, label, v, limit] of items) {
-    const st = heat[key];
-    if (v == null || v < limit) { st.since = null; st.dismissed = false; continue; }
-    st.since ??= now;
-    if (!st.dismissed && now - st.since >= HEAT_AFTER_MS) live.push([key, `${label} ${tdeg(v)} for ${duration(now - st.since)}`]);
+  for (const r of readings) {
+    const since = heatSince.since(r.key);
+    if (since == null) { heat.dismissed[r.key] = false; continue; }
+    if (!heat.dismissed[r.key] && now - since >= HEAT_AFTER_MS) live.push([r.key, `${r.label} ${tdeg(r.value)} for ${duration(now - since)}`]);
   }
   const show = live.length > 0 && now >= heat.snoozeUntil;
   $("heat").hidden = !show;
@@ -167,7 +164,7 @@ function heatUpdate(s) {
     $("announce").textContent = show ? "Running hot: " + live.map((x) => x[1].replace(/ for .*/, "")).join(", ") + "." : "";
   }
 }
-$("heatDismiss").onclick = () => { (heat.live ?? []).forEach((k) => { heat[k].dismissed = true; }); $("heat").hidden = true; };
+$("heatDismiss").onclick = () => { (heat.live ?? []).forEach((k) => { heat.dismissed[k] = true; }); $("heat").hidden = true; };
 $("heatSnooze").onclick = () => { heat.snoozeUntil = Date.now() + SNOOZE_MS; $("heat").hidden = true; };
 
 /* ---------- helper render ---------- */

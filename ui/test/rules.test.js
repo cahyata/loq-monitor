@@ -128,3 +128,63 @@ test("virtual adapters are left out of the network speed", () => {
   const s = { hardware: [net("Wi-Fi", 100, 10), net("Local Area Connection* 1", 50, 5), net("vEthernet (Default Switch)", 7, 7), net("Ethernet", 1, 2)] };
   assert.deepEqual(Rules.netRates(s), { down: 101, up: 12 });
 });
+
+test("battery care advice checks high charge on mains, low charge on battery, and wear", () => {
+  assert.deepEqual(Rules.batteryCare(null), []);
+  assert.deepEqual(Rules.batteryCare(undefined), []);
+  assert.deepEqual(Rules.batteryCare({}), []);
+  assert.deepEqual(Rules.batteryCare({ acOnline: true, levelPct: 94.9, degradationPct: 19.9 }), []);
+  assert.deepEqual(Rules.batteryCare({ acOnline: false, levelPct: 20, degradationPct: 0 }), []);
+  assert.deepEqual(Rules.batteryCare({ acOnline: true, levelPct: 95 }), [{ kind: "high", level: "warn", value: 95 }]);
+  assert.deepEqual(Rules.batteryCare({ acOnline: false, levelPct: 95 }), []);
+  assert.deepEqual(Rules.batteryCare({ acOnline: false, levelPct: 19.9 }), [{ kind: "low", level: "warn", value: 19.9 }]);
+  assert.deepEqual(Rules.batteryCare({ acOnline: true, levelPct: 10 }), []);
+  assert.deepEqual(Rules.batteryCare({ acOnline: true, levelPct: 98, degradationPct: 20 }), [
+    { kind: "high", level: "warn", value: 98 },
+    { kind: "degraded", level: "warn", value: 20 },
+  ]);
+});
+
+test("limit ratio warns from 0.9 and is critical from 0.97", () => {
+  levels(Rules.limitLevel, [[null, ""], [undefined, ""], [0, ""], [0.899, ""], [0.9, "warn"], [0.969, "warn"], [0.97, "hot"], [1, "hot"]]);
+});
+
+test("network condition judges gateway trouble before DNS trouble", () => {
+  assert.deepEqual(Rules.networkCondition(null), { kind: "none", level: "" });
+  assert.deepEqual(Rules.networkCondition({}), { kind: "none", level: "" });
+  assert.deepEqual(Rules.networkCondition({ gateway: { ip: "192.168.1.1", avgMs: 30, jitterMs: 15, lossPct: 0 } }), { kind: "ok", level: "ok" });
+  assert.deepEqual(Rules.networkCondition({ gateway: { ip: "192.168.1.1", avgMs: 100, jitterMs: 0, lossPct: 9 } }), { kind: "gatewayUnsteady", level: "warn" });
+  assert.deepEqual(Rules.networkCondition({ gateway: { ip: "192.168.1.1", avgMs: 101, lossPct: 0 } }), { kind: "gatewayBad", level: "hot" });
+  assert.deepEqual(Rules.networkCondition({ gateway: { ip: "192.168.1.1", avgMs: 5, lossPct: 10 } }), { kind: "gatewayBad", level: "hot" });
+  assert.deepEqual(Rules.networkCondition({ gateway: { ip: "192.168.1.1", avgMs: 31 } }), { kind: "gatewayUnsteady", level: "warn" });
+  assert.deepEqual(Rules.networkCondition({ gateway: { ip: "192.168.1.1", jitterMs: 15.1 } }), { kind: "gatewayUnsteady", level: "warn" });
+  assert.deepEqual(Rules.networkCondition({ gateway: { ip: "192.168.1.1", lossPct: 1 } }), { kind: "gatewayUnsteady", level: "warn" });
+  assert.deepEqual(Rules.networkCondition({
+    gateway: { ip: "192.168.1.1", avgMs: 10, jitterMs: 1, lossPct: 0 },
+    dns: { ip: "192.168.1.1", avgMs: 200, lossPct: 50 },
+  }), { kind: "ok", level: "ok" });
+  assert.deepEqual(Rules.networkCondition({
+    gateway: { ip: "192.168.1.1", avgMs: 10, jitterMs: 1, lossPct: 0 },
+    dns: { ip: "1.1.1.1", avgMs: 150, lossPct: 9 },
+  }), { kind: "ok", level: "ok" });
+  assert.deepEqual(Rules.networkCondition({
+    gateway: { ip: "192.168.1.1", avgMs: 10, jitterMs: 1, lossPct: 0 },
+    dns: { ip: "1.1.1.1", avgMs: 151, lossPct: 0 },
+  }), { kind: "dnsSlow", level: "warn" });
+  assert.deepEqual(Rules.networkCondition({
+    gateway: { ip: "192.168.1.1", avgMs: 10, jitterMs: 1, lossPct: 0 },
+    dns: { ip: "1.1.1.1", avgMs: 20, lossPct: 10 },
+  }), { kind: "dnsSlow", level: "warn" });
+});
+
+test("Wi-Fi signal bands classify percentage thresholds", () => {
+  assert.deepEqual(Rules.wifiSignal(null), { kind: "unknown", level: "", value: null });
+  assert.deepEqual(Rules.wifiSignal(undefined), { kind: "unknown", level: "", value: null });
+  assert.deepEqual(Rules.wifiSignal(80), { kind: "excellent", level: "ok", value: 80 });
+  assert.deepEqual(Rules.wifiSignal(79.9), { kind: "good", level: "ok", value: 79.9 });
+  assert.deepEqual(Rules.wifiSignal(60), { kind: "good", level: "ok", value: 60 });
+  assert.deepEqual(Rules.wifiSignal(59.9), { kind: "fair", level: "warn", value: 59.9 });
+  assert.deepEqual(Rules.wifiSignal(40), { kind: "fair", level: "warn", value: 40 });
+  assert.deepEqual(Rules.wifiSignal(39.9), { kind: "weak", level: "warn", value: 39.9 });
+  assert.deepEqual(Rules.wifiSignal(0), { kind: "weak", level: "warn", value: 0 });
+});

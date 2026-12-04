@@ -157,7 +157,7 @@
     const li = el("li"), top = el("div", "ltop"), track = el("div", "ltrack"), fill = el("i");
     const ratio = limit ? Math.max(0, Math.min(1, value / limit)) : 0;
     fill.style.transform = `scaleX(${ratio})`;
-    if (kind === "temp") fill.className = ratio >= 0.97 ? "hot" : ratio >= 0.9 ? "warn" : "";
+    if (kind === "temp") fill.className = Rules.limitLevel(ratio);
     top.append(el("span", null, label), el("b", null, text)); track.append(fill); li.append(top, track);
     return li;
   }
@@ -262,14 +262,19 @@
     cv.setAttribute("aria-label", "Download and upload speed. " + $("insNetCap").textContent);
   }
 
+  const NET_VERDICTS = {
+    none: { label: "No connection", text: "No network with a gateway was found. Check the cable or the Wi-Fi." },
+    gatewayBad: { label: "Problem", text: "The router drops replies or answers slowly. The problem is on your side: the Wi-Fi signal, the router, or this laptop's network adapter." },
+    gatewayUnsteady: { label: "Unsteady", text: "The connection to the router is not steady. On Wi-Fi this usually means a weak signal or interference. Try moving closer or using the 5 GHz band." },
+    dnsSlow: { label: "DNS slow", text: "The router is fine, but the DNS server is slow or does not answer. Pages may take long to start loading. Try another DNS server." },
+    ok: { label: "Looks good", text: "The router answers quickly and steadily. If something online is slow, the cause is beyond your router: your provider or the site itself." },
+  };
+  const WIFI_WORDS = { excellent: "Excellent", good: "Good", fair: "Fair", weak: "Weak", unknown: "Weak" };
+
   /** One sentence for the verdict, worst problem first. Router trouble outranks DNS trouble. */
   function verdict(n) {
-    const g = n.gateway, d = n.dns;
-    if (!g) return { level: "", label: "No connection", text: "No network with a gateway was found. Check the cable or the Wi-Fi." };
-    if (g.lossPct >= 10 || (g.avgMs ?? 0) > 100) return { level: "hot", label: "Problem", text: "The router drops replies or answers slowly. The problem is on your side: the Wi-Fi signal, the router, or this laptop's network adapter." };
-    if ((g.avgMs ?? 0) > 30 || (g.jitterMs ?? 0) > 15 || g.lossPct > 0) return { level: "warn", label: "Unsteady", text: "The connection to the router is not steady. On Wi-Fi this usually means a weak signal or interference. Try moving closer or using the 5 GHz band." };
-    if (d && d.ip !== g.ip && (d.lossPct >= 10 || (d.avgMs ?? 0) > 150)) return { level: "warn", label: "DNS slow", text: "The router is fine, but the DNS server is slow or does not answer. Pages may take long to start loading. Try another DNS server." };
-    return { level: "ok", label: "Looks good", text: "The router answers quickly and steadily. If something online is slow, the cause is beyond your router: your provider or the site itself." };
+    const c = Rules.networkCondition(n);
+    return { level: c.level, ...NET_VERDICTS[c.kind] };
   }
 
   function paintNetwork(s) {
@@ -290,7 +295,7 @@
     $("insNetNote").textContent = v.text + (n.adapter ? " Measured through " + n.adapter + "." : "");
 
     if (n.wifi) {
-      const w = n.wifi, q = w.signalPct, word = q >= 80 ? "Excellent" : q >= 60 ? "Good" : q >= 40 ? "Fair" : "Weak";
+      const w = n.wifi, q = w.signalPct, word = WIFI_WORDS[Rules.wifiSignal(q).kind];
       const sig = el("dd"); sig.append(bars(q), document.createTextNode("  " + q + " %  " + word));
       wifi.replaceChildren(
         el("dt", null, "Network"), el("dd", null, hideIf(w.ssid)),

@@ -19,6 +19,9 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
   const BATTERY_WARN = 30, BATTERY_CRITICAL = 15;
   const LIFE_WARN = 20, LIFE_CRITICAL = 10;
 
+  /** The sensors whose sustained heat the app watches, in order, and the name each goes by. */
+  const HEAT_SENSORS = Object.freeze([{ key: "cpu", label: "CPU" }, { key: "gpu", label: "GPU" }, { key: "spot", label: "GPU hotspot" }]);
+
   const atLeast = (v, warn, critical) => (v == null ? NONE : v >= critical ? CRITICAL : v >= warn ? WARNING : NORMAL);
 
   /** A CPU or GPU temperature. */
@@ -112,6 +115,52 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
     return out;
   }
 
+  /** The temperature of each watched sensor next to the limit it is held to: CPU and GPU to the hot limit, the
+      hotspot to its own. Each is { key, label, value, limit }; `value` is null when there is no reading. */
+  function heatReadings(s, limits) {
+    const value = { cpu: s.cpu?.tempC, gpu: s.gpu?.tempC, spot: s.gpu?.hotspotC };
+    return HEAT_SENSORS.map(({ key, label }) => ({ key, label, value: value[key] ?? null, limit: key === "spot" ? limits.spot : limits.hot }));
+  }
+
+  const BATTERY_CARE_HIGH = 95, BATTERY_CARE_LOW = 20, BATTERY_CARE_DEGRADED = 20;
+  const LIMIT_RATIO_WARN = 0.9, LIMIT_RATIO_HOT = 0.97;
+  const PING_LOSS_BAD = 10, PING_GW_HOT_MS = 100, PING_GW_WARN_MS = 30, PING_GW_JITTER_MS = 15, PING_DNS_WARN_MS = 150;
+  const WIFI_EXCELLENT = 80, WIFI_GOOD = 60, WIFI_FAIR = 40;
+
+  /** Care advice for a battery reading, in a fixed order: high charge on mains, low charge on battery, degradation.
+      Each is { kind, level, value }. */
+  function batteryCare(b) {
+    const out = [];
+    if (!b) return out;
+    if (b.acOnline && (b.levelPct ?? 0) >= BATTERY_CARE_HIGH) out.push({ kind: "high", level: WARNING, value: b.levelPct });
+    if ((b.levelPct ?? 100) < BATTERY_CARE_LOW && !b.acOnline) out.push({ kind: "low", level: WARNING, value: b.levelPct });
+    if ((b.degradationPct ?? 0) >= BATTERY_CARE_DEGRADED) out.push({ kind: "degraded", level: WARNING, value: b.degradationPct });
+    return out;
+  }
+
+  /** Level of a temperature-to-limit ratio on the power-limits card. */
+  const limitLevel = (ratio) => (ratio == null ? NONE : ratio >= LIMIT_RATIO_HOT ? CRITICAL : ratio >= LIMIT_RATIO_WARN ? WARNING : NONE);
+
+  /** Network connection condition, worst problem first: gateway trouble outranks DNS trouble.
+      Returns { kind, level }. */
+  function networkCondition(n) {
+    const g = n?.gateway, d = n?.dns;
+    if (!g) return { kind: "none", level: NONE };
+    if (g.lossPct >= PING_LOSS_BAD || (g.avgMs ?? 0) > PING_GW_HOT_MS) return { kind: "gatewayBad", level: CRITICAL };
+    if ((g.avgMs ?? 0) > PING_GW_WARN_MS || (g.jitterMs ?? 0) > PING_GW_JITTER_MS || g.lossPct > 0) return { kind: "gatewayUnsteady", level: WARNING };
+    if (d && d.ip !== g.ip && (d.lossPct >= PING_LOSS_BAD || (d.avgMs ?? 0) > PING_DNS_WARN_MS)) return { kind: "dnsSlow", level: WARNING };
+    return { kind: "ok", level: NORMAL };
+  }
+
+  /** Wi-Fi signal quality band as { kind, level, value }. */
+  function wifiSignal(pct) {
+    if (pct == null) return { kind: "unknown", level: NONE, value: null };
+    if (pct >= WIFI_EXCELLENT) return { kind: "excellent", level: NORMAL, value: pct };
+    if (pct >= WIFI_GOOD) return { kind: "good", level: NORMAL, value: pct };
+    if (pct >= WIFI_FAIR) return { kind: "fair", level: WARNING, value: pct };
+    return { kind: "weak", level: WARNING, value: pct };
+  }
+
   const MODES = { 1: "Quiet", 2: "Balanced", 3: "Performance", 224: "Custom", 255: "Custom" };
   /** The name of a Lenovo power mode, or null for a code it does not know. */
   const powerMode = (code) => MODES[code] ?? null;
@@ -130,7 +179,7 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
     return { down, up };
   }
 
-  return { LIMITS, GPU_LIMITS, temp, hotspot, capacity, battery, driveTemp, driveFill, driveLife, drives, driveIssues, driveCondition, sensor, vramPct, gpuLimits, findings, powerMode, isVirtualAdapter, netRates };
+  return { LIMITS, GPU_LIMITS, HEAT_SENSORS, heatReadings, temp, hotspot, capacity, battery, driveTemp, driveFill, driveLife, drives, driveIssues, driveCondition, sensor, vramPct, gpuLimits, findings, powerMode, isVirtualAdapter, netRates, batteryCare, limitLevel, networkCondition, wifiSignal };
 })();
 
 if (typeof module !== "undefined") module.exports = Rules;   // for the tests, which run in Node
