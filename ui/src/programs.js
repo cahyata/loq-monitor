@@ -78,14 +78,49 @@ const Programs = (() => {
     return q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
   }
 
-  return { FORMATS, mergePrograms, sortRows, filterRows };
+  const noAccess = (what) => `Windows did not allow measuring ${what}. The sensor service needs administrator rights.`;
+  const OLD_SERVICE = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
+  const FOOT_ALL = "Every running program. A program's processes are added together. Measured only while this page is open.";
+  const FOOT_TOP = "Only the top 10 programs of each column are measured, so a '-' means the program is lower than that. A program's processes are added together. Measured only while this page is open.";
+
+  /** Decides what the programs page should show for one snapshot's processes and the current filter/sort state. */
+  function view(processes, { filterText, sortKey, sortDir, overdue }) {
+    const note = processes ? "Updates every 3 s" : "";
+    if (!processes) {
+      // An older sensor service ignores the request, so say so instead of waiting for ever.
+      return {
+        note,
+        showTable: false,
+        messages: [overdue
+          ? "No data. The sensor service that is running is older than this app and cannot rank programs. Update LOQ Monitor, or restart the service from the new install."
+          : "Measuring... the first numbers appear in a few seconds."],
+        rows: [],
+        complete: false,
+        foot: "",
+      };
+    }
+    // A traffic list can be missing: null when Windows refused it, absent from an older service.
+    const notes = [];
+    for (const key of ["disk", "net"]) {
+      const msg = processes[key] === null ? noAccess(FORMATS[key].measures) : processes[key] === undefined ? OLD_SERVICE : null;
+      if (msg && !notes.includes(msg)) notes.push(msg);
+    }
+    const complete = Array.isArray(processes.all);
+    const all = mergePrograms(processes);
+    if (!all.length) return { note, showTable: false, messages: [FORMATS.cpu.empty, ...notes], rows: [], complete, foot: "" };
+    const rows = filterRows(sortRows(all, sortKey, sortDir), filterText);
+    const messages = rows.length ? notes : [...notes, `No program matches "${String(filterText ?? "").trim()}".`];
+    return { note, showTable: true, messages, rows, complete, foot: complete ? FOOT_ALL : FOOT_TOP };
+  }
+
+  return { FORMATS, mergePrograms, sortRows, filterRows, view };
 })();
 
 if (typeof module !== "undefined") module.exports = Programs;   // for the tests, which run in Node
 
 if (typeof document !== "undefined") (() => {
   let active = false, last = null;
-  const { FORMATS, mergePrograms, sortRows, filterRows } = Programs;
+  const { FORMATS, view } = Programs;
 
   // Sorting starts on CPU, highest first, and the choice is remembered.
   const COLUMNS = [["name", "NAME"], ["cpu", "CPU"], ["memMB", "MEMORY"], ["gpu", "GPU"], ["disk", "DISK"], ["net", "NETWORK"]];
@@ -95,12 +130,8 @@ if (typeof document !== "undefined") (() => {
   let filterText = "";
 
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const noAccess = (what) => `Windows did not allow measuring ${what}. The sensor service needs administrator rights.`;
-  const OLD_SERVICE = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
   const NOT_IN_TOP = "Not in the top 10 for this column";
   const NOT_MEASURED = "Windows did not allow measuring this";
-  const FOOT_ALL = "Every running program. A program's processes are added together. Measured only while this page is open.";
-  const FOOT_TOP = "Only the top 10 programs of each column are measured, so a '-' means the program is lower than that. A program's processes are added together. Measured only while this page is open.";
 
   /* ---- the table: the header is built once; the body is replaced every 3 s ---- */
   const table = $("progTable"), headRow = el("div", "sysrow procrow head"), body = el("div", "progbody");
@@ -165,30 +196,12 @@ if (typeof document !== "undefined") (() => {
     if (!s) { paintHead(); return; }
     last = s;
     paintHead();
-    const procs = s.processes;
-    $("insProcNote").textContent = procs ? "Updates every 3 s" : "";
-    if (!procs) {
-      // An older sensor service ignores the request, so say so instead of waiting for ever.
-      table.hidden = true;
-      showMessages([Link.overdue("procs")
-        ? "No data. The sensor service that is running is older than this app and cannot rank programs. Update LOQ Monitor, or restart the service from the new install."
-        : "Measuring... the first numbers appear in a few seconds."]);
-      return;
-    }
-    // A traffic list can be missing: null when Windows refused it, absent from an older service.
-    const notes = [];
-    for (const key of ["disk", "net"]) {
-      const note = procs[key] === null ? noAccess(FORMATS[key].measures) : procs[key] === undefined ? OLD_SERVICE : null;
-      if (note && !notes.includes(note)) notes.push(note);
-    }
-    const complete = Array.isArray(procs.all);
-    const all = mergePrograms(procs);
-    if (!all.length) { table.hidden = true; showMessages([FORMATS.cpu.empty, ...notes]); return; }
-    const rows = filterRows(sortRows(all, sortKey, sortDir), filterText);
-    table.hidden = false;
-    showMessages(rows.length ? notes : [...notes, `No program matches "${filterText.trim()}".`]);
-    $("progFoot").textContent = complete ? FOOT_ALL : FOOT_TOP;
-    body.replaceChildren(...rows.map((r) => rowEl(r, complete)));
+    const v = view(s.processes, { filterText, sortKey, sortDir, overdue: Link.overdue("procs") });
+    $("progNote").textContent = v.note;
+    table.hidden = !v.showTable;
+    showMessages(v.messages);
+    $("progFoot").textContent = v.foot;
+    if (v.showTable) body.replaceChildren(...v.rows.map((r) => rowEl(r, v.complete)));
   }
 
   /* ---- what the service should measure ---- */

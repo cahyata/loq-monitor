@@ -4,7 +4,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { FORMATS, mergePrograms, sortRows, filterRows } = require("../src/programs.js");
+const { FORMATS, mergePrograms, sortRows, filterRows, view } = require("../src/programs.js");
 
 const sample = {
   cpu: [{ name: "game", count: 2, value: 40 }, { name: "browser", count: 5, value: 12.5 }],
@@ -89,4 +89,88 @@ test("mergePrograms takes every program from the full list, and a missing traffi
     { name: "a", count: 2, cpu: 1.5, memMB: 300, gpu: 0, disk: 0.25, net: 1000 },
     { name: "b", count: 1, cpu: 0, memMB: 20, gpu: 0, disk: null, net: null },
   ]);
+});
+
+test("view hides the table and asks to wait when there are no processes yet", () => {
+  const v = view(undefined, { filterText: "", sortKey: "cpu", sortDir: "desc", overdue: false });
+  assert.deepEqual(v, {
+    note: "",
+    showTable: false,
+    messages: ["Measuring... the first numbers appear in a few seconds."],
+    rows: [],
+    complete: false,
+    foot: "",
+  });
+});
+
+test("view reports an older service when processes are missing and overdue", () => {
+  const v = view(null, { filterText: "", sortKey: "cpu", sortDir: "desc", overdue: true });
+  assert.deepEqual(v, {
+    note: "",
+    showTable: false,
+    messages: ["No data. The sensor service that is running is older than this app and cannot rank programs. Update LOQ Monitor, or restart the service from the new install."],
+    rows: [],
+    complete: false,
+    foot: "",
+  });
+});
+
+test("view hides the table, clears the footer, and keeps access notes when the list is empty", () => {
+  const v = view({ all: [], disk: null, net: [] }, { filterText: "", sortKey: "cpu", sortDir: "desc", overdue: false });
+  assert.equal(v.note, "Updates every 3 s");
+  assert.equal(v.showTable, false);
+  assert.deepEqual(v.messages, [
+    FORMATS.cpu.empty,
+    "Windows did not allow measuring disk activity. The sensor service needs administrator rights.",
+  ]);
+  assert.deepEqual(v.rows, []);
+  assert.equal(v.foot, "");
+});
+
+test("view shows the old-service note once when both disk and net are absent", () => {
+  const v = view({ cpu: [{ name: "a", count: 1, value: 5 }], memMB: [], gpu: [] }, { filterText: "", sortKey: "cpu", sortDir: "desc", overdue: false });
+  assert.equal(v.showTable, true);
+  assert.deepEqual(v.messages, [
+    "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.",
+  ]);
+});
+
+test("view marks a full all-list as complete and uses the full footer", () => {
+  const v = view({
+    all: [{ name: "a", count: 1, cpu: 2, memMB: 100, gpu: 0, diskMBs: 0, netPerSecond: 0 }],
+    disk: [],
+    net: [],
+  }, { filterText: "", sortKey: "cpu", sortDir: "desc", overdue: false });
+  assert.equal(v.note, "Updates every 3 s");
+  assert.equal(v.showTable, true);
+  assert.equal(v.complete, true);
+  assert.deepEqual(v.messages, []);
+  assert.equal(v.foot, "Every running program. A program's processes are added together. Measured only while this page is open.");
+});
+
+test("view marks a top-10-only list as incomplete and uses the top-10 footer", () => {
+  const v = view(sample, { filterText: "", sortKey: "cpu", sortDir: "desc", overdue: false });
+  assert.equal(v.showTable, true);
+  assert.equal(v.complete, false);
+  assert.deepEqual(v.messages, []);
+  assert.equal(v.foot, "Only the top 10 programs of each column are measured, so a '-' means the program is lower than that. A program's processes are added together. Measured only while this page is open.");
+});
+
+test("view puts traffic notes before the no-match filter message with trimmed text", () => {
+  const v = view({
+    all: [{ name: "browser", count: 1, cpu: 5, memMB: 100, gpu: 0 }],
+    disk: null,
+    net: [],
+  }, { filterText: "  zzz  ", sortKey: "cpu", sortDir: "desc", overdue: false });
+  assert.equal(v.showTable, true);
+  assert.deepEqual(v.rows, []);
+  assert.deepEqual(v.messages, [
+    "Windows did not allow measuring disk activity. The sensor service needs administrator rights.",
+    'No program matches "zzz".',
+  ]);
+});
+
+test("view applies the requested sort order", () => {
+  const v = view(sample, { filterText: "", sortKey: "memMB", sortDir: "asc", overdue: false });
+  assert.deepEqual(v.rows.map((r) => r.name), ["editor", "browser", "game"]);
 });
