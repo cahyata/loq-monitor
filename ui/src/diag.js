@@ -9,11 +9,10 @@
    Shares $, store, CFG, tf, tdeg, deg, conv, unit, modeLabel, Link and invoke with main.js. */
 
 (() => {
-  const { el } = Ui;
+  const { el, clock } = Ui;
   let lastTs = 0, drawn = null;
 
   const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-  const span = (sec) => { const s = Math.round(sec), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + " h " + String(m).padStart(2, "0") + " min" : m ? m + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s"; };
   const times = (n) => n + (n === 1 ? " time" : " times");
   function line(cls, cells, head) {
     const r = el("div", "sysrow " + cls + (head ? " head" : "")); r.setAttribute("role", "row");
@@ -80,7 +79,7 @@
     const rows = log.slice().sort((a, b) => b.t - a.t).slice(0, showAll ? LOG_MAX : SHOWN).map((r) => {
       const name = el("span", null, NAME[r.s] ?? r.s);
       const peak = el("span", "hot", tdeg(r.p));
-      const length = running.has(r) ? el("span", "hot", span((r.e - r.t) / 1000) + ", now") : span((r.e - r.t) / 1000);
+      const length = running.has(r) ? el("span", "hot", clock((r.e - r.t) / 1000) + ", now") : clock((r.e - r.t) / 1000);
       return line("heatrow", [when(r.t), name, peak, tdeg(r.l), length, modeLabel(r.m)]);
     });
     wrap.replaceChildren(line("heatrow", ["STARTED", "SENSOR", "PEAK", "LIMIT", "LASTED", "POWER MODE"], true), ...rows);
@@ -206,7 +205,7 @@
   let savedPath = null;
   function paintExport() {
     const first = rows[0]?.[0];
-    $("diagKept").textContent = rows.length ? span(rows.length) + " of readings" : "";
+    $("diagKept").textContent = rows.length ? clock(rows.length) + " of readings" : "";
     $("diagCsv").disabled = !rows.length;
     $("diagExportNote").textContent = rows.length ? `${chosen().length.toLocaleString("en-US")} rows would be saved. The oldest reading is from ${when(first)}.` : "No readings yet.";
   }

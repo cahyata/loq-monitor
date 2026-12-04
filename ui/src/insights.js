@@ -9,7 +9,7 @@
    Link, tf and deg with main.js; rules.js judges the readings. */
 
 (() => {
-  const { el, pressed, rate, speed, noAccess, OLD_SERVICE } = Ui;
+  const { el, pressed, rate, speed, noAccess, OLD_SERVICE, clock } = Ui;
   let active = false, last = null;
   let prevAt = 0;
   const PROGRAMS_SHOWN = 5;   // each program list starts this short; its button shows the rest
@@ -31,7 +31,6 @@
   let savedAt = 0;
   const saveDay = () => { savedAt = Date.now(); store.set("insday", JSON.stringify(day)); };
 
-  const clock = (sec) => { const s = Math.round(sec), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + " h " + String(m).padStart(2, "0") + " min" : m ? m + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s"; };
 
   /* Only the battery measures the whole laptop, and only while it drains. The rest of the laptop (screen, drives, fans,
      board) is learned from those moments as the difference to CPU plus GPU, and added back while the charger is plugged in. */

@@ -78,3 +78,8 @@ test("pressed toggles the on class and sets aria-pressed", () => {
     ["attr", "aria-pressed", "false"],
   ]);
 });
+
+test("clock names a length of time in seconds, minutes or hours", () => {
+  const cases = [[0, "0 s"], [59, "59 s"], [60, "1 min 00 s"], [125, "2 min 05 s"], [3599, "59 min 59 s"], [3600, "1 h 00 min"], [7500, "2 h 05 min"], [0.4, "0 s"], [59.6, "1 min 00 s"]];
+  for (const [seconds, text] of cases) assert.equal(Ui.clock(seconds), text, "seconds " + seconds);
+});
