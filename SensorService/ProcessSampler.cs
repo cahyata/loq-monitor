@@ -27,6 +27,11 @@ sealed class ProcessSampler : IOnDemand, IDisposable
 
     public ProcessInfo? Current => _latest;
 
+    /// <summary>While wanted, each scan also lists every running program, not only the top ten of each measure.</summary>
+    public ProgramListDemand ListDemand { get; }
+
+    public ProcessSampler() => ListDemand = new ProgramListDemand(this);
+
     public void Acquire()
     {
         lock (_gate)
@@ -138,7 +143,8 @@ sealed class ProcessSampler : IOnDemand, IDisposable
         }
         catch { /* no GPU counters on this machine */ }
 
-        var (disk, network) = ScanTraffic(nameOfPid, byName.ToDictionary(k => k.Key, k => k.Value.Count));   // drained every scan, so each window is one interval
+        var wantAll = ListDemand.Wanted;
+        var (disk, network) = ScanTraffic(nameOfPid, byName.ToDictionary(k => k.Key, k => k.Value.Count), wantAll ? int.MaxValue : Top);   // drained every scan, so each window is one interval
 
         if (!comparable) return null;
 
@@ -150,14 +156,33 @@ sealed class ProcessSampler : IOnDemand, IDisposable
             Rank(byName.Select(k => (k.Key, k.Value.Count, k.Value.Cpu)), 0.1),
             Rank(byName.Select(k => (k.Key, k.Value.Count, k.Value.MemMB)), 1),
             Rank(gpuByName.Select(k => (k.Key, byName.TryGetValue(k.Key, out var v) ? v.Count : 1, Math.Min(100, k.Value))), 0.1),
-            disk, network);
+            disk?.Take(Top).ToArray(), network?.Take(Top).ToArray(),
+            wantAll ? ListPrograms(byName, gpuByName, disk, network) : null);
+    }
+
+    /// <summary>
+    /// Every running program with all its measures, the busiest on the CPU first. Traffic below the lists' limits counts
+    /// as none, and a program is left without a traffic measure when Windows refused the trace.
+    /// </summary>
+    static ProgramRow[] ListPrograms(Dictionary<string, (int Count, double Cpu, double MemMB)> byName,
+        Dictionary<string, double> gpuByName, DiskRow[]? disk, NetRow[]? network)
+    {
+        var diskOf = disk?.ToDictionary(r => r.Name);
+        var netOf = network?.ToDictionary(r => r.Name);
+        return byName.Select(k => new ProgramRow(
+                k.Key, k.Value.Count,
+                (float)Math.Round(k.Value.Cpu, 1), (float)Math.Round(k.Value.MemMB, 1),
+                (float)Math.Round(Math.Min(100, gpuByName.GetValueOrDefault(k.Key)), 1),
+                diskOf is null ? null : diskOf.TryGetValue(k.Key, out var d) ? (float)Math.Round(d.ReadMBs + d.WriteMBs, 2) : 0f,
+                netOf is null ? null : netOf.TryGetValue(k.Key, out var n) ? Math.Round(n.DownPerSecond + n.UpPerSecond) : 0.0))
+            .OrderByDescending(r => r.Cpu).ThenBy(r => r.Name).ToArray();
     }
 
     /// <summary>The programs that moved the most data on the drives and on the network since the last scan, or nulls without a trace.</summary>
-    (DiskRow[]? Disk, NetRow[]? Network) ScanTraffic(Dictionary<int, string> nameOfPid, Dictionary<string, int> processCount)
+    (DiskRow[]? Disk, NetRow[]? Network) ScanTraffic(Dictionary<int, string> nameOfPid, Dictionary<string, int> processCount, int top)
     {
         if (_tracer is not { } tracer) return (null, null);
-        var (disk, network) = tracer.Drain(nameOfPid, (MinDiskPerSecond, Top), (MinNetPerSecond, Top));
+        var (disk, network) = tracer.Drain(nameOfPid, (MinDiskPerSecond, top), (MinNetPerSecond, top));
         static float MiBs(double bytes) => (float)Math.Round(bytes / 1048576, 2);
         static double MiB(long bytes) => Math.Round(bytes / 1048576.0, 1);
         return (

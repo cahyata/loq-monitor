@@ -27,12 +27,19 @@ record DiskRow(string Name, int Count, float ReadMBs, float WriteMBs, double Rea
 /// <summary>Bytes per second a program receives and sends over TCP and UDP, without traffic that stays on this machine.</summary>
 record NetRow(string Name, int Count, double DownPerSecond, double UpPerSecond);
 /// <summary>
+/// One program with every measure, for the Programs page. A traffic measure is null when Windows refuses the trace,
+/// and then left out of the JSON.
+/// </summary>
+record ProgramRow(string Name, int Count, float Cpu, float MemMB, float Gpu, float? DiskMBs, double? NetPerSecond);
+/// <summary>
 /// Disk and Net are null when Windows refuses the trace. They are written even then, unlike other nulls, so the app
-/// can tell this from an older service, which does not send the field.
+/// can tell this from an older service, which does not send the field. All lists every running program and is sent
+/// only while a client asked for the program list ("programs-on"); the other fields are the top ten of each measure.
 /// </summary>
 record ProcessInfo(ProcRow[] Cpu, ProcRow[] MemMB, ProcRow[] Gpu,
                    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] DiskRow[]? Disk,
-                   [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] NetRow[]? Net);
+                   [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] NetRow[]? Net,
+                   ProgramRow[]? All = null);
 record WifiInfo(string Ssid, int SignalPct, int RxMbps, int TxMbps, string Standard, int? Channel, string? Band);
 record PingInfo(string Ip, int? RttMs, float? AvgMs, float? JitterMs, float LossPct);
 record NetworkInfo(string? Adapter, WifiInfo? Wifi, PingInfo? Gateway, PingInfo? Dns);

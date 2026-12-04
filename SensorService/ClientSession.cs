@@ -22,6 +22,17 @@ sealed class DemandCount : IOnDemand
 }
 
 /// <summary>
+/// The request for the full program list. It needs the scan too, so asking for it also asks <paramref name="sampler"/>.
+/// </summary>
+sealed class ProgramListDemand(IOnDemand sampler) : IOnDemand
+{
+    int _count;
+    public bool Wanted => Volatile.Read(ref _count) > 0;
+    public void Acquire() { Interlocked.Increment(ref _count); sampler.Acquire(); }
+    public void Release() { Interlocked.Decrement(ref _count); sampler.Release(); }
+}
+
+/// <summary>
 /// One connected client: its commands, the on-demand data it asked for, and the snapshots on their way to it.
 /// Each client is sent on its own, so a slow one never holds up the sensor loop or the other clients. It gets
 /// only the newest snapshot, and it is disconnected when one send takes longer than the limit.

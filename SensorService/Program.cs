@@ -41,7 +41,7 @@ var procs = new ProcessSampler();
 var net = new NetProbe();
 var clients = new ConcurrentDictionary<ClientSession, byte>();
 // What a client can ask for with "<name>-on" and release with "<name>-off".
-var onDemand = new Dictionary<string, IOnDemand> { ["fps"] = fps, ["procs"] = procs, ["net"] = net, ["limits"] = reader.LimitsDemand };
+var onDemand = new Dictionary<string, IOnDemand> { ["fps"] = fps, ["procs"] = procs, ["programs"] = procs.ListDemand, ["net"] = net, ["limits"] = reader.LimitsDemand };
 var sendLimit = TimeSpan.FromSeconds(10);
 string latestJson = "{}";
 string? systemJson = null;      // the System page data, read once because it takes a second or two
