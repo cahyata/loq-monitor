@@ -103,6 +103,19 @@ The service assumes that a positive rate means charging and a negative rate mean
 
 The Overview summary lists every row above. The system log leaves out the GPU hotspot below its critical level and lists RAM and VRAM only from 90 %, where they are critical.
 
+`rules.js` also holds the rules of the Stats and Care pages. The pages choose the words and colors; the levels come from here.
+
+| Reading | Warning (yellow) | Critical (pink) |
+|---|---|---|
+| Power or temperature bar against its limit (Stats) | 90 % of the limit or more | 97 % of the limit or more |
+| Router reply loss, delay or jitter (Stats, network verdict "Unsteady") | any loss, over 30 ms average or over 15 ms jitter | 10 % loss or more, or over 100 ms average ("Problem") |
+| DNS server, when it is not the router ("DNS slow") | 10 % loss or more, or over 150 ms average | none |
+| Battery care advice (Care) | 95 % or more on mains power; below 20 % on battery; battery wear of 20 % or more | none |
+
+The Wi-Fi signal is worded by quality: Excellent from 80 %, Good from 60 %, Fair from 40 %, Weak below. The Care advice about the battery uses its own limits, which differ from the two battery levels in the first table: it warns about a full battery that stays on mains power, and about a battery that is low.
+
+Sustained heat is counted by `heat.js`, from the limits above: the alert fires after the alert delay in Settings (10 s by default), the banner after 30 s, and an entry joins the heat log after the same delay as the alert.
+
 ## Investigating a new sensor
 
 1. Run `SensorProbe` as administrator. It prints every LHM sensor, the WMI class list, the `LENOVO_GAMEZONE_DATA` getters and `GetFeatureValue` probes.
