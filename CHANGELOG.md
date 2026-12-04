@@ -2,6 +2,22 @@
 
 This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The Programs page shows every running program in a table, with its CPU, memory, GPU, disk and network use.
+  Sort by any column and filter by name. It replaces the ranking of one measure at a time and the limit of ten.
+  This needs the new sensor service; with an older one the page shows the top ten of each column.
+
+### Changed
+
+- Programs is its own page, opened with key 2. Insights is renamed Stats and moves to key 3, with its power, network,
+  storage and session sections.
+- Detailed and System are now the Sensors and Machine sections of one Hardware page (key 4). Diagnosis, Care and
+  Overlay move to keys 5, 6 and 7. A saved Detailed or System page opens Hardware.
+- The page tabs are grouped: Overview, Programs and Stats, then Hardware, Diagnosis and Care, then Overlay.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added
