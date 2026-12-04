@@ -35,3 +35,7 @@ _Avoid_: State, status, severity
 **Finding**:
 A **Reading** or condition in a **Snapshot** whose **Level** is Warning or Critical.
 _Avoid_: Alert, issue
+
+**Program**:
+All running processes with one name, added together: a browser with many processes is one program. The **Sensor service** ranks programs by CPU, memory, GPU, disk and network use.
+_Avoid_: App, application, process (a process is one part of a program)
