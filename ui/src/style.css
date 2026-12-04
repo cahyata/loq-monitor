@@ -122,7 +122,7 @@ dd.warn { color: var(--highlight); } dd.hot { color: var(--accent-primary); }
 #tabs button, .dtools button { font: bold 11px var(--font-mono); letter-spacing: 1.5px; color: var(--text-muted); background: none; border: 1px solid var(--border); padding: 4px 14px; cursor: pointer; }
 #tabs button:hover, .dtools button:hover { color: var(--accent-secondary); border-color: var(--accent-secondary); }
 #tabs button.on { color: var(--surface-inset); background: var(--accent-secondary); border-color: var(--accent-secondary); }
-#overview[hidden], #detail[hidden] { display: none; }
+#overview[hidden], #hardwareTab[hidden], #detail[hidden], #systemTab[hidden] { display: none; }
 .dtools { display: flex; gap: 8px; margin-bottom: 10px; }
 .dtools input[type="search"] { flex: 1;min-width: 160px; font: 12px var(--font-mono); color: var(--text); background: var(--surface-inset); border: 1px solid var(--border); padding: 4px 8px; -webkit-user-select: text; user-select: text; }
 .hw { background: var(--surface-inset); border: 1px solid var(--border); border-top: 2px solid var(--accent-secondary); margin-bottom: 8px; clip-path: var(--clip-sm); }
@@ -374,7 +374,7 @@ dl.kv dd { font-size: 13px; font-weight: normal; color: var(--text-strong); over
 #systemTab .systable.named .sysrow { grid-template-columns: minmax(0, 2.2fr) repeat(calc(var(--cols) - 1), minmax(0, 1fr)); }
 
 /* ---------- Insights page ---------- */
-#insightsTab[hidden] { display: none; }
+#programsTab[hidden], #insightsTab[hidden] { display: none; }
 #insightsTab .insgrid > .panel[hidden] { display: none; }
 .insgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; }
 .insgrid .panel.wide { grid-column: 1 / -1; }
@@ -445,23 +445,29 @@ dl.kv dd { font-size: 13px; font-weight: normal; color: var(--text-strong); over
 button.src { font: var(--fs-foot) var(--font-mono); color: var(--text-muted); background: none; border: 0; padding: 2px 0; min-height: 24px; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; cursor: pointer; }
 button.src:hover { color: var(--accent-secondary); text-decoration-style: solid; }
 @media (max-width: 560px) { .advice li { grid-template-columns: 1fr; gap: 2px; } }
-.proclist { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 4px; }
-.proclist li { display: grid; grid-template-columns: 18px minmax(120px, 34%) 1fr 84px; align-items: center; gap: 10px; font-size: 13px; min-height: 24px; }
-.proclist li.empty { display: block; color: var(--text-muted); font-size: 12px; padding: 10px 0; }
-.proclist .prank { color: var(--text-muted); font-size: 11px; text-align: right; }
-.proclist .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-strong); }
-.proclist .pbar { height: 8px; background: var(--surface-inset); border: 1px solid var(--border); position: relative; overflow: hidden; }
-.proclist .pbar i { position: absolute; inset: 0; background: var(--accent-secondary); transform-origin: left center; }
-.proclist .pval { text-align: right; font-variant-numeric: tabular-nums; }
-#insProcSeg { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
-#insProcSeg button { font: bold 11px var(--font-mono); letter-spacing: 1px; color: var(--text-muted); background: none; border: 1px solid var(--border); padding: 3px 10px; min-height: 24px; cursor: pointer; }
-#insProcSeg button.on { color: var(--surface-inset); background: var(--accent-secondary); border-color: var(--accent-secondary); }
+/* The PROGRAMS table. The header sticks to the page scroll, so the table cannot scroll sideways itself
+   (a scroll box would stop the sticking). Below 560px it does scroll sideways, and the header stays put. */
+.progbar { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; font-size: 12px; }
+.progbar label { color: var(--text-muted); letter-spacing: 1px; white-space: nowrap; }
+.progbar input { flex: 1; min-width: 0; max-width: 360px; font: 12px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--text-muted); padding: 3px 6px; min-height: 24px; }
+.progtable { margin-top: 8px; font-size: 12px; }
+.progtable .sysrow.procrow { grid-template-columns: minmax(0, 2.4fr) repeat(5, minmax(0, 1fr)); gap: 12px; min-width: 0; align-items: center; }
+.progtable .procrow.head { position: sticky; top: 0; z-index: 2; background: var(--surface-inset); border-bottom: 1px solid var(--divider); padding: 6px 0 4px; }
+.progtable .num { text-align: right; font-variant-numeric: tabular-nums; }
+.progtable .pname { color: var(--text-strong); }
+.progtable .pcell button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 24px; cursor: pointer; white-space: nowrap; }
+.progtable .pcell button:hover { color: var(--accent-secondary); }
+.progtable .pcell[aria-sort="ascending"] button, .progtable .pcell[aria-sort="descending"] button { color: var(--accent-secondary); }
+@media (max-width: 560px) {
+  .progtable { overflow-x: auto; }
+  .progtable .procrow.head { position: static; }
+  .progtable .sysrow.procrow { min-width: 520px; gap: 8px; grid-template-columns: minmax(120px, 2.4fr) repeat(5, minmax(0, 1fr)); }
+}
 #insightsTab .more, #diagTab .more { margin: 8px 0 0; }
 #insightsTab .more:not(:has(button:not([hidden]))) { display: none; }
 #diagTab .more:not(:has(button:not([hidden]))) { display: none; }
 #insightsTab .systable { min-width: 0; }
 #insightsTab .sysrow { min-width: 0; }
-@media (max-width: 560px) { .proclist li { grid-template-columns: 18px 1fr 76px; } .proclist .pbar { display: none; } }
 
 /* ---------- Layout pass ---------- */
 /* The pages are always in view. The padding lines the row up with the page below, which loses 12px to the scrollbar. */
@@ -561,9 +567,9 @@ html.mini #titlebar .wc { margin-left: auto; }
 .sysrow.head span.now { color: var(--accent-secondary); }
 @media (max-width: 760px) { .plgrid { grid-template-columns: 1fr; } }
 
-/* The section picker of Insights and the topic picker of Care. The first stays at the top while a long section scrolls. */
-#insSecSeg, #careSeg { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 10px; background: var(--surface-inset); border: 1px solid var(--border); }
-#insSecSeg { position: sticky; top: 0; z-index: 5; margin-bottom: 12px; }
+/* The section picker of Stats and Hardware and the topic picker of Care. The first two stay at the top while a long section scrolls. */
+#insSecSeg, #hwSeg, #careSeg { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 10px; background: var(--surface-inset); border: 1px solid var(--border); }
+#insSecSeg, #hwSeg { position: sticky; top: 0; z-index: 5; margin-bottom: 12px; }
 
 /* ---------- consistency pass ---------- */
 /* Parts the browser draws take the theme too. */

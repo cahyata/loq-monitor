@@ -2,17 +2,17 @@
 // Author: cahyata
 // Copyright (c) 2026 cahyata
 "use strict";
-/* The INSIGHTS tab: the programs that use the most resources, the power draw and the energy used,
-   why the GPU is being held back, drive health and data written, and min, average and max for this session. The session numbers
-   and the energy total are collected from every snapshot, also while another tab or the tray is
-   showing, so they are right when the tab is opened. The program list is measured by the service
-   only while this tab is open. Shares $, store, Link, tf and deg with main.js; rules.js judges the readings. */
+/* The STATS tab (file and ids keep the old name, insights): the power draw and the energy used, why the GPU is being held back, the network,
+   drive health and data written, and min, average and max for this session. The session numbers and
+   the energy total are collected from every snapshot, also while another tab or the tray is showing,
+   so they are right when the tab is opened. The program ranking has its own page. Shares $, store,
+   Link, tf and deg with main.js; rules.js judges the readings. */
 
 (() => {
-  let active = false, last = null, procKey = store.get("insproc", "cpu");
+  let active = false, last = null;
   let prevAt = 0;
   const PROGRAMS_SHOWN = 5;   // each program list starts this short; its button shows the rest
-  let allProcs = false, allDisk = false;
+  let allDisk = false;
 
   /** One bucket of statistics per measured value. */
   const bucket = () => ({ min: Infinity, max: -Infinity, sum: 0, n: 0 });
@@ -100,57 +100,14 @@
   document.addEventListener("visibilitychange", syncRequests);
 
   /* ---- drawing ---- */
-  const FORMATS = {
-    cpu: { unit: "%", fmt: (v) => v.toFixed(1) + " %", empty: "Nothing is using noticeable CPU right now." },
-    memMB: { unit: "MB", relative: true, fmt: (v) => (v >= 1024 ? (v / 1024).toFixed(1) + " GB" : Math.round(v) + " MB"), empty: "No data yet." },
-    gpu: { unit: "%", fmt: (v) => v.toFixed(0) + " %", empty: "No program is using the GPU right now." },
-    // A traffic ranking has two directions per program; `split` names them and says where each is.
-    disk: { unit: "MB/s", relative: true, fmt: (v) => speed(v), empty: "No program is reading or writing a drive right now.",
-      split: [["Reading", "readMBs"], ["writing", "writeMBs"]], measures: "disk activity" },
-    net: { unit: "B/s", relative: true, fmt: (v) => rate(v), empty: "No program is using the network right now.",
-      split: [["Receiving", "downPerSecond"], ["sending", "upPerSecond"]], measures: "network use" },
-  };
+  const DISK_MEASURES = "disk activity";
   const noAccess = (what) => `Windows did not allow measuring ${what}. The sensor service needs administrator rights.`;
   const OLD_SERVICE = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
-
-  /** Adds the two directions of each program and keeps both for the tooltip. */
-  const trafficRanking = (rows, f) => rows.map((r) => ({
-    name: r.name, count: r.count, value: f.split.reduce((sum, [, key]) => sum + r[key], 0),
-    detail: f.split.map(([word, key]) => word + " " + f.fmt(r[key])).join(", ") + ".",
-  }));
 
   /** Offers the rest of a program list, when there is more than its short form. */
   function paintMore(button, count, all) {
     button.hidden = !(count > PROGRAMS_SHOWN);
     if (!button.hidden) button.textContent = all ? "SHOW FEWER PROGRAMS" : `SHOW ALL ${count} PROGRAMS`;
-  }
-
-  function paintProcs(s) {
-    const list = $("insProcs"), f = FORMATS[procKey];
-    const sent = s?.processes?.[procKey];
-    const rows = f.split && sent ? trafficRanking(sent, f) : sent;
-    $("insProcNote").textContent = s?.processes ? "Updates every 3 s" : "";
-    paintMore($("insProcMore"), rows?.length, allProcs);
-    if (!s?.processes) {
-      // An older sensor service ignores the request, so say so instead of waiting for ever.
-      list.replaceChildren(el("li", "empty", Link.overdue("procs")
-        ? "No data. The sensor service that is running is older than this app and cannot rank programs. Update LOQ Monitor, or restart the service from the new install."
-        : "Measuring... the first numbers appear in a few seconds."));
-      return;
-    }
-    // Only a traffic ranking can be missing: null without a trace, absent from an older service.
-    if (!rows) { list.replaceChildren(el("li", "empty", rows === null ? noAccess(f.measures) : OLD_SERVICE)); return; }
-    if (!rows.length) { list.replaceChildren(el("li", "empty", f.empty)); return; }
-    const top = f.relative ? Math.max(...rows.map((r) => r.value)) : 100;
-    list.replaceChildren(...rows.slice(0, allProcs ? rows.length : PROGRAMS_SHOWN).map((r, i) => {
-      const li = el("li");
-      const name = el("span", "pname", r.name + (r.count > 1 ? "  ×" + r.count : ""));
-      name.title = r.count > 1 ? r.name + " runs " + r.count + " processes. The numbers are added together." : r.name;
-      if (r.detail) { name.title += "\n" + r.detail; li.title = r.detail; }   // the rest of the row shows the split too
-      const bar = el("span", "pbar"), fill = el("i"); fill.style.transform = `scaleX(${Math.max(0.02, Math.min(1, r.value / top))})`; bar.append(fill);
-      li.append(el("span", "prank", String(i + 1)), name, bar, el("b", "pval", f.fmt(r.value)));
-      return li;
-    }));
   }
 
   function row(cells, head) {
@@ -241,7 +198,7 @@
   }
 
   /* ---- one section at a time ---- */
-  const SECTIONS = ["procs", "power", "net", "disks", "session"];
+  const SECTIONS = ["power", "net", "disks", "session"];
   const sectionButtons = [...$("insSecSeg").querySelectorAll("button")];
   function showSection(name) {
     for (const panel of document.querySelectorAll("#insightsTab .insgrid > [data-sec]")) panel.hidden = panel.dataset.sec !== name;
@@ -427,7 +384,7 @@
 
     const wrap = $("insDiskProcs"), rows = s.processes?.disk;
     paintMore($("insDiskMore"), rows?.length, allDisk);
-    if (s.processes && rows === null) { wrap.replaceChildren(el("p", "note", noAccess(FORMATS.disk.measures))); return; }
+    if (s.processes && rows === null) { wrap.replaceChildren(el("p", "note", noAccess(DISK_MEASURES))); return; }
     if (!rows) {
       wrap.replaceChildren(el("p", "note", Link.overdue("procs") ? OLD_SERVICE : "Measuring... the first numbers appear in a few seconds."));
       return;
@@ -452,18 +409,10 @@
 
   function paint() {
     if (!last) return;
-    paintProcs(last); paintPower(last); paintLimits(last); paintLimitsCard(last); paintNetwork(last); paintStorage(last); paintStats();
+    paintPower(last); paintLimits(last); paintLimitsCard(last); paintNetwork(last); paintStorage(last); paintStats();
   }
 
   /* ---- controls ---- */
-  const setKey = (k) => {
-    procKey = k; store.set("insproc", k);
-    document.querySelectorAll("#insProcSeg button").forEach((b) => { const on = b.dataset.k === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
-    if (last) paintProcs(last);
-  };
-  document.querySelectorAll("#insProcSeg button").forEach((b) => { b.onclick = () => setKey(b.dataset.k); });
-  setKey(procKey in FORMATS ? procKey : "cpu");
-  $("insProcMore").onclick = () => { allProcs = !allProcs; if (last) paintProcs(last); };
   $("insDiskMore").onclick = () => { allDisk = !allDisk; if (last) paintStorage(last); };
   $("insNetMask").onclick = () => { netMask = !netMask; store.set("insmask", netMask ? "on" : "off"); if (last) paintNetwork(last); };
   confirmTwice($("insReset"), "CLICK AGAIN TO RESET", () => { sess = fresh(); if (last) { markDrives(last); paint(); } });

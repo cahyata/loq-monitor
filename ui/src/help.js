@@ -2,7 +2,7 @@
 // Author: cahyata
 // Copyright (c) 2026 cahyata
 "use strict";
-/* Short explanations for the Detailed tab, written for people who are not hardware experts.
+/* Short explanations for the Sensors section of the Hardware page, written for people who are not hardware experts.
    Rules are matched on the sensor type and name; the first match wins. No numbers in degrees
    appear here because the temperature unit can change. */
 

@@ -389,7 +389,7 @@ addEventListener("keydown", (e) => {
   const page = Pages.byKey(k);
   if (page) Pages.show(page);
   else if (k === "o") OverlayUI.toggle();
-  else if (k === "/" || k === "f") { Pages.show("detail"); $("dfilter").focus(); e.preventDefault(); }
+  else if (k === "/" || k === "f") { Pages.show("hardware"); Hardware.select("sensors"); $("dfilter").focus(); e.preventDefault(); }
   else if (k === "t") cycleTheme();
   else if (k === "u") { setUnit(unit === "C" ? "F" : "C"); toast("Unit: \u00B0" + unit); }
   else if (k === "s") $("btnSettings").click();

@@ -46,7 +46,7 @@
       ["Ease the load when it runs hot", "Close programs you do not use, or pick a quieter power mode (Fn+Q). Avoid unsupported tools that take over the fans.", ["lenovoCool"]],
     ] },
     { title: "SSD AND YOUR FILES", short: "SSD", wear: [
-      ["Writing a lot of data", "An SSD wears as data is written to it. Its rating, total bytes written (TBW), says how much it is built to take. The Insights tab shows what your drives have written.", ["kingstonTbw"]],
+      ["Writing a lot of data", "An SSD wears as data is written to it. Its rating, total bytes written (TBW), says how much it is built to take. The Stats tab shows what your drives have written.", ["kingstonTbw"]],
       ["A drive that is nearly full", "A full SSD slows down and has less room for its own upkeep.", ["kingstonCare"]],
       ["Overheating and forced shutdowns", "Heat shortens its life (Crucial rates most of its drives for 0 to 70 °C), and forcing the laptop off can corrupt data.", ["kingstonCare", "crucialSmart"]],
     ], help: [

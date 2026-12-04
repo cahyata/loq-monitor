@@ -16,9 +16,9 @@
 /** One row per page, in tab order. The first is the default, and its place is its number key. */
 const PAGE_LIST = [
   { id: "overview", tab: "tabOverview", panel: "overview", tip: "Overview" },
-  { id: "insights", tab: "tabInsights", panel: "insightsTab", tip: "Insights" },
-  { id: "detail", tab: "tabDetail", panel: "detail", tip: "Detailed" },
-  { id: "system", tab: "tabSystem", panel: "systemTab", tip: "System" },
+  { id: "programs", tab: "tabPrograms", panel: "programsTab", tip: "Programs" },
+  { id: "insights", tab: "tabInsights", panel: "insightsTab", tip: "Stats" },
+  { id: "hardware", tab: "tabHardware", panel: "hardwareTab", tip: "Hardware" },
   { id: "diagnosis", tab: "tabDiag", panel: "diagTab", tip: "Diagnosis" },
   { id: "care", tab: "tabCare", panel: "careTab", tip: "Hardware care" },
   { id: "overlay", tab: "tabOverlay", panel: "overlayTab", tip: "Game overlay" },
@@ -30,6 +30,7 @@ function createPages({ element, store, visible }) {
   const added = new Map();
   const known = (id) => PAGE_LIST.some((p) => p.id === id);
   let current = store.get("tab", PAGE_LIST[0].id), last = null;
+  if (current === "detail" || current === "system") current = "hardware";   // the two pages became sections of Hardware
   if (!known(current)) current = PAGE_LIST[0].id;
 
   /** A page that fails must not stop the others or the rest of the app. */

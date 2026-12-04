@@ -51,7 +51,7 @@
   <div id="toolbar">
     <div class="navrow">
       <nav id="tabs" role="tablist" aria-label="Pages">
-        <button id="tabOverview" role="tab" class="on" aria-selected="true" aria-controls="overview">OVERVIEW</button><button id="tabInsights" role="tab" aria-selected="false" aria-controls="insightsTab">INSIGHTS</button><button id="tabDetail" role="tab" aria-selected="false" aria-controls="detail">DETAILED</button><button id="tabSystem" role="tab" aria-selected="false" aria-controls="systemTab">SYSTEM</button><button id="tabDiag" role="tab" aria-selected="false" aria-controls="diagTab">DIAGNOSIS</button><button id="tabCare" role="tab" aria-selected="false" aria-controls="careTab">CARE</button><span class="tabsep" aria-hidden="true"></span><button id="tabOverlay" role="tab" aria-selected="false" aria-controls="overlayTab">OVERLAY<i class="odot" id="ovDot" aria-hidden="true"></i></button>
+        <button id="tabOverview" role="tab" class="on" aria-selected="true" aria-controls="overview">OVERVIEW</button><button id="tabPrograms" role="tab" aria-selected="false" aria-controls="programsTab">PROGRAMS</button><button id="tabInsights" role="tab" aria-selected="false" aria-controls="insightsTab">STATS</button><span class="tabsep" aria-hidden="true"></span><button id="tabHardware" role="tab" aria-selected="false" aria-controls="hardwareTab">HARDWARE</button><button id="tabDiag" role="tab" aria-selected="false" aria-controls="diagTab">DIAGNOSIS</button><button id="tabCare" role="tab" aria-selected="false" aria-controls="careTab">CARE</button><span class="tabsep" aria-hidden="true"></span><button id="tabOverlay" role="tab" aria-selected="false" aria-controls="overlayTab">OVERLAY<i class="odot" id="ovDot" aria-hidden="true"></i></button>
       </nav>
       <span class="acts" role="group" aria-label="Window and preferences">
         <button id="btnMini" title="Small always-on-top window (M)"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="7" width="8" height="7" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="6" y="2" width="8" height="7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>MINI</button>
@@ -133,28 +133,45 @@
         <div id="storage" class="disks" role="table" aria-label="Drives"></div></section>
       <section class="panel mini span2 stack"><div class="ph"><h2 class="ptit">SYSTEM LOG</h2></div>
         <div id="log" class="log"></div></section>
-      <section class="panel mini wide" id="favPanel" hidden><div class="ph"><h2 class="ptit">FAVORITES</h2><span class="dim">pin sensors with the star in the Detailed tab</span></div>
+      <section class="panel mini wide" id="favPanel" hidden><div class="ph"><h2 class="ptit">FAVORITES</h2><span class="dim">pin sensors with the star in Hardware, Sensors</span></div>
         <div id="favList" class="favs"></div></section>
     </main>
-    <section id="detail" role="tabpanel" aria-labelledby="tabDetail" hidden>
+    <section id="hardwareTab" role="tabpanel" aria-labelledby="tabHardware" hidden>
+      <div class="seg" id="hwSeg" role="group" aria-label="Section of Hardware"><span class="seglab">SECTION</span>
+        <button type="button" data-sub="sensors">SENSORS</button><button type="button" data-sub="machine">MACHINE</button></div>
+    <div id="detail" hidden>
       <div class="dtools"><input id="dfilter" type="search" placeholder="Filter sensors" aria-label="Filter sensors"><select id="dsort" aria-label="Sort sensors"><option value="default">SORT: DEFAULT</option><option value="name">SORT: NAME</option><option value="value">SORT: VALUE</option></select>
         <label class="chk"><input id="dhide" type="checkbox" checked> HIDE VIRTUAL / IDLE NETWORK</label>
         <button id="dreset" title="Restart minimum and maximum tracking for every sensor">RESET MIN/MAX</button>
         <button id="dexp">EXPAND ALL</button><button id="dcol">COLLAPSE ALL</button></div>
       <div id="dtree"></div>
+    </div>
+    <div id="systemTab" hidden>
+      <div class="sysbar">
+        <label class="chk"><input id="sysMask" type="checkbox" checked> Hide host name, IP and MAC addresses</label>
+        <label class="chk"><input id="sysVirtual" type="checkbox"> Show virtual adapters</label>
+        <span class="sysact"><span class="dim" id="sysWhen"></span>
+          <button type="button" id="sysRefresh" class="act">REFRESH</button><button type="button" id="sysCopy" class="act">COPY REPORT</button></span>
+      </div>
+      <p class="note" id="sysMsg" role="status"></p>
+      <div id="sysGrid" class="sysgrid"></div>
+    </div>
+    </section>
+    <section id="programsTab" role="tabpanel" aria-labelledby="tabPrograms" hidden>
+      <div class="insgrid">
+        <section class="panel mini wide">
+          <div class="ph"><h2 class="ptit">TOP PROGRAMS</h2><span class="dim" id="insProcNote"></span></div>
+          <div class="progbar"><label for="progFilter">FILTER PROGRAMS</label><input id="progFilter" type="search" autocomplete="off" spellcheck="false"></div>
+          <div id="progMsg" aria-live="polite"></div>
+          <div class="progtable" id="progTable" hidden></div>
+          <p class="foot" id="progFoot"></p>
+        </section>
+      </div>
     </section>
     <section id="insightsTab" role="tabpanel" aria-labelledby="tabInsights" hidden>
-      <div class="seg" id="insSecSeg" role="group" aria-label="Section of Insights"><span class="seglab">SECTION</span>
-        <button type="button" data-sec="procs">PROGRAMS</button><button type="button" data-sec="power">POWER</button><button type="button" data-sec="net">NETWORK</button><button type="button" data-sec="disks">STORAGE</button><button type="button" data-sec="session">SESSION</button></div>
+      <div class="seg" id="insSecSeg" role="group" aria-label="Section of Stats"><span class="seglab">SECTION</span>
+        <button type="button" data-sec="power">POWER</button><button type="button" data-sec="net">NETWORK</button><button type="button" data-sec="disks">STORAGE</button><button type="button" data-sec="session">SESSION</button></div>
       <div class="insgrid">
-        <section class="panel mini wide" data-sec="procs">
-          <div class="ph"><h2 class="ptit">TOP PROGRAMS</h2><span class="dim" id="insProcNote"></span></div>
-          <div class="seg" id="insProcSeg" role="group" aria-label="Rank programs by"><span class="seglab">RANK BY</span>
-            <button type="button" data-k="cpu" aria-pressed="true" class="on">CPU</button><button type="button" data-k="memMB" aria-pressed="false">MEMORY</button><button type="button" data-k="gpu" aria-pressed="false">GPU</button><button type="button" data-k="disk" aria-pressed="false">DISK</button><button type="button" data-k="net" aria-pressed="false">NETWORK</button></div>
-          <ol id="insProcs" class="proclist" aria-live="off"></ol>
-          <p class="more"><button type="button" id="insProcMore" class="act" hidden></button></p>
-          <p class="foot">A program's processes are added together. Measured only while this tab is open.</p>
-        </section>
         <section class="panel mini" data-sec="power">
           <div class="ph"><h2 class="ptit">POWER</h2></div>
           <div class="bigrow"><span class="bignum" id="insWatts">--</span><span class="unit">W</span></div>
@@ -215,16 +232,6 @@
           <p class="foot">A session starts when the app opens and keeps counting in the tray.</p>
         </section>
       </div>
-    </section>
-    <section id="systemTab" role="tabpanel" aria-labelledby="tabSystem" hidden>
-      <div class="sysbar">
-        <label class="chk"><input id="sysMask" type="checkbox" checked> Hide host name, IP and MAC addresses</label>
-        <label class="chk"><input id="sysVirtual" type="checkbox"> Show virtual adapters</label>
-        <span class="sysact"><span class="dim" id="sysWhen"></span>
-          <button type="button" id="sysRefresh" class="act">REFRESH</button><button type="button" id="sysCopy" class="act">COPY REPORT</button></span>
-      </div>
-      <p class="note" id="sysMsg" role="status"></p>
-      <div id="sysGrid" class="sysgrid"></div>
     </section>
     <section id="diagTab" role="tabpanel" aria-labelledby="tabDiag" hidden>
       <div class="insgrid">
@@ -370,7 +377,7 @@
   <dialog id="help" aria-label="Keyboard shortcuts">
     <h2>KEYBOARD SHORTCUTS</h2>
     <dl class="keys">
-      <dt><kbd>1</kbd> to <kbd>7</kbd></dt><dd>Overview, Insights, Detailed, System, Diagnosis, Care, Overlay</dd>
+      <dt><kbd>1</kbd> to <kbd>7</kbd></dt><dd>Overview, Programs, Stats, Hardware, Diagnosis, Care, Overlay</dd>
       <dt><kbd>O</kbd></dt><dd>Show or hide the game overlay</dd>
       <dt><kbd>/</kbd> or <kbd>F</kbd></dt><dd>Filter sensors</dd>
       <dt><kbd>T</kbd></dt><dd>Theme: auto, dark, light</dd>
@@ -389,10 +396,12 @@
   <script src="main.js"></script>
   <script src="focustip.js"></script>
   <script src="help.js"></script>
+  <script src="hardware.js"></script>
   <script src="detail.js"></script>
   <script src="overview.js"></script>
   <script src="overlayui.js"></script>
   <script src="system.js"></script>
+  <script src="programs.js"></script>
   <script src="insights.js"></script>
   <script src="diag.js"></script>
   <script src="care.js"></script>

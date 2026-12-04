@@ -1,8 +1,8 @@
-// LOQ Monitor | UI Detailed tab
+// LOQ Monitor | UI Hardware page, Sensors section
 // Author: cahyata
 // Copyright (c) 2026 cahyata
 "use strict";
-/* Detailed tab: every sensor the service reports, grouped by hardware like HWMonitor.
+/* Sensors section of the Hardware page: every sensor the service reports, grouped by hardware like HWMonitor.
    Shares $, fmt, store and CFG with main.js (classic scripts share one global scope); rules.js colors the readings. */
 
 const Detail = (() => {
@@ -138,7 +138,7 @@ const Detail = (() => {
   $("dexp").onclick = () => { document.querySelectorAll("#dtree details").forEach((d) => (d.open = true)); };
   $("dcol").onclick = () => { document.querySelectorAll("#dtree details").forEach((d) => (d.open = false)); };
 
-  Pages.add("detail", {
+  Hardware.add("sensors", {
     show() { sig = ""; },
     draw(s) { last = s; if (s.hardware) refresh(s); },
   });

@@ -85,11 +85,11 @@ test("opening the open page again shows it without hiding it", () => {
 });
 
 test("a page added after data arrived is drawn at once", () => {
-  const { pages, take, hooks } = setup({ saved: "detail" });
+  const { pages, take, hooks } = setup({ saved: "care" });
   pages.update({ n: 5 });
   take();
-  pages.add("detail", hooks("detail"));
-  assert.deepEqual(take(), ["detail.show", "detail.draw 5"]);
+  pages.add("care", hooks("care"));
+  assert.deepEqual(take(), ["care.show", "care.draw 5"]);
 });
 
 test("a page that fails does not stop the others", (t) => {
@@ -106,7 +106,7 @@ test("a page that fails does not stop the others", (t) => {
 
 test("number keys follow the tab order", () => {
   const { pages } = setup();
-  assert.deepEqual(["1", "2", "7", "8", "0", "o", "10"].map(pages.byKey), ["overview", "insights", "overlay", null, null, null, null]);
+  assert.deepEqual(["1", "2", "3", "4", "6", "7", "8", "0", "o", "10"].map(pages.byKey), ["overview", "programs", "insights", "hardware", "care", "overlay", null, null, null, null]);
 });
 
 test("each tab names its own key in its tooltip, with a note when given", () => {
@@ -127,7 +127,7 @@ test("arrow keys, Home and End move along the tabs, open them and go round", () 
   const { press, kept, focused } = setup();
   const at = () => [kept.get("tab"), focused()];
   press("tabOverview", "ArrowRight");
-  assert.deepEqual(at(), ["insights", "tabInsights"]);
+  assert.deepEqual(at(), ["programs", "tabPrograms"]);
   press("tabOverview", "ArrowLeft");
   assert.deepEqual(at(), ["overlay", "tabOverlay"]);
   press("tabOverlay", "ArrowRight");
@@ -155,4 +155,11 @@ test("index.html has a tab and a panel for every page, in the same order", () =>
   const tabs = [...html.matchAll(/<button id="(tab\w+)"[^>]*aria-controls="(\w+)"/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(tabs, PAGE_LIST.map((p) => [p.tab, p.panel]));
   for (const p of PAGE_LIST) assert.match(html, new RegExp(` id="${p.panel}" role="tabpanel"`), p.panel);
+});
+
+test("a saved Detailed or System page opens Hardware, where both went", () => {
+  for (const saved of ["detail", "system"]) {
+    const { pages, take } = setup({ saved, add: ["overview", "hardware"] });
+    assert.deepEqual(take(), ["overview.hide", "hardware.show"]);
+  }
 });

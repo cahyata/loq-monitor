@@ -2,7 +2,7 @@
 // Author: cahyata
 // Copyright (c) 2026 cahyata
 "use strict";
-/* The SYSTEM tab: facts about the machine (device, firmware, Windows, processor, graphics, memory,
+/* The MACHINE section of the Hardware page: facts about the machine (device, firmware, Windows, processor, graphics, memory,
    drives, network, battery). The service reads them from Windows once and serves them at /system,
    so this page asks through the link when it is opened and again on REFRESH. A few values (uptime, memory in use,
    battery health) stay live from the sensor snapshot. Shares $ and store with main.js. */
@@ -181,7 +181,7 @@
     catch { say("Could not copy. Select the text on the page instead."); }
   };
 
-  Pages.add("system", {
+  Hardware.add("machine", {
     show() {
       if (!data || Date.now() - fetchedAt > 60000) load(data != null);   // reopen: refresh drive space after a minute
       else render();
