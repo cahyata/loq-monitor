@@ -12,7 +12,7 @@ const OVERDUE_MS = 12_000;   // a request with no answer after this long will mo
 
 /** The browser's WebSocket, fetch and timers are passed in, so the tests can stand in for them. */
 function createLink({ WebSocket, fetch, setTimeout, clearTimeout, now = Date.now }) {
-  const wanted = new Set();      // data that is needed: "procs", "net", "limits", "fps"
+  const wanted = new Map();      // data that is needed, with who needs it: "procs", "net", "limits", "fps"
   const askedAt = new Map();     // when this connection was asked for it
   let socket = null, attempts = 0, timer = null, listen = {}, system = null;
 
@@ -31,7 +31,7 @@ function createLink({ WebSocket, fetch, setTimeout, clearTimeout, now = Date.now
     mine.onopen = () => {
       if (mine !== socket) return;
       attempts = 0;
-      wanted.forEach(ask);
+      for (const kind of wanted.keys()) ask(kind);
       listen.onState?.(true);
     };
     mine.onmessage = (e) => {
@@ -73,11 +73,18 @@ function createLink({ WebSocket, fetch, setTimeout, clearTimeout, now = Date.now
     online,
     /** Sends a command such as "reset-minmax". It is dropped while there is no connection. */
     command: send,
-    /** Says whether `kind` is needed now. The service is told once, and again after every reconnect. */
-    need(kind, on) {
-      if (on === wanted.has(kind)) return;
-      if (on) { wanted.add(kind); ask(kind); }
-      else { wanted.delete(kind); askedAt.delete(kind); send(kind + "-off"); }
+    /** Says whether `owner` needs `kind` now. Pages that share a kind each pass their own name, so one that is
+        not open cannot switch off what another needs. The service is told once when the first owner asks, and
+        again after every reconnect; it is released when the last owner lets go. */
+    need(kind, on, owner) {
+      if (typeof owner !== "string" || !owner) throw new TypeError("Link.need needs the name of its owner");
+      const owners = wanted.get(kind) ?? new Set();
+      const before = owners.size > 0;
+      if (on) owners.add(owner); else owners.delete(owner);
+      if (owners.size) wanted.set(kind, owners); else wanted.delete(kind);
+      if (owners.size > 0 === before) return;
+      if (owners.size > 0) ask(kind);
+      else { askedAt.delete(kind); send(kind + "-off"); }
     },
     /** True when `kind` was asked for long enough ago that an answer should have come. */
     overdue: (kind) => askedAt.has(kind) && now() - askedAt.get(kind) > OVERDUE_MS,

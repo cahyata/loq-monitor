@@ -95,7 +95,7 @@
   /* ---- what the service should measure ---- */
   function syncRequests() {
     const want = active && !document.hidden;
-    for (const kind of ["procs", "net", "limits"]) Link.need(kind, want);
+    for (const kind of ["procs", "net", "limits"]) Link.need(kind, want, "stats");
   }
   document.addEventListener("visibilitychange", syncRequests);
 

@@ -27,7 +27,7 @@ window.__TAURI__?.event?.listen("overlay-config", (e) => { cfg = { ...OvMetrics.
 /* Frame rate needs the service to run PresentMon, which only happens on request. It is needed while the
    overlay is visible and shows an FPS reading. */
 let visible = false;
-function syncFps() { Link.need("fps", visible && OvMetrics.needsFps(cfg)); }
+function syncFps() { Link.need("fps", visible && OvMetrics.needsFps(cfg), "overlay"); }
 window.__TAURI__?.event?.listen("overlay-state", (e) => { visible = !!e.payload; syncFps(); });
 invoke?.("overlay_is_visible").then((v) => { visible = !!v; syncFps(); }).catch(() => {});
 

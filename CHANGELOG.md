@@ -18,6 +18,11 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
   Overlay move to keys 5, 6 and 7. A saved Detailed or System page opens Hardware.
 - The page tabs are grouped: Overview, Programs and Stats, then Hardware, Diagnosis and Care, then Overlay.
 
+### Fixed
+
+- Bringing the window back from the tray no longer restarts the program measurement, so the programs on Stats
+  are not empty for a few seconds, and Programs keeps updating with an older sensor service.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

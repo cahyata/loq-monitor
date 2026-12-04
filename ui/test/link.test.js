@@ -74,14 +74,37 @@ test("retry replaces the connection at once and ignores the old one", () => {
 test("needed data is asked for once and released once", () => {
   const { link, socket } = setup();
   socket().open();
-  link.need("procs", true); link.need("procs", true);
-  link.need("procs", false); link.need("procs", false);
+  link.need("procs", true, "a"); link.need("procs", true, "a");
+  link.need("procs", false, "a"); link.need("procs", false, "a");
   assert.deepEqual(socket().sent, ["procs-on", "procs-off"]);
+});
+
+test("data wanted by two owners is released only when both let go", () => {
+  const { link, socket } = setup();
+  socket().open();
+  link.need("procs", true, "programs"); link.need("procs", true, "stats");
+  link.need("procs", false, "programs");
+  assert.deepEqual(socket().sent, ["procs-on"], "stats still wants it");
+  link.need("procs", false, "stats");
+  assert.deepEqual(socket().sent, ["procs-on", "procs-off"]);
+});
+
+test("an owner that never asked cannot release what another owner wants", () => {
+  const { link, socket } = setup();
+  socket().open();
+  link.need("procs", true, "stats");
+  link.need("procs", false, "programs");   // a page that is not open says it does not need it
+  assert.deepEqual(socket().sent, ["procs-on"]);
+});
+
+test("every owner must be named", () => {
+  const { link } = setup();
+  assert.throws(() => link.need("procs", true), TypeError);
 });
 
 test("data needed before the connection opens is asked for when it does", () => {
   const { link, socket } = setup();
-  link.need("net", true); link.need("fps", true); link.need("fps", false);
+  link.need("net", true, "a"); link.need("fps", true, "a"); link.need("fps", false, "a");
   assert.deepEqual(socket().sent, []);
   socket().open();
   assert.deepEqual(socket().sent, ["net-on"]);
@@ -90,7 +113,7 @@ test("data needed before the connection opens is asked for when it does", () => 
 test("a new connection is asked again for what is still needed", () => {
   const { link, socket, reconnect } = setup();
   socket().open();
-  link.need("procs", true); link.need("limits", true); link.need("limits", false);
+  link.need("procs", true, "a"); link.need("limits", true, "a"); link.need("limits", false, "a");
   socket().close();
   reconnect();
   socket().open();
@@ -107,7 +130,7 @@ test("a command is sent only while connected", () => {
 
 test("a request is overdue twelve seconds after the service was asked", () => {
   const { link, socket, wait, reconnect } = setup();
-  link.need("limits", true);
+  link.need("limits", true, "a");
   wait(60_000);
   assert.equal(link.overdue("limits"), false, "not asked yet");
   socket().open();
@@ -118,7 +141,7 @@ test("a request is overdue twelve seconds after the service was asked", () => {
   socket().close(); reconnect(); socket().open();
   assert.equal(link.overdue("limits"), false, "the new connection was just asked");
   wait(13_000);
-  link.need("limits", false);
+  link.need("limits", false, "a");
   assert.equal(link.overdue("limits"), false, "no longer needed");
 });
 

@@ -194,8 +194,8 @@ if (typeof document !== "undefined") (() => {
   /* ---- what the service should measure ---- */
   function syncRequests() {
     const want = active && !document.hidden;
-    Link.need("procs", want);
-    Link.need("programs", want);   // a service that does not know it only sends the top 10 of each column
+    Link.need("procs", want, "programs");
+    Link.need("programs", want, "programs");   // a service that does not know it only sends the top 10 of each column
   }
   document.addEventListener("visibilitychange", syncRequests);
 
