@@ -8,6 +8,7 @@
    battery health) stay live from the sensor snapshot. Shares $ and store with main.js. */
 
 (() => {
+  const { el } = Ui;
   let data = null, last = null, fetchedAt = 0, loading = false;
   let mask = store.get("sysmask", "on") === "on", showVirtual = store.get("sysvirtual", "off") === "on";
 
@@ -100,8 +101,6 @@
       default: return "--";
     }
   }
-
-  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
   function table(t) {
     const named = ["DRIVE", "ADAPTER"].includes(t.head[0]);   // the first column holds long names

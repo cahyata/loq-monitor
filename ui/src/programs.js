@@ -8,15 +8,14 @@
 
 /** The formats, merging, sorting and filtering of the program table. Pure, so the tests can use it; the page below draws it. */
 const Programs = (() => {
-  const rate = (b) => (b >= 1e6 ? (b / 1e6).toFixed(b >= 1e7 ? 0 : 1) + " MB/s" : Math.round(b / 1e3) + " KB/s");
-  const speed = (v) => (v < 0.005 ? "0" : v < 10 ? v.toFixed(2) : v.toFixed(0)) + " MB/s";
+  const U = typeof Ui !== "undefined" ? Ui : require("./ui.js");
 
   const FORMATS = {
     cpu: { unit: "%", fmt: (v) => v.toFixed(1) + " %", empty: "Nothing is using noticeable CPU right now." },
     memMB: { unit: "MB", relative: true, fmt: (v) => (v >= 1024 ? (v / 1024).toFixed(1) + " GB" : Math.round(v) + " MB"), empty: "No data yet." },
     gpu: { unit: "%", fmt: (v) => v.toFixed(0) + " %", empty: "No program is using the GPU right now." },
-    disk: { unit: "MB/s", relative: true, fmt: (v) => speed(v), empty: "No program is reading or writing a drive right now.", measures: "disk activity" },
-    net: { unit: "B/s", relative: true, fmt: (v) => rate(v), empty: "No program is using the network right now.", measures: "network use" },
+    disk: { unit: "MB/s", relative: true, fmt: (v) => U.speed(v), empty: "No program is reading or writing a drive right now.", measures: "disk activity" },
+    net: { unit: "B/s", relative: true, fmt: (v) => U.rate(v), empty: "No program is using the network right now.", measures: "network use" },
   };
 
   /** The five lists the service sends, in the order a program's values are read from them. */
@@ -78,8 +77,6 @@ const Programs = (() => {
     return q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
   }
 
-  const noAccess = (what) => `Windows did not allow measuring ${what}. The sensor service needs administrator rights.`;
-  const OLD_SERVICE = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
   const FOOT_ALL = "Every running program. A program's processes are added together. Measured only while this page is open.";
   const FOOT_TOP = "Only the top 10 programs of each column are measured, so a '-' means the program is lower than that. A program's processes are added together. Measured only while this page is open.";
 
@@ -102,7 +99,7 @@ const Programs = (() => {
     // A traffic list can be missing: null when Windows refused it, absent from an older service.
     const notes = [];
     for (const key of ["disk", "net"]) {
-      const msg = processes[key] === null ? noAccess(FORMATS[key].measures) : processes[key] === undefined ? OLD_SERVICE : null;
+      const msg = processes[key] === null ? U.noAccess(FORMATS[key].measures) : processes[key] === undefined ? U.OLD_SERVICE : null;
       if (msg && !notes.includes(msg)) notes.push(msg);
     }
     const complete = Array.isArray(processes.all);
@@ -129,7 +126,7 @@ if (typeof document !== "undefined") (() => {
   if (sortDir !== "asc" && sortDir !== "desc") sortDir = "desc";
   let filterText = "";
 
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const { el } = Ui;
   const NOT_IN_TOP = "Not in the top 10 for this column";
   const NOT_MEASURED = "Windows did not allow measuring this";
 

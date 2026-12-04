@@ -43,6 +43,7 @@ function createHardware({ saved, paint, save }) {
 if (typeof module !== "undefined") module.exports = { createHardware, HARDWARE_SECTIONS };   // for the tests, which run in Node
 
 const Hardware = typeof document === "undefined" ? null : (() => {
+  const { pressed } = Ui;
   const panels = { sensors: $("detail"), machine: $("systemTab") };
   const buttons = [...$("hwSeg").querySelectorAll("button")];
   const hw = createHardware({
@@ -50,7 +51,7 @@ const Hardware = typeof document === "undefined" ? null : (() => {
     save: (id) => store.set("hwsub", id),
     paint(id) {
       for (const [name, panel] of Object.entries(panels)) panel.hidden = name !== id;
-      for (const b of buttons) { const on = b.dataset.sub === id; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+      for (const b of buttons) pressed(b, b.dataset.sub === id);
     },
   });
   for (const b of buttons) b.onclick = () => { hw.select(b.dataset.sub); $("scroller").scrollTop = 0; };

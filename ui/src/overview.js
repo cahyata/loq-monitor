@@ -7,6 +7,7 @@
    judges the readings. */
 
 (() => {
+const { pressed } = Ui;
 const HISTORY = 3600;               // samples kept per series (one per second)
 const hist = { cpu: [], gpu: [] };
 let range = 600;                    // seconds shown in the charts
@@ -120,10 +121,10 @@ function drawAll() {
   caption($("cpuCap"), hist.cpu, $("cpuChart"), "CPU"); caption($("gpuCap"), hist.gpu, $("gpuChart"), "GPU");
 }
 document.querySelectorAll("#rangeSeg button").forEach((b) => {
-  b.classList.toggle("on", +b.dataset.r === range); b.setAttribute("aria-pressed", String(+b.dataset.r === range));
+  pressed(b, +b.dataset.r === range);
   b.onclick = () => {
     range = +b.dataset.r; store.set("range", String(range));
-    document.querySelectorAll("#rangeSeg button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+    document.querySelectorAll("#rangeSeg button").forEach((x) => pressed(x, x === b));
     drawAll();
   };
 });

@@ -1,0 +1,80 @@
+// LOQ Monitor | Tests of the shared UI helpers
+// Author: cahyata
+// Copyright (c) 2026 cahyata
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Ui = require("../src/ui.js");
+
+test("rate formats bytes per second in KB/s and MB/s across boundaries", () => {
+  assert.equal(Ui.rate(999), "1 KB/s");
+  assert.equal(Ui.rate(1e6), "1.0 MB/s");
+  assert.equal(Ui.rate(9.99e6), "10.0 MB/s");
+  assert.equal(Ui.rate(1e7), "10 MB/s");
+});
+
+test("speed formats MB/s across boundaries", () => {
+  assert.equal(Ui.speed(0), "0 MB/s");
+  assert.equal(Ui.speed(0.004), "0 MB/s");
+  assert.equal(Ui.speed(0.005), "0.01 MB/s");
+  assert.equal(Ui.speed(9.99), "9.99 MB/s");
+  assert.equal(Ui.speed(10), "10 MB/s");
+});
+
+test("noAccess and OLD_SERVICE return the expected messages", () => {
+  assert.equal(
+    Ui.noAccess("disk activity"),
+    "Windows did not allow measuring disk activity. The sensor service needs administrator rights.",
+  );
+  assert.equal(
+    Ui.OLD_SERVICE,
+    "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.",
+  );
+});
+
+test("el creates an element and sets className and textContent only when given", () => {
+  const prevDoc = global.document;
+  global.document = {
+    createElement(tag) {
+      return { tagName: tag };
+    },
+  };
+  try {
+    const bare = Ui.el("div");
+    assert.equal(bare.tagName, "div");
+    assert.equal("className" in bare, false);
+    assert.equal("textContent" in bare, false);
+
+    const withCls = Ui.el("span", "note");
+    assert.equal(withCls.className, "note");
+    assert.equal("textContent" in withCls, false);
+
+    const withEmptyText = Ui.el("p", null, "");
+    assert.equal("className" in withEmptyText, false);
+    assert.equal(withEmptyText.textContent, "");
+
+    const withZero = Ui.el("b", "num", 0);
+    assert.equal(withZero.className, "num");
+    assert.equal(withZero.textContent, 0);
+  } finally {
+    global.document = prevDoc;
+  }
+});
+
+test("pressed toggles the on class and sets aria-pressed", () => {
+  const calls = [];
+  const button = {
+    classList: {
+      toggle(cls, on) { calls.push(["toggle", cls, on]); },
+    },
+    setAttribute(name, val) { calls.push(["attr", name, val]); },
+  };
+  Ui.pressed(button, true);
+  Ui.pressed(button, false);
+  assert.deepEqual(calls, [
+    ["toggle", "on", true],
+    ["attr", "aria-pressed", "true"],
+    ["toggle", "on", false],
+    ["attr", "aria-pressed", "false"],
+  ]);
+});

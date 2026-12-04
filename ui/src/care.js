@@ -8,6 +8,7 @@
    Shares $, store, tf, tdeg and invoke with main.js; rules.js judges the drives. */
 
 (() => {
+  const { el, pressed } = Ui;
   const CHECKED = "26 November 2026";
   const SOURCES = {
     lenovoQa: ["Lenovo: Battery Q&A", "https://support.lenovo.com/us/en/solutions/ht509084"],
@@ -69,8 +70,6 @@
     ] },
   ];
 
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-
   function link(key) {
     const [label, url] = SOURCES[key];
     const b = el("button", "src", label); b.type = "button"; b.title = "Open in your browser: " + url;
@@ -113,7 +112,7 @@
   });
   function showTopic(at) {
     cards.forEach((card, i) => { card.hidden = i !== at; });
-    buttons.forEach((b, i) => { b.classList.toggle("on", i === at); b.setAttribute("aria-pressed", String(i === at)); });
+    buttons.forEach((b, i) => pressed(b, i === at));
   }
   $("careSeg").append(...buttons);
   $("careTopics").replaceChildren(...cards);

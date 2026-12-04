@@ -9,6 +9,7 @@
    Link, tf and deg with main.js; rules.js judges the readings. */
 
 (() => {
+  const { el, pressed, rate, speed, noAccess, OLD_SERVICE } = Ui;
   let active = false, last = null;
   let prevAt = 0;
   const PROGRAMS_SHOWN = 5;   // each program list starts this short; its button shows the rest
@@ -30,7 +31,6 @@
   let savedAt = 0;
   const saveDay = () => { savedAt = Date.now(); store.set("insday", JSON.stringify(day)); };
 
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const clock = (sec) => { const s = Math.round(sec), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + " h " + String(m).padStart(2, "0") + " min" : m ? m + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s"; };
 
   /* Only the battery measures the whole laptop, and only while it drains. The rest of the laptop (screen, drives, fans,
@@ -58,7 +58,6 @@
   /* ---- network speed history (last 5 minutes), kept from every snapshot ---- */
   const netHist = [];
   const NET_KEEP = 300;
-  const rate = (b) => (b >= 1e6 ? (b / 1e6).toFixed(b >= 1e7 ? 0 : 1) + " MB/s" : Math.round(b / 1e3) + " KB/s");
 
   /** Called for every snapshot. */
   function collect(s) {
@@ -101,8 +100,6 @@
 
   /* ---- drawing ---- */
   const DISK_MEASURES = "disk activity";
-  const noAccess = (what) => `Windows did not allow measuring ${what}. The sensor service needs administrator rights.`;
-  const OLD_SERVICE = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
 
   /** Offers the rest of a program list, when there is more than its short form. */
   function paintMore(button, count, all) {
@@ -202,7 +199,7 @@
   const sectionButtons = [...$("insSecSeg").querySelectorAll("button")];
   function showSection(name) {
     for (const panel of document.querySelectorAll("#insightsTab .insgrid > [data-sec]")) panel.hidden = panel.dataset.sec !== name;
-    for (const b of sectionButtons) { const on = b.dataset.sec === name; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+    for (const b of sectionButtons) pressed(b, b.dataset.sec === name);
   }
   for (const b of sectionButtons) b.onclick = () => {
     store.set("inssec", b.dataset.sec); showSection(b.dataset.sec);
@@ -323,7 +320,6 @@
   /* ---- storage card ---- */
   const bytes = (gb) => (gb == null ? "--" : gb >= 1000 ? (gb / 1000).toFixed(1) + " TB" : Math.round(gb) + " GB");
   const moved = (mb) => (mb >= 1048576 ? (mb / 1048576).toFixed(1) + " TB" : mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb.toFixed(mb < 10 ? 1 : 0) + " MB");
-  const speed = (v) => (v < 0.005 ? "0" : v < 10 ? v.toFixed(2) : v.toFixed(0)) + " MB/s";
 
   /** The words for what the rules found on a drive. */
   function driveState(d) {
