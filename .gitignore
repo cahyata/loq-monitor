@@ -2,6 +2,7 @@
 bin/
 obj/
 out/
+out2/
 publish/
 *.user
 
@@ -15,3 +16,6 @@ Thumbs.db
 .DS_Store
 .vs/
 .idea/
+
+# Local docs / PRD
+prd/
