@@ -30,6 +30,24 @@ if (typeof document !== "undefined") (() => {
   const buttons = [];
   const time = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+  /** The box with the output of a check, and a button that copies it. */
+  function outputBox(name) {
+    const box = el("div", "out"), text = el("pre"), copy = el("button", "act copy", "COPY");
+    box.hidden = true;
+    text.tabIndex = 0;
+    copy.type = "button";
+    copy.title = "Copy the output of " + name;
+    let reset = null;
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(text.textContent); copy.textContent = "COPIED"; }
+      catch { copy.textContent = "COULD NOT COPY"; }
+      clearTimeout(reset);
+      reset = setTimeout(() => { copy.textContent = "COPY"; }, 2000);
+    };
+    box.append(text, copy);
+    return { box, text };
+  }
+
   // One check at a time: several of them read the same files and slow each other down.
   async function run(check, button, status, output) {
     buttons.forEach((b) => { b.disabled = true; });
@@ -37,13 +55,13 @@ if (typeof document !== "undefined") (() => {
     $("checkState").textContent = "Running: " + check.name;
     status.className = "note";
     status.textContent = check.admin ? "Say yes when Windows asks for permission, then wait." : "Please wait.";
-    output.hidden = true;
+    output.box.hidden = true;
     try {
       const answer = await invoke("run_check", { id: check.id });
       const long = answer.includes("\n");
       status.textContent = "Finished at " + time() + (long ? "." : ": " + answer);
-      output.textContent = long ? answer : "";
-      output.hidden = !long;
+      output.text.textContent = long ? answer : "";
+      output.box.hidden = !long;
     } catch (e) {
       status.className = "note warn";
       status.textContent = String(e);
@@ -63,13 +81,11 @@ if (typeof document !== "undefined") (() => {
     button.setAttribute("aria-label", "Run " + check.name);
     const status = el("p", "note");
     status.setAttribute("role", "status");
-    const output = el("pre");
-    output.hidden = true;
-    output.tabIndex = 0;
+    const output = outputBox(check.name);
     button.onclick = () => run(check, button, status, output);
     buttons.push(button);
     const row = el("li");
-    row.append(text, el("span", "mark", check.admin ? "ADMIN" : ""), button, status, output);
+    row.append(text, el("span", "mark", check.admin ? "ADMIN" : ""), button, status, output.box);
     return row;
   }));
   if (!invoke) $("checkNote").textContent = "The checks run only in the desktop app.";

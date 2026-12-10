@@ -542,11 +542,12 @@ dl.kv dd { font-size: 13px; font-weight: normal; color: var(--text-strong); over
 .checks .mark { font: bold 10px var(--font-mono); letter-spacing: 1px; color: var(--highlight); }
 .checks button { min-width: 112px; }
 .checks button:disabled { opacity: .5; cursor: default; }
-.checks .note, .checks pre { grid-column: 1 / -1; }
+.checks .note, .checks .out { grid-column: 1 / -1; }
 .checks .note { margin: 4px 0 0; }
 .checks .note:empty { margin: 0; }
-.checks pre { max-height: 260px; overflow: auto; margin: 6px 0 0; padding: 8px 10px; background: var(--surface-inset); border: 1px solid var(--divider); font: 12px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
-.checks pre[hidden] { display: none; }
+.checks .out { position: relative; margin-top: 6px; }
+.checks pre { max-height: 260px; overflow: auto; margin: 0; padding: 8px 140px 8px 10px; background: var(--surface-inset); border: 1px solid var(--divider); font: 12px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.checks .copy { position: absolute; top: 6px; right: 18px; min-width: 0; background: var(--surface-inset); }
 /* ---------- care page ---------- */
 .insgrid > .wide { grid-column: 1 / -1; }
 #careTab .insgrid { gap: 12px; }
