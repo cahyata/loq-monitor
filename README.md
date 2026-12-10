@@ -53,7 +53,7 @@ LOQ Monitor shows what the CPU, GPU, memory, drives, battery and network are doi
 Also included:
 
 - Desktop notifications when the CPU, GPU or GPU hotspot stays above your limits.
-- An option to start in the tray when you sign in (**SETTINGS > Startup**).
+- An option to start in the tray when you sign in (**SETTINGS > General > Startup**).
 - A tray icon, a small always-on-top mini window, dark, light and system themes, and °C or °F.
 - Settings that save as you change them.
 - Updates from GitHub Releases that install only when you click.
@@ -74,7 +74,7 @@ To remove the app, use **Add or remove programs**. This also removes the service
 
 ### Update
 
-The app checks for a newer version a few seconds after it starts. Click **INSTALL AND RESTART** on the banner. To check by hand or to turn the check off, open **SETTINGS > Updates**. An update keeps your sign-in choice for the service.
+The app checks for a newer version a few seconds after it starts. Click **INSTALL AND RESTART** on the banner. To check by hand or to turn the check off, open **SETTINGS > Power & Updates**. An update keeps your sign-in choice for the service.
 
 ## Game overlay
 

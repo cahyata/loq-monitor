@@ -21,6 +21,15 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
   show fewer animations.
 - All table-based layouts across Overview, Stats, Hardware (Sensors and Machine), and Diagnosis now have clickable
   column headers to sort ascending or descending.
+- Settings is now a tabbed dialog (General, Alerts, Power & Updates, Shortcuts) that fits the smallest window
+  without scrolling. Theme and temperature unit are one-click choices, the checkboxes are NeonNet switches, and the
+  Alerts tab draws the normal, warm and hot zones on a live bar. **SET ELECTRICITY PRICE** on Stats opens the Power
+  tab with the price field ready, and **RESET LIMITS** moved into the Alerts tab.
+- Settings gives clearer feedback: a field with a wrong value gets a red border, its message shows only on its own
+  tab, **RESET LIMITS** says when the limits are restored, **CHECK NOW** is greyed out while it checks, and
+  **Run at startup** says why it is unavailable outside the desktop app. The switches are a little taller and the
+  text under the temperature bar is larger. An error shows beside **CLOSE**, so the settings above it do not move,
+  and the dialog fades in and out.
 
 ## [0.8.0] - 2026-12-05
 
