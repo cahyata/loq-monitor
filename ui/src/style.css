@@ -54,7 +54,7 @@ html.light h1 { text-shadow: 2px 2px 0 color-mix(in srgb, var(--accent-primary) 
 /* ---------- panels ---------- */
 main { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .panel {
-  background: var(--surface-inset); border: 1px solid var(--border); border-top: 2px solid var(--accent-secondary);
+  background: var(--surface-inset); border: 1px solid var(--border); border-top: 2px solid var(--page-accent);
   padding: 12px 16px 16px; min-width: 0; clip-path: var(--clip);
 }
 #cpu, #gpu { grid-column: span 2; }
@@ -120,15 +120,17 @@ dd.warn { color: var(--highlight); } dd.hot { color: var(--accent-primary); }
 /* ---------- tabs and detailed view ---------- */
 #tabs { display: flex; justify-content: center; gap: 8px; margin: 0 0 12px; }
 #tabs button, .dtools button { font: bold 11px var(--font-mono); letter-spacing: 1.5px; color: var(--text-muted); background: none; border: 1px solid var(--border); padding: 4px 14px; cursor: pointer; }
-#tabs button:hover, .dtools button:hover { color: var(--accent-secondary); border-color: var(--accent-secondary); }
-#tabs button.on { color: var(--surface-inset); background: var(--accent-secondary); border-color: var(--accent-secondary); }
+.dtools button { color: var(--page-accent); }
+#tabs button:hover { color: var(--tab-accent); border-color: var(--tab-accent); }
+.dtools button:hover { color: var(--page-accent); border-color: var(--page-accent); }
+#tabs button.on { color: var(--surface-inset); background: var(--tab-accent); border-color: var(--tab-accent); }
 #overview[hidden], #hardwareTab[hidden], #detail[hidden], #systemTab[hidden] { display: none; }
 .dtools { display: flex; gap: 8px; margin-bottom: 10px; }
 .dtools input[type="search"] { flex: 1;min-width: 160px; font: 12px var(--font-mono); color: var(--text); background: var(--surface-inset); border: 1px solid var(--border); padding: 4px 8px; -webkit-user-select: text; user-select: text; }
-.hw { background: var(--surface-inset); border: 1px solid var(--border); border-top: 2px solid var(--accent-secondary); margin-bottom: 8px; clip-path: var(--clip-sm); }
+.hw { background: var(--surface-inset); border: 1px solid var(--border); border-top: 2px solid var(--page-accent); margin-bottom: 8px; clip-path: var(--clip-sm); }
 .hw > summary { cursor: pointer; padding: 6px 12px; color: var(--text-strong); font-weight: bold; letter-spacing: 1px; font-size: 13px; list-style: none; display: flex; gap: 8px; }
 .hw > summary::-webkit-details-marker { display: none; }
-.hw > summary::before { content: "+"; color: var(--accent-secondary); }
+.hw > summary::before { content: "+"; color: var(--page-accent); }
 .hw[open] > summary::before { content: "-"; }
 .hw > summary .dim { margin-left: auto; }
 .grp { padding: 0 12px 6px; }
@@ -142,13 +144,13 @@ dd.warn { color: var(--highlight); } dd.hot { color: var(--accent-primary); }
 .srow .val.warn { color: var(--highlight); } .srow .val.hot { color: var(--accent-primary); }
 .srow .mm { color: var(--text-muted); }
 /* Reset min/max: the dashes appear, then the new values arrive lit and settle. Each plays once. */
-#dtree.resetting .srow:not(.head) .mm { color: var(--accent-secondary); animation: mmDashes .35s ease-out; }
+#dtree.resetting .srow:not(.head) .mm { color: var(--page-accent); animation: mmDashes .35s ease-out; }
 #dtree.restored .srow:not(.head) .mm { animation: mmValues .8s ease-out; }
 @keyframes mmDashes { from { opacity: 0; transform: translateY(-5px); } }
-@keyframes mmValues { from { opacity: 0; transform: translateY(5px); color: var(--accent-secondary); } 45% { opacity: 1; transform: none; color: var(--accent-secondary); } }
+@keyframes mmValues { from { opacity: 0; transform: translateY(5px); color: var(--page-accent); } 45% { opacity: 1; transform: none; color: var(--page-accent); } }
 @media (prefers-reduced-motion: reduce) { #dtree .srow .mm { animation: none !important; } }
 html.nofx #dtree .srow .mm { animation: none !important; }
-.dtools button:disabled { cursor: default; color: var(--accent-secondary); border-color: var(--accent-secondary); }
+.dtools button:disabled { cursor: default; color: var(--page-accent); border-color: var(--page-accent); }
 .srow:not(.head):hover { background: var(--surface-hover); cursor: help; }
 .hw > summary[title], .srow.head span[title] { cursor: help; }
 .hw > summary { cursor: pointer; }
@@ -173,10 +175,15 @@ html, body { overflow: hidden; height: 100%; }
 /* Below the title bar: the row of pages stays in place and only the page under it scrolls, so the scrollbar starts under both.
    The scrollbar keeps its room on every page, so nothing shifts sideways between a short and a long page. */
 #shell { position: fixed; top: 36px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; z-index: 2; }
+/* The open page brings its category's colour to its panels, controls, focus rings and scrollbar.
+   Category 1 (Overview, Programs, Stats) is cyan, category 2 (Hardware, Diagnosis, Care) pink, category 3 (Overlay) mint. */
+#shell:has(#tabs button[data-cat="monitor"].on) { --page-accent: var(--accent-secondary); }
+#shell:has(#tabs button[data-cat="system"].on) { --page-accent: var(--accent-primary); }
+#shell:has(#tabs button[data-cat="overlay"].on) { --page-accent: var(--success); }
 #scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 #scroller::-webkit-scrollbar { width: 12px; }
 #scroller::-webkit-scrollbar-track { background: var(--surface-inset); border-left: 1px solid var(--divider); }
-#scroller::-webkit-scrollbar-thumb { background: var(--accent-secondary); border: 3px solid var(--surface-inset); }
+#scroller::-webkit-scrollbar-thumb { background: var(--page-accent); border: 3px solid var(--surface-inset); }
 #scroller::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
 
 /* ---------- settings, mini mode, offline screen ---------- */
@@ -233,15 +240,15 @@ dialog#settings .note.dim { font-size: var(--fs-foot); color: var(--text-muted);
 .rangebar { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; color: var(--text-muted); font-size: 11px; letter-spacing: 1.5px; }
 .seg { display: flex; gap: 4px; }
 .seg button, .dtools select, .dtools label.chk { font: bold 11px var(--font-mono); letter-spacing: 1px; color: var(--text-muted); background: none; border: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
-.seg button:hover, .dtools select:hover { color: var(--accent-secondary); border-color: var(--accent-secondary); }
-.seg button.on { color: var(--surface-inset); background: var(--accent-secondary); border-color: var(--accent-secondary); }
+.seg button:hover, .dtools select:hover { color: var(--page-accent); border-color: var(--page-accent); }
+.seg button.on { color: var(--surface-inset); background: var(--page-accent); border-color: var(--page-accent); }
 #cpuChart, #gpuChart { height: 96px; }
 .cap { color: var(--text-muted); font-size: 12px; margin: -4px 0 8px; min-height: 1.4em; }
 .cap b { color: var(--text); font-weight: bold; }
 .dtools { flex-wrap: wrap; align-items: center; }
 .dtools select { background: var(--surface-inset); color: var(--text); }
 .dtools label.chk { display: inline-flex; align-items: center; gap: 6px; }
-.dtools label.chk input { accent-color: var(--accent-secondary); }
+.dtools label.chk input { accent-color: var(--page-accent); }
 @media (max-width: 700px) { #heat { flex-direction: column; align-items: flex-start; } }
 
 /* ---------- favorites, pins, help dialog ---------- */
@@ -323,8 +330,8 @@ dialog#settings .more button:hover { border-color: var(--accent-secondary); }
 .foot { font-size: var(--fs-foot); line-height: 1.6; color: var(--text-muted); margin: 16px 0 0; padding: 8px max(0px, calc(100% - 88ch)) 0 0; border-top: 1px solid var(--divider); }
 .ovrow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin: 10px 0 4px; }
 .keyrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
-button.act, .presets button { font: bold 11px var(--font-mono); letter-spacing: 1.5px; color: var(--accent-secondary); background: none; border: 1px solid var(--text-muted); padding: 4px 14px; min-height: 24px; cursor: pointer; }
-button.act:hover, .presets button:hover { border-color: var(--accent-secondary); }
+button.act, .presets button { font: bold 11px var(--font-mono); letter-spacing: 1.5px; color: var(--page-accent); background: none; border: 1px solid var(--text-muted); padding: 4px 14px; min-height: 24px; cursor: pointer; }
+button.act:hover, .presets button:hover { border-color: var(--page-accent); }
 button.act.on { color: var(--surface-inset); background: var(--success); border-color: var(--success); }
 button.act.ghost { padding: 2px 10px; }
 .presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -332,13 +339,13 @@ button.act.ghost { padding: 2px 10px; }
 fieldset.mgroup { border: 0; border-top: 1px solid var(--divider); padding: 6px 0 0; margin: 0; min-width: 0; }
 fieldset.mgroup legend { padding-right: 8px; font-size: var(--fs-sub); letter-spacing: 1.5px; color: var(--text-muted); font-weight: bold; }
 .mchk { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 0; cursor: pointer; }
-.mchk input, .ovform input[type="checkbox"] { accent-color: var(--accent-secondary); width: 16px; height: 16px; }
+.mchk input, .ovform input[type="checkbox"] { accent-color: var(--page-accent); width: 16px; height: 16px; }
 .ovform { display: grid; gap: 8px; }
 .ovform label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
 .ovform select, .ovform input[type="number"] { font: 13px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--text-muted); padding: 3px 6px; min-height: 24px; }
 .ovform input[type="number"] { width: 90px; text-align: right; }
-.ovform input[type="range"] { width: 190px; accent-color: var(--accent-secondary); }
-.ovform output { color: var(--accent-secondary); font-weight: bold; margin-left: 6px; }
+.ovform input[type="range"] { width: 190px; accent-color: var(--page-accent); }
+.ovform output { color: var(--page-accent); font-weight: bold; margin-left: 6px; }
 .stage { position: relative; min-height: 190px; padding: 14px; border: 1px solid var(--border); overflow: auto;
   background: linear-gradient(135deg, var(--surface-raised), var(--surface-inset) 70%); }
 .stage .ov { position: relative; }
@@ -351,8 +358,8 @@ fieldset.mgroup legend { padding-right: 8px; font-size: var(--fs-sub); letter-sp
 .ovorder li { display: flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 0; }
 .ovorder li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ovorder li.empty { color: var(--text-muted); }
-.ovorder button { font: bold 11px var(--font-mono); color: var(--accent-secondary); background: none; border: 1px solid var(--text-muted); min-width: 28px; min-height: 24px; cursor: pointer; }
-.ovorder button:hover:not(:disabled) { border-color: var(--accent-secondary); }
+.ovorder button { font: bold 11px var(--font-mono); color: var(--page-accent); background: none; border: 1px solid var(--text-muted); min-width: 28px; min-height: 24px; cursor: pointer; }
+.ovorder button:hover:not(:disabled) { border-color: var(--page-accent); }
 .ovorder button:disabled { opacity: .35; cursor: default; }
 .ovform small { display: block; font-size: 11px; color: var(--text-muted); }
 
@@ -360,7 +367,7 @@ fieldset.mgroup legend { padding-right: 8px; font-size: var(--fs-sub); letter-sp
 #systemTab[hidden] { display: none; }
 .sysbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 6px; font-size: 12px; }
 .sysbar .chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.sysbar .chk input { accent-color: var(--accent-secondary); width: 16px; height: 16px; }
+.sysbar .chk input { accent-color: var(--page-accent); width: 16px; height: 16px; }
 .sysact { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
 .sysgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; align-items: start; }
 .sysgrid .panel.wide { grid-column: 1 / -1; }
@@ -445,7 +452,7 @@ dl.kv dd { font-size: 13px; font-weight: normal; color: var(--text-strong); over
 /* The closing note stands outside the cards, so it brings its own ground over the grid. */
 #careTab .insgrid > .foot { margin: 0; padding: 10px max(16px, calc(100% - 88ch - 16px)) 10px 16px; background: var(--surface-inset); border: 1px solid var(--border); }
 button.src { font: var(--fs-foot) var(--font-mono); color: var(--text-muted); background: none; border: 0; padding: 2px 0; min-height: 24px; text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; cursor: pointer; }
-button.src:hover { color: var(--accent-secondary); text-decoration-style: solid; }
+button.src:hover { color: var(--page-accent); text-decoration-style: solid; }
 @media (max-width: 560px) { .advice li { grid-template-columns: 1fr; gap: 2px; } }
 /* The PROGRAMS table. The header sticks to the page scroll, so the table cannot scroll sideways itself
    (a scroll box would stop the sticking). Below 560px it does scroll sideways, and the header stays put. */
@@ -460,11 +467,11 @@ button.src:hover { color: var(--accent-secondary); text-decoration-style: solid;
 .head [role="columnheader"] button.sortbtn,
 .progtable .pcell button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 24px; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .head [role="columnheader"] button.sortbtn:hover,
-.progtable .pcell button:hover { color: var(--accent-secondary); }
+.progtable .pcell button:hover { color: var(--page-accent); }
 .head [role="columnheader"][aria-sort="ascending"] button.sortbtn,
 .head [role="columnheader"][aria-sort="descending"] button.sortbtn,
 .progtable .pcell[aria-sort="ascending"] button,
-.progtable .pcell[aria-sort="descending"] button { color: var(--accent-secondary); }
+.progtable .pcell[aria-sort="descending"] button { color: var(--page-accent); }
 @media (max-width: 560px) {
   .progtable { overflow-x: auto; }
   .progtable .procrow.head { position: static; }
@@ -505,10 +512,10 @@ button.src:hover { color: var(--accent-secondary); text-decoration-style: solid;
 .netgrid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .netnow { display: flex; gap: 28px; font-size: 12px; letter-spacing: 1px; color: var(--text-muted); }
 .netnow b { display: inline-block; margin-left: 6px; font-size: 18px; letter-spacing: 0; color: var(--text-strong); font-variant-numeric: tabular-nums; }
-.netnow span:first-child b { color: var(--accent-secondary); }
+.netnow span:first-child b { color: var(--page-accent); }
 #insNetChart { height: 200px; }
 .netinfo h3.sub.first { margin-top: 0; padding-top: 0; border-top: 0; }
-.bars { letter-spacing: 2px; color: var(--accent-secondary); }
+.bars { letter-spacing: 2px; color: var(--page-accent); }
 .bars .off { color: var(--divider); }
 .ph .dim.ok { color: var(--success); } .ph .dim.warn { color: var(--highlight); } .ph .dim.hot { color: var(--accent-primary); }
 @media (max-width: 760px) { .netgrid { grid-template-columns: 1fr; } }
@@ -532,11 +539,24 @@ html.mini #titlebar .wc { margin-left: auto; }
 #toolbar { display: block; }
 #toolbar .navrow { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 #tabs { display: flex; align-items: stretch; gap: 0; margin: 0; }
+/* Each tab carries the colour of its group: cyan for the readings, pink for the machine and its health, mint for the
+   feature. The open tab's group also colours the page below it. */
+#tabs { --tab-active: var(--accent-secondary); }
+#tabs:has(button[data-cat="system"].on) { --tab-active: var(--accent-primary); }
+#tabs:has(button[data-cat="overlay"].on) { --tab-active: var(--success); }
+#tabs button { --tab-accent: var(--accent-secondary); }
+#tabs button[data-cat="system"] { --tab-accent: var(--accent-primary); }
+#tabs button[data-cat="overlay"] { --tab-accent: var(--success); }
 /* Neighbours share one line: only the first of a group has a left border, and the open or hovered tab draws its own
    edge over its neighbour's. An overlap of two borders could fall on two device pixels and look thicker. */
 #tabs button { margin-left: 0; border-left-width: 0; padding: 4px 14px; position: relative; }
 #tabs button:first-child, #tabs .tabsep + button { border-left-width: 1px; }
-#tabs button:hover, #tabs button.on { box-shadow: -1px 0 0 var(--accent-secondary); }
+/* A 2px stripe along the top edge names the group even when the tab is closed. It runs under the border and over the
+   seam, so the tabs of one group read as a single line. */
+#tabs button::before { content: ""; position: absolute; top: -1px; right: -1px; left: -1px; height: 2px; pointer-events: none;
+  background: color-mix(in srgb, var(--tab-accent) 45%, transparent); }
+#tabs button:hover::before, #tabs button.on::before { background: var(--tab-accent); }
+#tabs button:hover, #tabs button.on { box-shadow: -1px 0 0 var(--tab-accent); }
 #tabs button:first-child:hover, #tabs button:first-child.on, #tabs .tabsep + button:hover, #tabs .tabsep + button.on { box-shadow: none; }
 #tabs button.on { z-index: 1; }
 #tabs .tabsep { width: 16px; }
@@ -573,8 +593,8 @@ html.mini #titlebar .wc { margin-left: auto; }
 .lbars .ltrack i { position: absolute; inset: 0; background: var(--accent-secondary); transform-origin: left center; }
 .lbars .ltrack i.warn { background: var(--highlight); } .lbars .ltrack i.hot { background: var(--accent-primary); }
 .sysrow.modes { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; }
-.sysrow.modes span.now { color: var(--accent-secondary); font-weight: bold; }
-.sysrow.head span.now { color: var(--accent-secondary); }
+.sysrow.modes span.now { color: var(--page-accent); font-weight: bold; }
+.sysrow.head span.now { color: var(--page-accent); }
 @media (max-width: 760px) { .plgrid { grid-template-columns: 1fr; } }
 
 /* The section picker of Stats and Hardware and the topic picker of Care. The first two stay at the top while a long section scrolls. */
@@ -586,6 +606,9 @@ html.mini #titlebar .wc { margin-left: auto; }
 ::selection { background: var(--accent-primary); color: var(--surface-inset); }
 input { caret-color: var(--accent-secondary); }
 input[type="checkbox"], input[type="range"] { accent-color: var(--accent-secondary); }
+/* Inside a page the accent follows the open tab's category. */
+#scroller input { caret-color: var(--page-accent); }
+#scroller input[type="checkbox"], #scroller input[type="range"] { accent-color: var(--page-accent); }
 /* The first section heading of a card sits under the card title without a second rule. */
 .panel h3.sub.first { margin-top: 0; padding-top: 0; border-top: 0; }
 /* Cards that share a row share its height. */
@@ -624,6 +647,9 @@ dialog#settings { scroll-padding-bottom: 64px; }
 /* Every control shows the same focus ring. */
 
 select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent-secondary); outline-offset: 1px; }
+/* Page controls take the open page's colour. */
+#scroller :is(button, a, [tabindex]):focus-visible { box-shadow: inset 0 0 0 2px var(--page-accent); }
+#scroller select:focus-visible, #scroller input:focus-visible, #scroller summary:focus-visible { outline-color: var(--page-accent); }
 /* CPU and GPU stay side by side down to the smallest window; the narrower cards use fewer columns. */
 @media (min-width: 721px) and (max-width: 940px) { #gpu dl { gap: 8px 6px; grid-template-columns: 1fr 1fr 1.25fr 1.25fr; } #gpu dd { font-size: 12.5px; } #overview .span2.stack { grid-column: 1 / -1; } .vrow { gap: 4px 6px; } #overview .v { font-size: 22px; white-space: nowrap; } #overview .v small { margin-left: 2px; } #overview .mini:not(.span2) .vrow { flex-direction: column; align-items: flex-start; } #overview .mini:not(.span2) .vrow .tag { align-self: flex-start; } }
 
@@ -647,20 +673,24 @@ select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
   #tabs button.on { anchor-name: --tab-on; background: none; border-color: transparent; box-shadow: none; }
   #tabs::after { content: ""; position: absolute; position-anchor: --tab-on; z-index: 0; pointer-events: none;
     top: anchor(top); bottom: anchor(bottom); left: anchor(left); right: anchor(right);
-    background: var(--accent-secondary); box-shadow: 0 0 12px color-mix(in srgb, var(--accent-secondary) 55%, transparent); }
+    background: var(--tab-active); box-shadow: 0 0 12px color-mix(in srgb, var(--tab-active) 55%, transparent); }
 }
 /* In a section picker the fill wipes in from the left. */
-.seg button, .seg button.on { background: linear-gradient(var(--accent-secondary), var(--accent-secondary)) left / 0% 100% no-repeat border-box; }
+.seg button, .seg button.on { background: linear-gradient(var(--page-accent), var(--page-accent)) left / 0% 100% no-repeat border-box; }
 .seg button.on { background-size: 100% 100%; }
 @media (forced-colors: active) { #tabs::after { background: Highlight; } }
 /* Every button glows under the pointer. The glow is a filter, so it leaves the focus ring (a box-shadow) alone.
    The page tabs are one joined control, so they take a tint instead of a glow and do not lift. */
 button:hover:not(:disabled) { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent-secondary) 65%, transparent)); }
+#scroller button:hover:not(:disabled) { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--page-accent) 65%, transparent)); }
+/* The heat banner is an alert, so it keeps its own colour on any page. */
+#scroller #heat button:hover { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent-primary) 65%, transparent)); }
 #heat button:hover, #titlebar .wc button.x:hover { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent-primary) 65%, transparent)); }
 #tabs button:hover { filter: none; }
-#tabs button:hover:not(.on) { background-color: color-mix(in srgb, var(--accent-secondary) 16%, transparent); }
+#tabs button:hover:not(.on) { background-color: color-mix(in srgb, var(--tab-accent) 16%, transparent); }
 @media (prefers-reduced-motion: no-preference) {
-  #tabs::after { transition: left .28s cubic-bezier(.3, 1.2, .4, 1), right .28s cubic-bezier(.3, 1.2, .4, 1), top .28s, bottom .28s; }
+  #tabs::after { transition: left .28s cubic-bezier(.3, 1.2, .4, 1), right .28s cubic-bezier(.3, 1.2, .4, 1), top .28s, bottom .28s,
+    background-color .28s, box-shadow .28s; }
   button { transition: color .2s, background-color .2s, background-size .22s ease-out, border-color .2s, box-shadow .2s, filter .2s,
     translate .15s ease-out, scale .15s ease-out; }
   button:hover:not(:disabled) { translate: 0 -2px; }
