@@ -181,10 +181,13 @@ html, body { overflow: hidden; height: 100%; }
 #shell:has(#tabs button[data-cat="system"].on) { --page-accent: var(--accent-primary); }
 #shell:has(#tabs button[data-cat="overlay"].on) { --page-accent: var(--success); }
 #scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
-#scroller::-webkit-scrollbar { width: 12px; }
-#scroller::-webkit-scrollbar-track { background: var(--surface-inset); border-left: 1px solid var(--divider); }
-#scroller::-webkit-scrollbar-thumb { background: var(--page-accent); border: 3px solid var(--surface-inset); }
-#scroller::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
+/* Every scrolling area has the same bar: a square thumb in the page colour, without arrow buttons. Do not add
+   scrollbar-width or scrollbar-color to an element, because Chromium then ignores these rules for it. */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--surface-inset); }
+::-webkit-scrollbar-thumb { background: var(--page-accent); border: 3px solid var(--surface-inset); }
+::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
+#scroller::-webkit-scrollbar-track { border-left: 1px solid var(--divider); }
 
 /* ---------- settings, mini mode, offline screen ---------- */
 /* Settings is a global dialog, outside #shell, so it keeps the brand colours instead of a page colour. */
@@ -212,7 +215,7 @@ dialog#settings h2 { font: italic 900 18px/1.2 Impact, "Arial Black", sans-serif
 /* The four sections: one row of tabs at the top, so no part of the dialog runs off the window. */
 .dlgtabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 20px 8px; border-bottom: 1px solid var(--divider); }
 .dlgtabs button { flex: 1 1 auto; min-height: 28px; }
-.dlgbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 20px 10px; scrollbar-width: thin; scrollbar-color: var(--accent-secondary) var(--surface-inset); }
+.dlgbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 20px 10px; }
 .dlgpanel[hidden] { display: none; }
 dialog#settings .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 0; padding: 5px 0; font-size: 12px; }
 dialog#settings .row + .row { border-top: 1px solid color-mix(in srgb, var(--divider) 55%, transparent); }
@@ -225,6 +228,9 @@ dialog#settings .row-hot .rl::before { background: var(--accent-primary); }
 dialog#settings .row-spot .rl::before { width: 6px; height: 6px; margin-right: 8px; background: var(--text-strong); transform: rotate(45deg); }
 dialog#settings input[type="number"], dialog#settings input[type="text"] { width: 96px; flex-shrink: 0; font: 13px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--text-muted); padding: 3px 6px; text-align: right; -webkit-user-select: text; user-select: text; min-height: 26px; }
 html.light dialog#settings input[type="number"], html.light dialog#settings input[type="text"] { background: var(--surface); }
+/* No spin arrows: they do not take the theme, and the arrow keys still step the value. */
+dialog#settings input[type="number"] { appearance: textfield; }
+dialog#settings input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 dialog#settings .curpick { display: flex; flex-shrink: 0; gap: 6px; }
 dialog#settings .curpick select { width: 210px; min-height: 26px; font: 12px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--text-muted); padding: 3px 8px; white-space: nowrap; }
 dialog#settings .curpick select:hover { border-color: var(--accent-secondary); }
@@ -327,6 +333,25 @@ dialog#settings .note.dim { font-size: var(--fs-foot); color: var(--text-muted);
 .dtools label.chk { display: inline-flex; align-items: center; gap: 6px; }
 .dtools label.chk input { accent-color: var(--page-accent); }
 @media (max-width: 700px) { #heat { flex-direction: column; align-items: flex-start; } }
+
+/* ---------- drop-downs ---------- */
+/* base-select lets the page draw the open list too, so it follows the theme instead of Windows. It takes the page colour. */
+select, select::picker(select) { appearance: base-select; }
+select { align-items: center; justify-content: space-between; gap: 8px; border-radius: 0; cursor: pointer; }
+select:hover { border-color: var(--page-accent); }
+select::picker-icon { content: "▼"; font-size: 8px; color: var(--page-accent); }
+select:open::picker-icon { content: "▲"; }
+select::picker(select) { margin-block: 2px; padding: 3px; max-height: 232px; overflow-y: auto; background: var(--surface-raised); border: 1px solid var(--page-accent); border-radius: 0;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--page-accent) 35%, transparent); }
+select option { min-height: 24px; padding: 3px 10px; font: 12px var(--font-mono); letter-spacing: .5px; color: var(--text); background: none; cursor: pointer; }
+select option::checkmark { display: none; }
+select option:checked { font-weight: bold; color: var(--page-accent); }
+select option:hover, select option:focus-visible { color: var(--surface-inset); background: var(--page-accent); outline: none; }
+/* The list is a pseudo-element, so the shared scrollbar rules have to name it. */
+select::picker(select)::-webkit-scrollbar { width: 12px; }
+select::picker(select)::-webkit-scrollbar-track { background: var(--surface-inset); }
+select::picker(select)::-webkit-scrollbar-thumb { background: var(--page-accent); border: 3px solid var(--surface-inset); }
+select::picker(select)::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
 
 /* ---------- favorites, pins, help dialog ---------- */
 .pin { font: 13px/1 var(--font-mono); color: var(--text-muted); background: none; border: 0; padding: 0 6px 0 0; cursor: pointer; }

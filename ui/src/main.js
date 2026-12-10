@@ -505,7 +505,7 @@ $("btnFull").onclick = () => setMini(false);
 
 /* ---------- keyboard shortcuts ---------- */
 let keysOn = store.get("keys", "on") === "on";   // single-key shortcuts can be turned off (WCAG 2.1.4)
-const typing = (t) => t && (t.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(t.tagName));
+const typing = (t) => t && (t.isContentEditable || ["INPUT", "SELECT", "OPTION", "TEXTAREA"].includes(t.tagName));   // an open drop-down focuses its options
 addEventListener("keydown", (e) => {
   if (!keysOn || window.__capturing || e.ctrlKey || e.altKey || e.metaKey || typing(e.target) || document.querySelector("dialog[open]")) return;
   const k = e.key.toLowerCase();
