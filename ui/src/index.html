@@ -236,6 +236,12 @@
     <section id="diagTab" role="tabpanel" aria-labelledby="tabDiag" hidden>
       <div class="insgrid">
         <section class="panel mini wide">
+          <div class="ph"><h2 class="ptit">WINDOWS CHECKS</h2><span class="dim" id="checkState"></span></div>
+          <p class="note warn" id="checkNote"></p>
+          <ul class="checks" id="checkList"></ul>
+          <p class="foot">These run tools that come with Windows. They only look and repair nothing. ADMIN means Windows asks for your permission first.</p>
+        </section>
+        <section class="panel mini wide">
           <div class="ph"><h2 class="ptit">HEAT HISTORY</h2><span class="dim" id="diagHeatState"></span></div>
           <p class="note lead" id="diagHeatSum"></p>
           <div class="systable" id="diagHeat" role="table"></div>
@@ -503,6 +509,7 @@
   <script src="programs.js"></script>
   <script src="insights.js"></script>
   <script src="diag.js"></script>
+  <script src="checks.js"></script>
   <script src="care.js"></script>
   <script src="updater.js"></script>
 </body>

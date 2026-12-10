@@ -1,6 +1,8 @@
 // LOQ Monitor | Tauri app (tray, notifications, service start, run at startup, single instance)
 // Author: cahyata
 // Copyright (c) 2026 cahyata
+mod checks;
+
 use std::sync::Mutex;
 use tauri::{
   menu::{Menu, MenuItem},
@@ -340,6 +342,7 @@ pub fn run() {
       save_csv,
       reveal_file,
       open_source,
+      checks::run_check,
       overlay_configure,
       overlay_monitors,
       overlay_resize,

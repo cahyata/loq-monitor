@@ -534,6 +534,19 @@ dl.kv dd { font-size: 13px; font-weight: normal; color: var(--text-strong); over
 .sysrow .hot, .evwhat b.hot, .tile b.hot { color: var(--danger); }
 .evwhat b.warn, .tile b.warn { color: var(--highlight); }
 .tile b.ok { color: var(--success); }
+.checks { list-style: none; margin: 0; padding: 0; }
+.checks li { display: grid; grid-template-columns: minmax(0, 1fr) 48px auto; align-items: center; column-gap: 12px; padding: 8px 0; border-top: 1px solid var(--divider); }
+.checks li:first-child { border-top: 0; }
+.checks b { display: block; font-size: 13px; color: var(--text-strong); }
+.checks small { display: block; font-size: var(--fs-foot); line-height: 1.5; color: var(--text-muted); }
+.checks .mark { font: bold 10px var(--font-mono); letter-spacing: 1px; color: var(--highlight); }
+.checks button { min-width: 112px; }
+.checks button:disabled { opacity: .5; cursor: default; }
+.checks .note, .checks pre { grid-column: 1 / -1; }
+.checks .note { margin: 4px 0 0; }
+.checks .note:empty { margin: 0; }
+.checks pre { max-height: 260px; overflow: auto; margin: 6px 0 0; padding: 8px 10px; background: var(--surface-inset); border: 1px solid var(--divider); font: 12px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.checks pre[hidden] { display: none; }
 /* ---------- care page ---------- */
 .insgrid > .wide { grid-column: 1 / -1; }
 #careTab .insgrid { gap: 12px; }
