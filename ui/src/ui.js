@@ -14,7 +14,17 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
   /** A length of time in seconds, as "45 s", "2 min 05 s" or "1 h 05 min". */
   const clock = (sec) => { const s = Math.round(sec), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + " h " + String(m).padStart(2, "0") + " min" : m ? m + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s"; };
 
-  const missing = (v) => v == null || v === "" || v === "--" || (typeof v === "number" && Number.isNaN(v));
+  /** An amount of money. A currency code such as "EUR" is written the way `locale` (default: the system's) writes it;
+      any other text, such as a symbol, goes before the number. */
+  function money(value, currency, decimals, locale) {
+    const digits = { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
+    const code = currency.toUpperCase();
+    if (Intl.supportedValuesOf("currency").includes(code))
+      return new Intl.NumberFormat(locale, { style: "currency", currency: code, ...digits }).format(value);
+    return (currency ? currency + " " : "") + new Intl.NumberFormat(locale, digits).format(value);
+  }
+
+  const missing = (v) =>v == null || v === "" || v === "--" || (typeof v === "number" && Number.isNaN(v));
 
   /** Sorts a copy of `rows` by `col` ({ key, value?, tie? }), `dir` "asc" or "desc". Missing values always sort last. */
   function sortRows(rows, col, dir) {
@@ -84,7 +94,7 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
     if (rowEls.length) wrap.append(...rowEls);
   }
 
-  return { el, pressed, rate, speed, noAccess, OLD_SERVICE, clock, sortRows, toggleSort, createSortHead, paintTable };
+  return { el, pressed, rate, speed, noAccess, OLD_SERVICE, clock, money, sortRows, toggleSort, createSortHead, paintTable };
 })();
 
 if (typeof module !== "undefined") module.exports = Ui;   // for the tests, which run in Node

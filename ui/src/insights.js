@@ -121,7 +121,7 @@
     $("insWatts").textContent = (p.estimated ? "~" : "") + p.w.toFixed(0);
     $("insWattsNote").textContent = p.note;
     const tariff = parseFloat(store.get("tariff", "")), cur = store.get("currency", "");
-    const money = (wh) => (Number.isFinite(tariff) && tariff > 0 ? "  ·  " + (cur ? cur + " " : "") + ((wh / 1000) * tariff).toFixed(tariff >= 100 ? 0 : 2) : "");
+    const money = (wh) => (Number.isFinite(tariff) && tariff > 0 ? "  ·  " + Ui.money((wh / 1000) * tariff, cur, tariff >= 100 ? 0 : 2) : "");
     const dl = $("insEnergy");
     dl.replaceChildren(
       el("dt", null, "This session"), el("dd", null, sess.wh.toFixed(1) + " Wh" + money(sess.wh)),

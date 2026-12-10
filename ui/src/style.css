@@ -225,6 +225,10 @@ dialog#settings .row-hot .rl::before { background: var(--accent-primary); }
 dialog#settings .row-spot .rl::before { width: 6px; height: 6px; margin-right: 8px; background: var(--text-strong); transform: rotate(45deg); }
 dialog#settings input[type="number"], dialog#settings input[type="text"] { width: 96px; flex-shrink: 0; font: 13px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--text-muted); padding: 3px 6px; text-align: right; -webkit-user-select: text; user-select: text; min-height: 26px; }
 html.light dialog#settings input[type="number"], html.light dialog#settings input[type="text"] { background: var(--surface); }
+dialog#settings .curpick { display: flex; flex-shrink: 0; gap: 6px; }
+dialog#settings .curpick select { width: 210px; min-height: 26px; font: 12px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--text-muted); padding: 3px 8px; white-space: nowrap; }
+dialog#settings .curpick select:hover { border-color: var(--accent-secondary); }
+html.light dialog#settings .curpick select { background: var(--surface); }
 dialog#settings input[type="number"]:focus-visible, dialog#settings input[type="text"]:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent-secondary); }
 dialog#settings input[type="number"][aria-invalid="true"] { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
 dialog#settings input[type="number"][aria-invalid="true"]:focus-visible { box-shadow: inset 0 0 0 2px var(--danger); }

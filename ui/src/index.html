@@ -421,7 +421,29 @@
         <section class="dlgpanel" id="cfgPanelPower" role="tabpanel" aria-labelledby="cfgTabPower" data-tab="power" hidden>
           <h3>Electricity</h3>
           <label class="row"><span class="rl">Electricity price<small>Per kWh. Leave empty to hide costs</small></span><input id="cfgTariff" type="number" min="0" step="any" placeholder="0"></label>
-          <label class="row"><span class="rl">Currency<small>Shown before the amount</small></span><input id="cfgCurrency" type="text" maxlength="6" placeholder="Rp"></label>
+          <div class="row">
+            <span class="rl">Currency<small>Pick one, or type your own symbol</small></span>
+            <span class="curpick">
+              <input id="cfgSymbol" type="text" maxlength="6" placeholder="Symbol" aria-label="Your own currency symbol" hidden>
+              <select id="cfgCurrency" aria-label="Currency">
+                <option value="">No symbol</option>
+                <option value="USD">USD · US dollar</option><option value="EUR">EUR · Euro</option><option value="GBP">GBP · British pound</option>
+                <option value="JPY">JPY · Japanese yen</option><option value="CNY">CNY · Chinese yuan</option><option value="KRW">KRW · South Korean won</option>
+                <option value="INR">INR · Indian rupee</option><option value="IDR">IDR · Indonesian rupiah</option><option value="MYR">MYR · Malaysian ringgit</option>
+                <option value="SGD">SGD · Singapore dollar</option><option value="THB">THB · Thai baht</option><option value="VND">VND · Vietnamese dong</option>
+                <option value="PHP">PHP · Philippine peso</option><option value="HKD">HKD · Hong Kong dollar</option><option value="TWD">TWD · New Taiwan dollar</option>
+                <option value="PKR">PKR · Pakistani rupee</option><option value="BDT">BDT · Bangladeshi taka</option><option value="AUD">AUD · Australian dollar</option>
+                <option value="NZD">NZD · New Zealand dollar</option><option value="CAD">CAD · Canadian dollar</option><option value="BRL">BRL · Brazilian real</option>
+                <option value="MXN">MXN · Mexican peso</option><option value="ARS">ARS · Argentine peso</option><option value="CHF">CHF · Swiss franc</option>
+                <option value="SEK">SEK · Swedish krona</option><option value="NOK">NOK · Norwegian krone</option><option value="DKK">DKK · Danish krone</option>
+                <option value="PLN">PLN · Polish zloty</option><option value="CZK">CZK · Czech koruna</option><option value="HUF">HUF · Hungarian forint</option>
+                <option value="TRY">TRY · Turkish lira</option><option value="RUB">RUB · Russian ruble</option><option value="UAH">UAH · Ukrainian hryvnia</option>
+                <option value="AED">AED · UAE dirham</option><option value="SAR">SAR · Saudi riyal</option><option value="EGP">EGP · Egyptian pound</option>
+                <option value="ZAR">ZAR · South African rand</option><option value="NGN">NGN · Nigerian naira</option>
+                <option value="custom">Your own symbol…</option>
+              </select>
+            </span>
+          </div>
 
           <h3>Updates</h3>
           <label class="row"><span class="rl">Check for updates<small>At start, from GitHub Releases. Nothing installs without your click.</small></span><input id="cfgAutoUpdate" class="sw" type="checkbox" role="switch" checked></label>

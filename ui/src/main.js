@@ -327,7 +327,7 @@ function fillCfg() {
   $("cfgFx").checked = store.get("fx", "on") === "on"; $("cfgAlerts").checked = store.get("alerts", "on") === "on";
   syncThemePills(); syncUnitPills();
   fillLimits();
-  $("cfgTariff").value = store.get("tariff", ""); $("cfgCurrency").value = store.get("currency", "");
+  $("cfgTariff").value = store.get("tariff", ""); fillCurrency();
   clearCfgFeedback();
   fillStartup();
 }
@@ -410,7 +410,21 @@ $("cfgTariff").oninput = () => {
   markCfgField("cfgTariff", false);
   setCfgMsg("power", ""); store.set("tariff", tariff); redraw();
 };
-$("cfgCurrency").oninput = () => { store.set("currency", $("cfgCurrency").value.trim()); redraw(); };
+/** The stored currency is a code from the list, or any other text, which shows in the symbol field. */
+function fillCurrency() {
+  const cur = store.get("currency", ""), code = cur.toUpperCase();
+  const listed = [...$("cfgCurrency").options].some((o) => o.value === code);
+  $("cfgCurrency").value = listed ? code : "custom";
+  $("cfgSymbol").hidden = listed;
+  $("cfgSymbol").value = listed ? "" : cur;
+}
+$("cfgCurrency").onchange = () => {
+  const choice = $("cfgCurrency").value, own = choice === "custom";
+  $("cfgSymbol").hidden = !own;
+  if (own) $("cfgSymbol").focus();
+  store.set("currency", own ? $("cfgSymbol").value.trim() : choice); redraw();
+};
+$("cfgSymbol").oninput = () => { store.set("currency", $("cfgSymbol").value.trim()); redraw(); };
 confirmTwice($("cfgReset"), "CLICK AGAIN TO RESET", () => {
   Object.assign(CFG, DEFAULTS);
   for (const k of Object.keys(DEFAULTS)) store.set("cfg." + k, String(DEFAULTS[k]));

@@ -84,6 +84,16 @@ test("clock names a length of time in seconds, minutes or hours", () => {
   for (const [seconds, text] of cases) assert.equal(Ui.clock(seconds), text, "seconds " + seconds);
 });
 
+test("money writes a currency code the locale's way and puts any other text before the number", () => {
+  const plain = (...args) => Ui.money(...args).replace(/\s/g, " ");   // Intl uses non-breaking spaces
+  assert.equal(plain(1.5, "USD", 2, "en-US"), "$1.50");
+  assert.equal(plain(0.35, "eur", 2, "de-DE"), "0,35 €");
+  assert.equal(plain(1234, "IDR", 0, "id-ID"), "Rp 1.234");
+  assert.equal(plain(1234, "Rp", 0, "en-US"), "Rp 1,234");
+  assert.equal(plain(2, "$", 2, "en-US"), "$ 2.00");
+  assert.equal(plain(2, "", 2, "en-US"), "2.00");
+});
+
 test("sortRows sorts numbers and strings asc/desc with missing values always last", () => {
   const items = [
     { name: "Module 10", val: 5 },
