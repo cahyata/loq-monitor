@@ -257,6 +257,17 @@
           <p class="foot">This comes from the Windows Event Log. A few entries over some weeks are common. Repeated blue screens, hardware errors or drive errors are a reason to back up your files and check the laptop. A shutdown without warning is dated at the next start.</p>
         </section>
         <section class="panel mini wide">
+          <div class="ph"><h2 class="ptit">RESTART AND SHUTDOWN HISTORY</h2><span class="dim" id="diagPowerState"></span></div>
+          <div class="diagbar">
+            <label>Period <select id="diagPowerDays"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
+            <button type="button" id="diagPowerRefresh" class="act">REFRESH</button>
+          </div>
+          <p class="note lead" id="diagPowerSum"></p>
+          <div class="systable" id="diagPower" role="table"></div>
+          <p class="more"><button type="button" id="diagPowerMore" class="act" hidden></button></p>
+          <p class="foot">This comes from the Windows Event Log (planned restarts, shutdowns, Windows Update, and unexpected shutdowns). Unexpected shutdowns and blue screens are dated at the next start.</p>
+        </section>
+        <section class="panel mini wide">
           <div class="ph"><h2 class="ptit">EXPORT SENSOR HISTORY</h2><span class="dim" id="diagKept"></span></div>
           <div class="diagbar">
             <label>Time range <select id="diagRange"><option value="0">Everything kept</option><option value="3600">Last hour</option><option value="600">Last 10 minutes</option></select></label>

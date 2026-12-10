@@ -3,20 +3,97 @@
 // Copyright (c) 2026 cahyata
 "use strict";
 /* The DIAGNOSIS tab: the times a temperature passed its limit (kept across restarts), the problems
-   Windows recorded in its Event Log, and the export of the recent sensor readings to a CSV file.
+   Windows recorded in its Event Log, restart and shutdown history, and the export of the recent
+   sensor readings to a CSV file.
    The history and the readings are collected from every snapshot, also while another tab or the tray
    is showing. The Event Log is read by the service only when this tab asks for it.
    Shares $, store, CFG, tf, tdeg, deg, conv, unit, modeLabel, Link and invoke with main.js. */
 
-(() => {
-  const { el, clock } = Ui;
+/** Pure grouping, summary and sorting helpers for the Diagnosis tables. Tested in ui/test/diag.test.js. */
+const Diag = (() => {
+  const R = typeof Rules !== "undefined" ? Rules : require("./rules.js");
+  const U = typeof Ui !== "undefined" ? Ui : require("./ui.js");
+
+  const SENSOR_NAMES = Object.fromEntries(R.HEAT_SENSORS.map(({ key, label }) => [key, label]));
+  const HEAT_COLS = [
+    { key: "t", label: "STARTED", numeric: true, value: (r) => r.t },
+    { key: "s", label: "SENSOR", value: (r) => SENSOR_NAMES[r.s] ?? r.s },
+    { key: "p", label: "PEAK", numeric: true, value: (r) => r.p },
+    { key: "l", label: "LIMIT", numeric: true, value: (r) => r.l },
+    { key: "lasted", label: "LASTED", numeric: true, value: (r) => r.e - r.t },
+    { key: "m", label: "POWER MODE", value: (r) => R.powerMode(r.m) ?? "--" },
+  ];
+  const EVENT_COLS = [
+    { key: "title", label: "WHAT HAPPENED", value: (g) => g.title },
+    { key: "count", label: "HOW OFTEN", numeric: true, value: (g) => g.count },
+    { key: "last", label: "LAST", numeric: true, value: (g) => g.last },
+  ];
+  const PROG_COLS = [
+    { key: "name", label: "PROGRAM", value: (p) => p.name },
+    { key: "crashes", label: "CRASHED", numeric: true, value: (p) => p.crashes },
+    { key: "hangs", label: "NOT RESPONDING", numeric: true, value: (p) => p.hangs },
+    { key: "last", label: "LAST", numeric: true, value: (p) => p.last },
+    { key: "module", label: "FAULTY FILE", value: (p) => p.module },
+  ];
+  const POWER_COLS = [
+    { key: "time", label: "WHEN", numeric: true, value: (p) => p.time },
+    { key: "action", label: "ACTION", value: (p) => p.action },
+    { key: "cause", label: "CAUSE", value: (p) => p.cause },
+    { key: "program", label: "STARTED BY", value: (p) => p.program ?? p.source },
+  ];
+
+  const colByKey = (cols, key) => cols.find((c) => c.key === key) ?? cols[0];
+
+  /** Keeps each blue screen or sudden shutdown on its own row; repeats of other problems are grouped together. */
+  function groupEvents(list) {
+    const groups = new Map();
+    for (const x of list) {
+      const key = x.kind === "crash" ? String(x.time) + x.title : [x.kind, x.title, x.detail, x.id].join("|");
+      const g = groups.get(key) ?? { ...x, count: 0, last: 0 };
+      g.count++;
+      g.last = Math.max(g.last, x.time);
+      groups.set(key, g);
+    }
+    return [...groups.values()];
+  }
+
+  /** One-line summary of restarts, shutdowns and unexpected stops in the selected period. */
+  function powerSummary(list, days) {
+    if (!Array.isArray(list)) return "";
+    if (!list.length) return `Windows recorded no restarts or shutdowns in the last ${days} days.`;
+    const restarts = list.filter((x) => x.action === "Restart");
+    const updates = restarts.filter((x) => String(x.cause).startsWith("Windows Update")).length;
+    const shutdowns = list.filter((x) => x.action === "Shut down").length;
+    const unexpected = list.filter((x) => x.action === "Unexpected shutdown" || x.action === "Blue screen").length;
+    const parts = [];
+    if (restarts.length) {
+      const r = restarts.length + (restarts.length === 1 ? " restart" : " restarts");
+      parts.push(updates ? `${r} (${updates} Windows Update)` : r);
+    }
+    if (shutdowns) parts.push(shutdowns + (shutdowns === 1 ? " shutdown" : " shutdowns"));
+    if (unexpected) parts.push(unexpected + (unexpected === 1 ? " unexpected shutdown or crash" : " unexpected shutdowns or crashes"));
+    return `Last ${days} days: ${parts.join(", ")}.`;
+  }
+
+  function sortBy(rows, cols, state) {
+    return U.sortRows(rows, colByKey(cols, state.key), state.dir);
+  }
+
+  return { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy };
+})();
+
+if (typeof module !== "undefined") module.exports = Diag;
+
+if (typeof document !== "undefined") (() => {
+  const { el, clock, createSortHead, paintTable } = Ui;
+  const { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy } = Diag;
   let lastTs = 0, drawn = null;
 
   const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   const times = (n) => n + (n === 1 ? " time" : " times");
-  function line(cls, cells, head) {
-    const r = el("div", "sysrow " + cls + (head ? " head" : "")); r.setAttribute("role", "row");
-    cells.forEach((c) => { const x = el("span"); x.append(c); x.setAttribute("role", head ? "columnheader" : "cell"); r.append(x); });
+  function line(cls, cells) {
+    const r = el("div", "sysrow " + cls); r.setAttribute("role", "row");
+    cells.forEach((c) => { const x = el("span"); x.append(c); x.setAttribute("role", "cell"); r.append(x); });
     return r;
   }
 
@@ -31,6 +108,8 @@
   const live = {};           // per sensor: the episode that is running now
   let savedAt = 0, showAll = false, heatDirty = true;
   const save = () => { savedAt = Date.now(); store.set("heatlog", JSON.stringify(log)); };
+  const heatSort = { key: "t", dir: "desc" };
+  const heatHead = createSortHead("sysrow heatrow", HEAT_COLS, heatSort, () => paintHeat());
 
   function track(s, now) {
     let ended = false;
@@ -60,7 +139,6 @@
     if (ended || (running && Date.now() - savedAt > 10_000)) save();
   }
 
-  const NAME = Object.fromEntries(Rules.HEAT_SENSORS.map(({ key, label }) => [key, label]));
   function paintHeat() {
     heatDirty = false;
     const wrap = $("diagHeat"), week = Date.now() - 7 * 86_400_000;
@@ -76,49 +154,64 @@
     $("diagHeatClear").hidden = !log.length;
     if (!log.length) { wrap.replaceChildren(); return; }
     const running = new Set(Object.values(live).filter((st) => st.kept).map((st) => st.rec));
-    const rows = log.slice().sort((a, b) => b.t - a.t).slice(0, showAll ? LOG_MAX : SHOWN).map((r) => {
-      const name = el("span", null, NAME[r.s] ?? r.s);
+    const rows = sortBy(log, HEAT_COLS, heatSort).slice(0, showAll ? LOG_MAX : SHOWN).map((r) => {
+      const name = el("span", null, SENSOR_NAMES[r.s] ?? r.s);
       const peak = el("span", "hot", tdeg(r.p));
       const length = running.has(r) ? el("span", "hot", clock((r.e - r.t) / 1000) + ", now") : clock((r.e - r.t) / 1000);
       return line("heatrow", [when(r.t), name, peak, tdeg(r.l), length, modeLabel(r.m)]);
     });
-    wrap.replaceChildren(line("heatrow", ["STARTED", "SENSOR", "PEAK", "LIMIT", "LASTED", "POWER MODE"], true), ...rows);
+    paintTable(wrap, heatHead.row, rows);
   }
 
   confirmTwice($("diagHeatClear"), "CLICK AGAIN TO CLEAR", () => { log = []; for (const k of Object.keys(live)) delete live[k]; runs.reset(); showAll = false; save(); paintHeat(); });
   $("diagHeatMore").onclick = () => { showAll = !showAll; paintHeat(); };
 
-  /* ---- Windows problems ---- */
+  /* ---- Windows problems & restart/shutdown history ---- */
   const KINDS = [["hardware", "Hardware errors"], ["crash", "Blue screens and sudden shutdowns"], ["graphics", "Graphics driver errors"], ["drive", "Drive errors"]];
   let days = [7, 30, 90].includes(+store.get("evdays", "30")) ? +store.get("evdays", "30") : 30;
   let events = null, eventsFor = 0, eventsAt = 0, loading = false;
 
+  const evSort = { key: "last", dir: "desc" };
+  const progSort = { key: "crashes", dir: "desc" };
+  const powerSort = { key: "time", dir: "desc" };
+  const evHead = createSortHead("sysrow evrow", EVENT_COLS, evSort, () => paintEvents());
+  const progHead = createSortHead("sysrow progrow", PROG_COLS, progSort, () => paintEvents());
+  const powerHead = createSortHead("sysrow powerrow", POWER_COLS, powerSort, () => paintPower());
+
   const say = (t) => { $("diagEvMsg").textContent = t; };
+  const syncPeriodControls = (busy) => {
+    $("diagEvDays").value = String(days);
+    $("diagPowerDays").value = String(days);
+    $("diagEvRefresh").disabled = busy;
+    $("diagPowerRefresh").disabled = busy;
+  };
 
   async function load(force) {
     if (loading) return;
     loading = true;
     const asked = days;
-    $("diagEvRefresh").disabled = true;
+    syncPeriodControls(true);
     if (!events || eventsFor !== asked) say("Reading the Windows Event Log...");
     try {
       events = await Link.events(asked, force); eventsFor = asked; eventsAt = Date.now();
       say(events.failed?.length ? "Windows did not let the service read this log: " + events.failed.join(", ") + "." : "");
       paintEvents();
+      paintPower();
     } catch (e) {
       say(e.reason === "older" ? "The sensor service that is running is older than this app and cannot read the Event Log. Update LOQ Monitor, or restart the service from the new install."
         : e.reason === "unreachable" ? "Could not reach the sensor service."
         : e.reason === "http" ? "The service answered with HTTP " + e.status + "."
         : e.message);
-      if (eventsFor !== asked) { events = null; paintEvents(); }
+      if (eventsFor !== asked) { events = null; paintEvents(); paintPower(); }
     } finally {
-      loading = false; $("diagEvRefresh").disabled = false;
+      loading = false; syncPeriodControls(false);
       if (days !== asked) load(false);       // the period changed while this one was being read
     }
   }
 
-  const PROGRAMS_SHOWN = 8;
-  let allPrograms = false;
+  const PROGRAMS_SHOWN = 8, POWER_SHOWN = 15;
+  let allPrograms = false, allPower = false;
+
   function paintEvents() {
     const tiles = $("diagTiles"), list = $("diagEvents"), progs = $("diagPrograms"), more = $("diagProgMore");
     $("diagProgTitle").hidden = !events;
@@ -132,36 +225,66 @@
       const t = el("div", "tile"); t.append(el("b", "bignum " + level, String(mine.length)), el("span", null, label)); return t;
     }));
 
-    // Each blue screen or shutdown keeps its own line, because the time matters. Repeats of the rest are added together.
-    const groups = new Map();
-    for (const x of events.events) {
-      const key = x.kind === "crash" ? String(x.time) + x.title : [x.kind, x.title, x.detail, x.id].join("|");
-      const g = groups.get(key) ?? { ...x, count: 0, last: 0 };
-      g.count++; g.last = Math.max(g.last, x.time); groups.set(key, g);
-    }
-    const rows = [...groups.values()].sort((a, b) => b.last - a.last).map((g) => {
+    const rows = sortBy(groupEvents(events.events), EVENT_COLS, evSort).map((g) => {
       const what = el("span", "evwhat"); what.append(el("b", g.level, g.title));
       if (g.detail) what.append(el("small", null, g.detail));
       const r = line("evrow", [what, times(g.count), when(g.last)]);
       r.title = "Windows event " + g.id + " from " + g.source;
       return r;
     });
-    list.replaceChildren(...(rows.length ? [line("evrow", ["WHAT HAPPENED", "HOW OFTEN", "LAST"], true), ...rows]
-      : [el("p", "note", `Windows recorded no hardware, crash, graphics driver or drive problem in the last ${events.days} days.`)]));
+    if (rows.length) paintTable(list, evHead.row, rows);
+    else list.replaceChildren(el("p", "note", `Windows recorded no hardware, crash, graphics driver or drive problem in the last ${events.days} days.`));
 
-    progs.replaceChildren(...(events.programs.length
-      ? [line("progrow", ["PROGRAM", "CRASHED", "NOT RESPONDING", "LAST", "FAULTY FILE"], true), ...events.programs.slice(0, allPrograms ? Infinity : PROGRAMS_SHOWN).map((p) => {
-          const r = line("progrow", [p.name, String(p.crashes), String(p.hangs), when(p.last), p.module ?? "--"]);
-          r.title = p.name + (p.code ? "\nException code " + p.code : "");
-          return r;
-        })]
-      : [el("p", "note", `No program crashed or stopped responding in the last ${events.days} days.`)]));
+    if (events.programs.length) {
+      const progRows = sortBy(events.programs, PROG_COLS, progSort).slice(0, allPrograms ? Infinity : PROGRAMS_SHOWN).map((p) => {
+        const r = line("progrow", [p.name, String(p.crashes), String(p.hangs), when(p.last), p.module ?? "--"]);
+        r.title = p.name + (p.code ? "\nException code " + p.code : "");
+        return r;
+      });
+      paintTable(progs, progHead.row, progRows);
+    } else progs.replaceChildren(el("p", "note", `No program crashed or stopped responding in the last ${events.days} days.`));
   }
 
+  function paintPower() {
+    const wrap = $("diagPower"), sum = $("diagPowerSum"), more = $("diagPowerMore"), state = $("diagPowerState");
+    if (!events) {
+      wrap.replaceChildren(); sum.textContent = ""; more.hidden = true; state.textContent = "";
+      return;
+    }
+    state.textContent = "Read at " + new Date(events.collectedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const list = events.powerEvents;
+    if (list === undefined) {
+      sum.textContent = "";
+      more.hidden = true;
+      wrap.replaceChildren(el("p", "note warn", "The sensor service that is running is older than this app and cannot read restart and shutdown history. Update LOQ Monitor, or restart the service from the new install."));
+      return;
+    }
+    sum.textContent = powerSummary(list, events.days);
+    more.hidden = list.length <= POWER_SHOWN;
+    more.textContent = allPower ? "SHOW NEWEST ONLY" : "SHOW ALL " + list.length + " EVENTS";
+    if (!list.length) { wrap.replaceChildren(); return; }
+    const rows = sortBy(list, POWER_COLS, powerSort).slice(0, allPower ? Infinity : POWER_SHOWN).map((p) => {
+      const act = el("span", "evwhat");
+      act.append(el("b", p.level === "hot" || p.level === "warn" ? p.level : null, p.action));
+      const cause = el("span", "evwhat");
+      cause.append(el("b", null, p.cause));
+      if (p.detail) cause.append(el("small", null, p.detail));
+      const by = p.program ?? p.source ?? "--";
+      const r = line("powerrow", [when(p.time), act, cause, by]);
+      r.title = "Windows event " + p.id + " from " + p.source;
+      return r;
+    });
+    paintTable(wrap, powerHead.row, rows);
+  }
+
+  const changeDays = (next) => { days = +next; store.set("evdays", String(days)); syncPeriodControls(loading); load(false); };
   $("diagProgMore").onclick = () => { allPrograms = !allPrograms; paintEvents(); };
-  $("diagEvDays").value = String(days);
-  $("diagEvDays").onchange = () => { days = +$("diagEvDays").value; store.set("evdays", String(days)); load(false); };
+  $("diagPowerMore").onclick = () => { allPower = !allPower; paintPower(); };
+  syncPeriodControls(false);
+  $("diagEvDays").onchange = () => changeDays($("diagEvDays").value);
+  $("diagPowerDays").onchange = () => changeDays($("diagPowerDays").value);
   $("diagEvRefresh").onclick = () => load(true);
+  $("diagPowerRefresh").onclick = () => load(true);
 
   /* ---- CSV export ---- */
   const KEEP = 6 * 3600;     // one reading per second
