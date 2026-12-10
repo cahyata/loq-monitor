@@ -136,6 +136,7 @@ dd.warn { color: var(--highlight); } dd.hot { color: var(--accent-primary); }
 .srow { display: grid; grid-template-columns: minmax(0, 1fr) 110px 110px 110px; gap: 8px; padding: 1px 0; font-size: 12px; font-variant-numeric: tabular-nums; border-bottom: 1px solid color-mix(in srgb, var(--divider) 50%, transparent); }
 .srow span:nth-child(n+2) { text-align: right; }
 .srow.head { color: var(--text-muted); font-size: var(--fs-sub); letter-spacing: 1.5px; border-bottom-color: var(--divider); margin-top: 12px; }
+.srow.head h4 { display: inline; font: inherit; letter-spacing: inherit; color: inherit; margin: 0; }
 .srow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .srow .val { color: var(--text-strong); font-weight: bold; }
 .srow .val.warn { color: var(--highlight); } .srow .val.hot { color: var(--accent-primary); }

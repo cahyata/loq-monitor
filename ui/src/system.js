@@ -8,9 +8,10 @@
    battery health) stay live from the sensor snapshot. Shares $ and store with main.js. */
 
 (() => {
-  const { el } = Ui;
+  const { el, sortRows, createSortHead, paintTable } = Ui;
   let data = null, last = null, fetchedAt = 0, loading = false;
   let mask = store.get("sysmask", "on") === "on", showVirtual = store.get("sysvirtual", "off") === "on";
+  const tableSorts = {};
 
   const GB = (b) => (b == null ? "--" : (b / 1024 ** 3).toFixed(b >= 100 * 1024 ** 3 ? 0 : 1) + " GB");
   const dash = (v) => (v == null || v === "" ? "--" : String(v));
@@ -70,20 +71,31 @@
     out.push({ title: "MEMORY", wide: true, rows: [
       ["Installed", total ? GB(total) + " in " + mem.length + " module" + (mem.length === 1 ? "" : "s") : null],
       ["In use", null, "ram"],
-    ], table: { head: ["SLOT", "SIZE", "TYPE", "SPEED", "MAKER", "PART"], rows: mem.map((m, i) => [
-      "Module " + (i + 1), GB(m.bytes), [m.type, m.formFactor].filter(Boolean).join(" "), m.speedMTs ? m.speedMTs + " MT/s" : "--", m.manufacturer, m.partNumber]) } });
+    ], table: { id: "mem", cols: [{ key: "slot", label: "SLOT", numeric: true, dir: "asc" }, { key: "size", label: "SIZE", numeric: true }, { key: "type", label: "TYPE" }, { key: "speed", label: "SPEED", numeric: true }, { key: "maker", label: "MAKER" }, { key: "part", label: "PART" }],
+      rows: mem.map((m, i) => ({
+        cells: ["Module " + (i + 1), GB(m.bytes), [m.type, m.formFactor].filter(Boolean).join(" "), m.speedMTs ? m.speedMTs + " MT/s" : "--", m.manufacturer, m.partNumber],
+        values: [i + 1, m.bytes ?? null, [m.type, m.formFactor].filter(Boolean).join(" "), m.speedMTs ?? null, m.manufacturer ?? null, m.partNumber ?? null],
+      })) } });
 
     const vol = data.volumes ?? [];
-    out.push({ title: "STORAGE", wide: true, rows: [], table: { head: ["DRIVE", "TYPE", "SIZE", "HEALTH", "FIRMWARE"], rows: (data.drives ?? []).map((x) => [
-      x.name, [x.media, x.bus].filter(Boolean).join(" "), GB(x.bytes), x.health, x.firmware]) },
-      table2: { title: "VOLUMES", head: ["VOLUME", "LABEL", "FILE SYSTEM", "SIZE", "FREE"], rows: vol.map((v) => [
-        v.drive, v.label, v.fileSystem, GB(v.bytes), v.bytes ? GB(v.freeBytes) + " (" + Math.round((v.freeBytes / v.bytes) * 100) + "%)" : "--"]) } });
+    out.push({ title: "STORAGE", wide: true, rows: [], table: { id: "drives", cols: [{ key: "drive", label: "DRIVE" }, { key: "type", label: "TYPE" }, { key: "size", label: "SIZE", numeric: true }, { key: "health", label: "HEALTH" }, { key: "fw", label: "FIRMWARE" }],
+      rows: (data.drives ?? []).map((x) => ({
+        cells: [x.name, [x.media, x.bus].filter(Boolean).join(" "), GB(x.bytes), x.health, x.firmware],
+        values: [x.name, [x.media, x.bus].filter(Boolean).join(" "), x.bytes ?? null, x.health, x.firmware],
+      })) },
+      table2: { id: "volumes", title: "VOLUMES", cols: [{ key: "vol", label: "VOLUME" }, { key: "label", label: "LABEL" }, { key: "fs", label: "FILE SYSTEM" }, { key: "size", label: "SIZE", numeric: true }, { key: "free", label: "FREE", numeric: true }],
+        rows: vol.map((v) => ({
+          cells: [v.drive, v.label, v.fileSystem, GB(v.bytes), v.bytes ? GB(v.freeBytes) + " (" + Math.round((v.freeBytes / v.bytes) * 100) + "%)" : "--"],
+          values: [v.drive, v.label, v.fileSystem, v.bytes ?? null, v.freeBytes ?? null],
+        })) } });
 
     const nets = (data.network ?? []).filter((n) => showVirtual || !Rules.isVirtualAdapter((n.name ?? "") + " " + (n.connection ?? "")));
-    out.push({ title: "NETWORK", wide: true, rows: [], table: { head: ["ADAPTER", "CONNECTION", "SPEED", "IPV4", "GATEWAY", "MAC"], rows: nets.map((n) => {
-      const v4 = (n.ip ?? []).find((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a));
-      return [n.name, n.connection, n.speedMbps ? n.speedMbps + " Mbps" : "--", hide(v4 ?? "--"), hide(n.gateway ?? "--"), hide(n.mac ?? "--")];
-    }) } });
+    out.push({ title: "NETWORK", wide: true, rows: [], table: { id: "net", cols: [{ key: "adapter", label: "ADAPTER" }, { key: "conn", label: "CONNECTION" }, { key: "speed", label: "SPEED", numeric: true }, { key: "ipv4", label: "IPV4" }, { key: "gw", label: "GATEWAY" }, { key: "mac", label: "MAC" }],
+      rows: nets.map((n) => {
+        const v4 = (n.ip ?? []).find((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a));
+        const cells = [n.name, n.connection, n.speedMbps ? n.speedMbps + " Mbps" : "--", hide(v4 ?? "--"), hide(n.gateway ?? "--"), hide(n.mac ?? "--")];
+        return { cells, values: [n.name, n.connection, n.speedMbps ?? null, cells[3], cells[4], cells[5]] };
+      }) } });
 
     return out;
   }
@@ -103,15 +115,24 @@
   }
 
   function table(t) {
-    const named = ["DRIVE", "ADAPTER"].includes(t.head[0]);   // the first column holds long names
+    const named = ["DRIVE", "ADAPTER"].includes(t.cols[0].label);   // the first column holds long names
     const wrap = el("div", "systable" + (named ? " named" : "")); wrap.setAttribute("role", "table");
-    const row = (cells, head) => {
-      const r = el("div", "sysrow" + (head ? " head" : "")); r.setAttribute("role", "row"); r.style.setProperty("--cols", String(cells.length));
-      cells.forEach((c) => { const x = el("span", null, dash(c)); x.setAttribute("role", head ? "columnheader" : "cell"); x.title = dash(c); r.append(x); });
+    const sort = tableSorts[t.id] ??= { key: null, dir: "asc" };
+    const cols = t.cols.map((c, idx) => ({ ...c, value: (r) => r.values[idx] }));
+    const row = (cells) => {
+      const r = el("div", "sysrow"); r.setAttribute("role", "row"); r.style.setProperty("--cols", String(cells.length));
+      cells.forEach((c) => { const x = el("span", null, dash(c)); x.setAttribute("role", "cell"); x.title = dash(c); r.append(x); });
       return r;
     };
-    wrap.append(row(t.head, true), ...t.rows.map((r) => row(r)));
-    if (!t.rows.length) wrap.append(el("p", "note", "Nothing reported."));
+    const paint = () => {
+      if (!t.rows.length) { wrap.replaceChildren(head.row, el("p", "note", "Nothing reported.")); return; }
+      const col = cols.find((c) => c.key === sort.key);
+      const list = col ? sortRows(t.rows, col, sort.dir) : t.rows;
+      paintTable(wrap, head.row, list.map((r) => row(r.cells)));
+    };
+    const head = createSortHead("sysrow", cols, sort, paint);
+    head.row.style.setProperty("--cols", String(cols.length));
+    paint();
     return wrap;
   }
 
@@ -148,8 +169,8 @@
       lines.push(c.title);
       for (const [label, value, live] of c.rows) lines.push("  " + label + ": " + dash(live ? liveValue(live) : value));
       for (const t of [c.table, c.table2].filter(Boolean)) {
-        lines.push("  " + t.head.join(" | "));
-        t.rows.forEach((r) => lines.push("  " + r.map(dash).join(" | ")));
+        lines.push("  " + t.cols.map((x) => x.label).join(" | "));
+        t.rows.forEach((r) => lines.push("  " + r.cells.map(dash).join(" | ")));
       }
       lines.push("");
     }

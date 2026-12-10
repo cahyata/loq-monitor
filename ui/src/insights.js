@@ -9,7 +9,7 @@
    Link, tf and deg with main.js; rules.js judges the readings. */
 
 (() => {
-  const { el, pressed, rate, speed, noAccess, OLD_SERVICE, clock } = Ui;
+  const { el, pressed, rate, speed, noAccess, OLD_SERVICE, clock, sortRows, createSortHead, paintTable } = Ui;
   let active = false, last = null;
   let prevAt = 0;
   const PROGRAMS_SHOWN = 5;   // each program list starts this short; its button shows the rest
@@ -111,6 +111,10 @@
     cells.forEach((c) => { const x = el("span", null, c); x.setAttribute("role", head ? "columnheader" : "cell"); r.append(x); });
     return r;
   }
+  const sortWith = (list, cols, state) => {
+    const col = cols.find((c) => c.key === state.key);
+    return col ? sortRows(list, col, state.dir) : list;
+  };
 
   function paintPower(s) {
     const p = power(s);
@@ -126,6 +130,15 @@
     $("insTariff").hidden = Number.isFinite(tariff) && tariff > 0;
   }
 
+  const LIM_COLS = [
+    { key: "name", label: "LIMIT", value: (l) => l.name },
+    { key: "sess", label: "THIS SESSION", numeric: true, value: (l) => sess.limitSec[l.bit] ?? 0 },
+    { key: "day", label: "TODAY", numeric: true, value: (l) => day.limitSec[l.bit] ?? 0 },
+  ];
+  const limSort = { key: null, dir: "desc" };
+  const limHead = createSortHead("sysrow", LIM_COLS, limSort, () => { if (last) paintLimits(last); });
+  limHead.row.style.setProperty("--cols", "3");
+
   function paintLimits(s) {
     const now = Rules.gpuLimits(s.gpu?.throttleMask);
     const worst = now[0];
@@ -134,15 +147,19 @@
       ? "This needs an NVIDIA GPU with its driver, and a sensor service that is as new as this app."
       : worst ? worst.text : "The GPU is running without being held back right now.";
     // Only the limits that happened are listed, so the table is not a wall of zeros.
-    const hit = Rules.GPU_LIMITS.filter((l) => (sess.limitSec[l.bit] ?? 0) > 0 || (day.limitSec[l.bit] ?? 0) > 0);
+    const hit = sortWith(Rules.GPU_LIMITS.filter((l) => (sess.limitSec[l.bit] ?? 0) > 0 || (day.limitSec[l.bit] ?? 0) > 0), LIM_COLS, limSort);
     const wrap = $("insLimits");
-    wrap.replaceChildren(...(hit.length
-      ? [row(["LIMIT", "THIS SESSION", "TODAY"], true), ...hit.map((l) => { const x = row([l.name, clock(sess.limitSec[l.bit] ?? 0), clock(day.limitSec[l.bit] ?? 0)]); x.title = l.text; return x; })]
-      : [el("p", "note dim", "No limit has held the GPU back so far today.")]));
+    if (!hit.length) { wrap.replaceChildren(el("p", "note dim", "No limit has held the GPU back so far today.")); return; }
+    paintTable(wrap, limHead.row, hit.map((l) => {
+      const x = row([l.name, clock(sess.limitSec[l.bit] ?? 0), clock(day.limitSec[l.bit] ?? 0)]);
+      x.title = l.text;
+      return x;
+    }));
   }
 
   /* ---- power limits card ---- */
-  let modes = null, modesAsked = false;
+  let modes = null, modesAsked = false, plHead = null, plModesSig = "", plCols = [];
+  const plSort = { key: null, dir: "desc" };
   function loadModes() {
     if (modes || modesAsked) return;
     modesAsked = true;
@@ -178,15 +195,27 @@
 
     const wrap = $("insPLModes");
     if (modes && modes.length) {
-      const row = (cells, head) => {
-        const x = el("div", "sysrow modes" + (head ? " head" : "")); x.setAttribute("role", "row");
-        cells.forEach((c, i) => { const sp = el("span", i && modes[i - 1] && mode === i ? "now" : null, c); sp.setAttribute("role", head ? "columnheader" : "cell"); x.append(sp); });
+      const mSig = modes.map((m) => m.name).join("|");
+      if (mSig !== plModesSig) {
+        plModesSig = mSig;
+        plCols = [
+          { key: "label", label: "LIMIT", value: (r) => r.label },
+          ...modes.map((m, i) => ({ key: "m" + i, label: m.name.toUpperCase(), numeric: true, value: (r) => r.vals[i] })),
+        ];
+        plHead = createSortHead("sysrow modes", plCols, plSort, () => { if (last) paintLimitsCard(last); });
+      }
+      [...plHead.row.children].forEach((sp, i) => sp.classList.toggle("now", i > 0 && modes[i - 1] && mode === i));
+      const plRow = (cells) => {
+        const x = el("div", "sysrow modes"); x.setAttribute("role", "row");
+        cells.forEach((c, i) => { const sp = el("span", i && modes[i - 1] && mode === i ? "now" : null, c); sp.setAttribute("role", "cell"); x.append(sp); });
         return x;
       };
-      const W = (k) => modes.map((m) => (m[k] == null ? "--" : m[k] + " W"));
-      wrap.replaceChildren(row(["", ...modes.map((m) => m.name.toUpperCase())], true),
-        row(["CPU sustained", ...W("cpuSustainedW")]), row(["CPU short boost", ...W("cpuShortW")]), row(["CPU peak", ...W("cpuPeakW")]),
-        row(["GPU base", ...W("gpuBaseW")]), row(["GPU boost", ...W("gpuBoostW")]));
+      const items = [
+        ["CPU sustained", "cpuSustainedW"], ["CPU short boost", "cpuShortW"], ["CPU peak", "cpuPeakW"],
+        ["GPU base", "gpuBaseW"], ["GPU boost", "gpuBoostW"],
+      ].map(([label, k]) => ({ label, vals: modes.map((m) => m[k] ?? null) }));
+      paintTable(wrap, plHead.row, sortWith(items, plCols, plSort).map((r) =>
+        plRow([r.label, ...r.vals.map((v) => (v == null ? "--" : v + " W"))])));
     } else wrap.replaceChildren(el("p", "note", modes ? "This laptop does not list limits per mode." : "Reading..."));
 
     $("insPLNote").textContent = "Read from the firmware (CPU) and the NVIDIA driver (GPU). Change the mode with Fn+Q or Lenovo Vantage. Reaching a limit is normal under heavy load."
@@ -273,6 +302,17 @@
     return { level: c.level, ...NET_VERDICTS[c.kind] };
   }
 
+  const PING_COLS = [
+    { key: "target", label: "TARGET", value: (r) => r.label },
+    { key: "now", label: "NOW", numeric: true, value: (r) => r.p.rttMs },
+    { key: "avg", label: "AVERAGE", numeric: true, value: (r) => r.p.avgMs },
+    { key: "jitter", label: "JITTER", numeric: true, value: (r) => r.p.jitterMs },
+    { key: "loss", label: "LOSS", numeric: true, value: (r) => r.p.lossPct },
+  ];
+  const pingSort = { key: null, dir: "asc" };
+  const pingHead = createSortHead("sysrow net", PING_COLS, pingSort, () => { if (last) paintNetwork(last); });
+  pingHead.row.style.setProperty("--cols", "5");
+
   function paintNetwork(s) {
     const r = Rules.netRates(s);
     $("insDown").textContent = rate(r.down); $("insUp").textContent = rate(r.up);
@@ -303,16 +343,17 @@
       wifi.replaceChildren(el("dt", null, "Wi-Fi"), el("dd", null, "Not connected by Wi-Fi."));
     }
 
-    const row = (cells, head) => {
-      const x = el("div", "sysrow net" + (head ? " head" : "")); x.setAttribute("role", "row"); x.style.setProperty("--cols", String(cells.length));
-      cells.forEach((c) => { const sp = el("span", null, c); sp.setAttribute("role", head ? "columnheader" : "cell"); x.append(sp); });
+    const netRow = (cells) => {
+      const x = el("div", "sysrow net"); x.setAttribute("role", "row"); x.style.setProperty("--cols", String(cells.length));
+      cells.forEach((c) => { const sp = el("span", null, c); sp.setAttribute("role", "cell"); x.append(sp); });
       return x;
     };
     const ms = (x) => (x == null ? "--" : x < 1 ? "<1 ms" : (Number.isInteger(x) ? x : x.toFixed(1)) + " ms");
-    const line = (label, p) => (p ? row([label, p.rttMs == null ? "lost" : ms(p.rttMs), ms(p.avgMs), ms(p.jitterMs), p.lossPct + " %"]) : null);
-    const rows = [row(["TARGET", "NOW", "AVERAGE", "JITTER", "LOSS"], true), line("Router" + (netMask ? "" : " " + (n.gateway?.ip ?? "")), n.gateway)];
-    if (n.dns && n.dns.ip !== n.gateway?.ip) rows.push(line("DNS" + (netMask ? "" : " " + n.dns.ip), n.dns));
-    ping.replaceChildren(...rows.filter(Boolean));
+    const items = [];
+    if (n.gateway) items.push({ label: "Router" + (netMask ? "" : " " + (n.gateway.ip ?? "")), p: n.gateway });
+    if (n.dns && n.dns.ip !== n.gateway?.ip) items.push({ label: "DNS" + (netMask ? "" : " " + n.dns.ip), p: n.dns });
+    paintTable(ping, pingHead.row, sortWith(items, PING_COLS, pingSort).map(({ label, p }) =>
+      netRow([label, p.rttMs == null ? "lost" : ms(p.rttMs), ms(p.avgMs), ms(p.jitterMs), p.lossPct + " %"])));
     if (n.dns && n.dns.ip === n.gateway?.ip) ping.append(el("p", "note dim", "The DNS server is the router, so one measurement covers both."));
   }
 
@@ -377,6 +418,27 @@
     return table;
   }
 
+  const DISK_PROC_COLS = [
+    { key: "name", label: "PROGRAM", value: (r) => r.name },
+    { key: "readMBs", label: "READING", numeric: true, value: (r) => r.readMBs },
+    { key: "writeMBs", label: "WRITING", numeric: true, value: (r) => r.writeMBs },
+    { key: "readMB", label: "READ TOTAL", numeric: true, value: (r) => r.readMB },
+    { key: "writtenMB", label: "WRITTEN TOTAL", numeric: true, value: (r) => r.writtenMB },
+  ];
+  const diskProcSort = { key: null, dir: "desc" };
+  const diskProcHead = createSortHead("sysrow diskrow", DISK_PROC_COLS, diskProcSort, () => { if (last) paintStorage(last); });
+  diskProcHead.row.style.setProperty("--cols", "5");
+
+  const STATS_COLS = [
+    { key: "name", label: "READING", value: (d) => d.name },
+    { key: "min", label: "LOWEST", numeric: true, value: (d) => (d.b.n ? d.b.min : null) },
+    { key: "avg", label: "AVERAGE", numeric: true, value: (d) => (d.b.n ? d.b.sum / d.b.n : null) },
+    { key: "max", label: "HIGHEST", numeric: true, value: (d) => (d.b.n ? d.b.max : null) },
+  ];
+  const statsSort = { key: null, dir: "desc" };
+  const statsHead = createSortHead("sysrow", STATS_COLS, statsSort, () => paintStats());
+  statsHead.row.style.setProperty("--cols", "4");
+
   function paintStorage(s) {
     const list = Rules.drives(s);
     $("insDiskState").textContent = list.length ? list.length + (list.length === 1 ? " drive" : " drives") : "";
@@ -389,10 +451,11 @@
       wrap.replaceChildren(el("p", "note", Link.overdue("procs") ? OLD_SERVICE : "Measuring... the first numbers appear in a few seconds."));
       return;
     }
-    const line = (cells, head) => { const x = row(cells, head); x.classList.add("diskrow"); return x; };
-    wrap.replaceChildren(line(["PROGRAM", "READING", "WRITING", "READ TOTAL", "WRITTEN TOTAL"], true),
-      ...(rows.length ? rows.slice(0, allDisk ? rows.length : PROGRAMS_SHOWN).map((r) => line([r.name + (r.count > 1 ? "  ×" + r.count : ""), speed(r.readMBs), speed(r.writeMBs), moved(r.readMB), moved(r.writtenMB)]))
-                      : [el("p", "note", "No program is reading or writing a drive right now.")]));
+    const line = (cells) => { const x = row(cells); x.classList.add("diskrow"); return x; };
+    const shown = sortWith(rows, DISK_PROC_COLS, diskProcSort).slice(0, allDisk ? rows.length : PROGRAMS_SHOWN);
+    paintTable(wrap, diskProcHead.row, shown.length
+      ? shown.map((r) => line([r.name + (r.count > 1 ? "  ×" + r.count : ""), speed(r.readMBs), speed(r.writeMBs), moved(r.readMB), moved(r.writtenMB)]))
+      : [el("p", "note", "No program is reading or writing a drive right now.")]);
   }
 
   function paintStats() {
@@ -400,11 +463,14 @@
     const st = sess.stats, T = (b, k) => (b.n ? tf(k === "avg" ? b.sum / b.n : b[k], 0) + deg() : "--");
     const P = (b, k, d, u) => (b.n ? (k === "avg" ? b.sum / b.n : b[k]).toFixed(d) + u : "--");
     const defs = [
-      ["CPU temperature", (b, k) => T(b, k), st.cpuTemp], ["GPU temperature", (b, k) => T(b, k), st.gpuTemp],
-      ["CPU load", (b, k) => P(b, k, 0, " %"), st.cpuLoad], ["GPU load", (b, k) => P(b, k, 0, " %"), st.gpuLoad],
-      ["GPU power", (b, k) => P(b, k, 0, " W"), st.gpuPower], ["RAM used", (b, k) => P(b, k, 1, " GB"), st.ram],
+      { name: "CPU temperature", fmt: (b, k) => T(b, k), b: st.cpuTemp },
+      { name: "GPU temperature", fmt: (b, k) => T(b, k), b: st.gpuTemp },
+      { name: "CPU load", fmt: (b, k) => P(b, k, 0, " %"), b: st.cpuLoad },
+      { name: "GPU load", fmt: (b, k) => P(b, k, 0, " %"), b: st.gpuLoad },
+      { name: "GPU power", fmt: (b, k) => P(b, k, 0, " W"), b: st.gpuPower },
+      { name: "RAM used", fmt: (b, k) => P(b, k, 1, " GB"), b: st.ram },
     ];
-    $("insStats").replaceChildren(row(["", "LOWEST", "AVERAGE", "HIGHEST"], true), ...defs.map(([name, f, b]) => row([name, f(b, "min"), f(b, "avg"), f(b, "max")])));
+    paintTable($("insStats"), statsHead.row, sortWith(defs, STATS_COLS, statsSort).map((d) => row([d.name, d.fmt(d.b, "min"), d.fmt(d.b, "avg"), d.fmt(d.b, "max")])));
   }
 
   function paint() {

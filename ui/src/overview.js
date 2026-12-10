@@ -7,12 +7,12 @@
    judges the readings. */
 
 (() => {
-const { pressed } = Ui;
+const { pressed, createSortHead, sortRows, paintTable } = Ui;
 const HISTORY = 3600;               // samples kept per series (one per second)
 const hist = { cpu: [], gpu: [] };
 let range = 600;                    // seconds shown in the charts
 { const r = parseInt(store.get("range", "600"), 10); if ([60, 600, 3600].includes(r)) range = r; }
-let batAvg = null;                  // battery power in watts, averaged
+let batAvg = null, lastSnap = null; // battery power in watts, averaged; latest snapshot for re-sorting
 
 function renderFavs(s) {
   const items = Pins.resolve(s);
@@ -222,7 +222,8 @@ function draw(s) {
   }
 
   // Storage
-  $("storage").replaceChildren(diskHead(), ...Rules.drives(s).map(diskRow));
+  lastSnap = s;
+  paintDisks(s);
 
   renderFavs(s);
 
@@ -243,9 +244,19 @@ function diskCells(row, role, cells) {
   return row;
 }
 const cell = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
-function diskHead() {
-  const row = cell("div", "disk head", "");
-  return diskCells(row, "columnheader", ["DRIVE", "USED", "LIFE", "TEMP", "R/W MB/s"].map((t) => cell("span", "", t)));
+const DISK_COLS = [
+  { key: "name", label: "DRIVE", value: (d) => d.name },
+  { key: "fill", label: "USED", numeric: true, value: (d) => d.fill },
+  { key: "life", label: "LIFE", numeric: true, value: (d) => d.life },
+  { key: "temp", label: "TEMP", numeric: true, value: (d) => d.temp },
+  { key: "rw", label: "R/W MB/s", numeric: true, value: (d) => (d.readMBs == null && d.writeMBs == null ? null : (d.readMBs ?? 0) + (d.writeMBs ?? 0)) },
+];
+const diskSort = { key: null, dir: "asc" };
+const diskHead = createSortHead("disk", DISK_COLS, diskSort, () => { if (lastSnap) paintDisks(lastSnap); });
+function paintDisks(s) {
+  const col = DISK_COLS.find((c) => c.key === diskSort.key);
+  const list = col ? sortRows(Rules.drives(s), col, diskSort.dir) : Rules.drives(s);
+  paintTable($("storage"), diskHead.row, list.map(diskRow));
 }
 function diskRow(d) {
   const level = (l) => (l === "ok" ? "" : l);

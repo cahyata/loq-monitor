@@ -16,9 +16,18 @@ const Detail = (() => {
     SmallData: "Small data", Throughput: "Throughput", Energy: "Energy", Frequency: "Frequencies", Flow: "Flow",
     TimeSpan: "Time", Noise: "Noise", Humidity: "Humidity", Conductivity: "Conductivity" };
 
+  const { createSortHead, sortRows } = Ui;
   const open = new Set(["Favorites", "Lenovo embedded controller", "ACPI thermal zones"]); // expanded sections survive refreshes
   let sig = "", last = null, resetting = false;
   let sort = store.get("dsort", "default"), hideNet = store.get("dhide", "on") === "on";
+  if (!["default", "name", "value", "min", "max"].includes(sort)) sort = "default";
+  const savedDir = store.get("dsortdir", "");
+  const sortState = {
+    key: sort === "default" ? null : sort,
+    dir: savedDir === "asc" || savedDir === "desc" ? savedDir : sort === "name" ? "asc" : "desc",
+  };
+  let headSyncs = [];
+  const syncHeads = () => { for (const fn of headSyncs) fn(); };
   const idleNet = (h) => h.type === "Network" && (Rules.isVirtualAdapter(h.name) || h.sensors.every((x) => !x.value));
   const shown = (s) => s.hardware.filter((h) => !(hideNet && idleNet(h)));
 
@@ -35,8 +44,24 @@ const Detail = (() => {
   const visible = (h, filter) =>
     h.sensors.map((x, i) => ({ x, i })).filter(({ x }) => !filter || (h.name + " " + x.name + " " + x.type).toLowerCase().includes(filter));
 
+  const SORT_COLS = {
+    name: { key: "name", value: (r) => r._sort.name },
+    value: { key: "value", numeric: true, value: (r) => r._sort.value },
+    min: { key: "min", numeric: true, value: (r) => r._sort.min },
+    max: { key: "max", numeric: true, value: (r) => r._sort.max },
+  };
+
+  function sortGroups(root) {
+    const col = SORT_COLS[sortState.key];
+    if (!col) return;
+    root.querySelectorAll("details.hw[open] .grp").forEach((g) => {
+      sortRows([...g.querySelectorAll(".srow:not(.head)")], col, sortState.dir).forEach((r) => g.append(r));
+    });
+  }
+
   function build(hw, filter) {
     const frag = document.createDocumentFragment();
+    headSyncs = [];
     hw.forEach((h) => {
       const rows = visible(h, filter);
       if (!rows.length) return;
@@ -49,18 +74,24 @@ const Detail = (() => {
       a.textContent = h.name; b.className = "dim"; b.textContent = rows.length + (rows.length === 1 ? " sensor" : " sensors");
       sm.title = SensorHelp.hardware(h.name, h.type);
       sm.append(a, b); d.append(sm);
-      if (sort === "name") rows.sort((p, q) => p.x.name.localeCompare(q.x.name, undefined, { numeric: true }));
       [...new Set(rows.map((r) => r.x.type))].sort((p, q) => rank(p) - rank(q)).forEach((t) => {
         const g = document.createElement("div"); g.className = "grp"; g.setAttribute("role", "table"); g.setAttribute("aria-label", (h.name + " " + (NAMES[t] ?? t)).trim());
-        const head = document.createElement("div"); head.className = "srow head"; head.setAttribute("role", "row");
         // The group name heads the sensor column, so each group needs one line above its readings instead of two.
-        ["SENSOR", "VALUE", "MIN", "MAX"].forEach((c) => {
-          const s = document.createElement("span"); s.setAttribute("role", "columnheader");
-          if (c === "SENSOR") { const h4 = document.createElement("h4"); h4.textContent = NAMES[t] ?? t; s.append(h4); s.title = SensorHelp.group(t); }
-          else { s.textContent = c; s.title = SensorHelp.column(c); }
-          head.append(s);
+        const cols = [
+          { key: "name", label: NAMES[t] ?? t, labelEl: () => document.createElement("h4"), title: SensorHelp.group(t) },
+          { key: "value", label: "VALUE", numeric: true, title: SensorHelp.column("VALUE") },
+          { key: "min", label: "MIN", numeric: true, title: SensorHelp.column("MIN") },
+          { key: "max", label: "MAX", numeric: true, title: SensorHelp.column("MAX") },
+        ];
+        const head = createSortHead("srow", cols, sortState, () => {
+          sort = sortState.key ?? "default";
+          $("dsort").value = sort;
+          store.set("dsort", sort); store.set("dsortdir", sortState.dir);
+          syncHeads();
+          sortGroups($("dtree"));
         });
-        g.append(head);
+        headSyncs.push(head.sync);
+        g.append(head.row);
         rows.filter((r) => r.x.type === t).forEach(({ x, i }) => {
           const r = document.createElement("div"); r.className = "srow"; r.dataset.i = i; r.setAttribute("role", "row");
           ["nm", "val", "mm", "mm"].forEach((c) => { const s = document.createElement("span"); s.className = c; s.setAttribute("role", "cell"); r.append(s); });
@@ -72,6 +103,7 @@ const Detail = (() => {
           pin.setAttribute("aria-label", "Favorite " + x.name);
           pin.onclick = (ev) => { ev.stopPropagation(); Pins.toggle(key); sig = ""; if (last) refresh(last); };
           r.children[0].append(pin, document.createTextNode(x.name));
+          r._sort = { name: x.name, value: x.value ?? null, min: x.min ?? null, max: x.max ?? null };
           r.title = x.name + "\n" + SensorHelp.sensor(x.type, x.name);   // plain-language hint on hover
           g.append(r);
         });
@@ -86,7 +118,7 @@ const Detail = (() => {
     const filter = $("dfilter").value.trim().toLowerCase();
     const favs = Pins.resolve(s).map(({ key, hw: from, source, x }) => ({ ...x, key, source, name: from + " \u203A " + x.name }));
     const hw = favs.length ? [{ name: "Favorites", type: "Pins", sensors: favs }, ...shown(s)] : shown(s);
-    const next = filter + "|" + (sort === "name" ? "n" : "d") + "|" + hw.map((h) => h.name + ":" + h.sensors.length).join(",");
+    const next = filter + "|" + hw.map((h) => h.name + ":" + h.sensors.length).join(",");
     const tree = $("dtree");
     if (next !== sig) { sig = next; tree.replaceChildren(build(hw, filter)); }
     tree.querySelectorAll("details.hw[open]").forEach((d) => {
@@ -100,19 +132,23 @@ const Detail = (() => {
         r.children[1].className = "val" + (c && c !== "ok" ? " " + c : "");
         r.children[2].textContent = resetting ? "--" : fmtSensor(x.type, x.min);
         r.children[3].textContent = resetting ? "--" : fmtSensor(x.type, x.max);
-        r._v = x.value ?? -Infinity;
+        r._sort = { name: x.name, value: x.value ?? null, min: resetting ? null : (x.min ?? null), max: resetting ? null : (x.max ?? null) };
       });
-      if (sort === "value") {
-        d.querySelectorAll(".grp").forEach((g) => {
-          [...g.querySelectorAll(".srow:not(.head)")].sort((a, b) => b._v - a._v).forEach((r) => g.append(r));
-        });
-      }
     });
+    sortGroups(tree);
   }
 
   $("dsort").value = sort;
   $("dhide").checked = hideNet;
-  $("dsort").onchange = () => { sort = $("dsort").value; store.set("dsort", sort); sig = ""; if (last) refresh(last); };
+  $("dsort").onchange = () => {
+    sort = $("dsort").value;
+    sortState.key = sort === "default" ? null : sort;
+    sortState.dir = sort === "name" ? "asc" : "desc";
+    store.set("dsort", sort); store.set("dsortdir", sortState.dir);
+    if (sort === "default") sig = "";
+    else syncHeads();
+    if (last) refresh(last);
+  };
   $("dhide").onchange = () => { hideNet = $("dhide").checked; store.set("dhide", hideNet ? "on" : "off"); sig = ""; if (last) refresh(last); };
   /* The service restarts the minimum and maximum at its next reading. Until that reading must have arrived, the two
      columns show "--", then the new values fade in, so the button visibly does something. */
