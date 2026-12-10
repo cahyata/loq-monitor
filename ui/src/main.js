@@ -263,17 +263,72 @@ $("btnStart").onclick = () => {
 const dlg = $("settings");
 const cfgIds = { warn: "cfgWarn", hot: "cfgHot", spot: "cfgSpot", hold: "cfgHold" };
 const TEMP_KEYS = ["warn", "hot", "spot"];
+// A message belongs to the tab that shows the control it is about, so switching tabs hides and shows it again.
+const cfgMsgs = { general: "", alerts: "", power: "" };
+const cfgTabs = ["general", "alerts", "power", "keys"];
+const cfgFieldIds = [...Object.values(cfgIds), "cfgTariff"];
+let cfgTabNow = "general";
+const paintCfgErr = () => { $("cfgErr").textContent = cfgMsgs[cfgTabNow] ?? ""; };
+function setCfgMsg(tab, msg) { cfgMsgs[tab] = msg; paintCfgErr(); }
+/** Marks one field as the cause of an error, or clears its mark. */
+function markCfgField(id, on) {
+  const e = $(id);
+  if (on) { e.setAttribute("aria-invalid", "true"); e.setAttribute("aria-describedby", "cfgErr"); }
+  else { e.removeAttribute("aria-invalid"); e.removeAttribute("aria-describedby"); }
+}
+/** Marks the fields that cause the current error, and clears the mark on every other field. */
+function markCfgFields(ids = []) {
+  for (const id of cfgFieldIds) markCfgField(id, ids.includes(id));
+}
+/* the note beside RESET LIMITS, shown for a moment after the second click */
+let resetMsgTimer = null;
+function clearResetMsg() { clearTimeout(resetMsgTimer); resetMsgTimer = null; $("cfgResetMsg").textContent = ""; }
+function showResetMsg() {
+  clearResetMsg();
+  $("cfgResetMsg").textContent = "Limits restored to defaults.";
+  resetMsgTimer = setTimeout(clearResetMsg, 4000);
+}
+/** Clears every message and field mark, for a refill of the dialog. */
+function clearCfgFeedback() {
+  for (const k of Object.keys(cfgMsgs)) cfgMsgs[k] = "";
+  markCfgFields(); clearResetMsg(); paintCfgErr();
+}
 const shownLimit = (k) => (TEMP_KEYS.includes(k) ? Math.round(conv(CFG[k], unit)) : CFG[k]);
 function fillLimits() {
   document.querySelectorAll(".dlg-deg").forEach((e) => { e.textContent = "\u00B0" + unit; });
   for (const [k, id] of Object.entries(cfgIds)) $(id).value = shownLimit(k);
+  paintThermal();
+}
+/** The scale the temperature limits are drawn on, in °C. */
+const THERMAL_MIN = 30, THERMAL_MAX = 120;
+/** Draws the normal, warm and hot zones and the three threshold marks. Values outside the scale are pinned to its ends. */
+function paintThermal() {
+  const pct = (c) => Math.max(0, Math.min(100, ((c - THERMAL_MIN) / (THERMAL_MAX - THERMAL_MIN)) * 100));
+  const bar = $("thermalBar"), w = pct(CFG.warn), h = pct(CFG.hot), s = pct(CFG.spot);
+  bar.style.setProperty("--w", w + "%");
+  bar.style.setProperty("--h", h + "%");
+  bar.style.setProperty("--s", s + "%");
+  $("tScaleMin").textContent = tdeg(THERMAL_MIN);
+  $("tScaleMax").textContent = tdeg(THERMAL_MAX);
+  $("tWarmVal").textContent = tdeg(CFG.warn);
+  $("tHotVal").textContent = tdeg(CFG.hot);
+  $("tSpotVal").textContent = tdeg(CFG.spot);
+  bar.setAttribute("aria-label", `Normal below ${tdeg(CFG.warn)}, warm up to ${tdeg(CFG.hot)}, hot above. GPU hotspot limit ${tdeg(CFG.spot)}.`);
+}
+function syncThemePills() {
+  const on = themePref();
+  document.querySelectorAll("[data-theme-opt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeOpt === on)));
+}
+function syncUnitPills() {
+  document.querySelectorAll("[data-unit-opt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unitOpt === unit)));
 }
 function fillCfg() {
-  $("cfgUnit").value = unit; $("cfgKeys").checked = keysOn;
-  $("cfgTheme").value = themePref(); $("cfgFx").checked = store.get("fx", "on") === "on"; $("cfgAlerts").checked = store.get("alerts", "on") === "on";
+  $("cfgKeys").checked = keysOn;
+  $("cfgFx").checked = store.get("fx", "on") === "on"; $("cfgAlerts").checked = store.get("alerts", "on") === "on";
+  syncThemePills(); syncUnitPills();
   fillLimits();
   $("cfgTariff").value = store.get("tariff", ""); $("cfgCurrency").value = store.get("currency", "");
-  $("cfgErr").textContent = "";
+  clearCfgFeedback();
   fillStartup();
 }
 
@@ -282,10 +337,12 @@ const autostart = window.__TAURI__?.autostart;
 /** Shows whether Windows starts the app at sign in. The box stays disabled until that is known. */
 async function fillStartup() {
   const box = $("cfgStartup");
+  // Without the desktop app there is nothing to switch, so the row says why.
+  $("cfgStartupNote").textContent = autostart ? "Opens in the tray when you sign in to Windows" : "Only available in the desktop app";
   box.disabled = true;
   if (!autostart) return;
   try { box.checked = await autostart.isEnabled(); box.disabled = false; }
-  catch (e) { $("cfgErr").textContent = "Could not read the startup setting: " + e; }
+  catch (e) { setCfgMsg("general", "Could not read the startup setting: " + e); }
 }
 $("cfgStartup").onchange = async () => {
   const box = $("cfgStartup"), on = box.checked;
@@ -294,51 +351,109 @@ $("cfgStartup").onchange = async () => {
   try { await (on ? autostart.enable() : autostart.disable()); }
   catch (e) { failed = "Could not change the startup setting: " + e; }
   await fillStartup();
-  $("cfgErr").textContent = failed;
+  setCfgMsg("general", failed);
 };
 
-/** Saves the four limits when they make sense together. Returns the reason when they do not. */
+/** Saves the four limits when they make sense together. Returns the reason and the fields to blame when they do not. */
 function saveLimits() {
-  const v = {};
+  const v = {}, bad = [];
   for (const [k, id] of Object.entries(cfgIds)) {
     const n = parseFloat($(id).value);
-    if (!Number.isFinite(n)) return "Fill in every field with a number.";
+    if (!Number.isFinite(n)) { bad.push(id); continue; }
     // An untouched field keeps its exact value, so rounding in \u00B0F does not move it.
     v[k] = n === shownLimit(k) ? CFG[k] : TEMP_KEYS.includes(k) ? Math.round(unconv(n, unit) * 10) / 10 : n;   // stored in \u00B0C
   }
-  if (TEMP_KEYS.some((k) => v[k] < 30 || v[k] > 120) || v.hold < 0 || v.hold > 300) return "Limits must be 30 to 120 \u00B0C (86 to 248 \u00B0F) and the delay 0 to 300 s.";
-  if (v.warn >= v.hot) return "Warm must be lower than Hot.";
+  if (bad.length) return { msg: "Fill in every field with a number.", ids: bad };
+  for (const [k, id] of Object.entries(cfgIds)) {
+    if (TEMP_KEYS.includes(k) ? v[k] < 30 || v[k] > 120 : v[k] < 0 || v[k] > 300) bad.push(id);
+  }
+  if (bad.length) return { msg: "Limits must be 30 to 120 \u00B0C (86 to 248 \u00B0F) and the delay 0 to 300 s.", ids: bad };
+  if (v.warn >= v.hot) return { msg: "Warm must be lower than Hot.", ids: ["cfgWarn", "cfgHot"] };
   if (Object.keys(v).some((k) => v[k] !== CFG[k])) {
     Object.assign(CFG, v);
     for (const k of Object.keys(v)) store.set("cfg." + k, String(v[k]));
     Object.keys(alertState).forEach((k) => delete alertState[k]);
+    paintThermal();
     redraw();
   }
-  return "";
+  return { msg: "", ids: [] };
 }
 for (const id of Object.values(cfgIds)) {
-  $(id).oninput = () => { if (!saveLimits()) $("cfgErr").textContent = ""; };
-  $(id).onchange = () => { $("cfgErr").textContent = saveLimits(); };
+  // While typing, an error is only cleared once every field is valid, never raised.
+  $(id).oninput = () => {
+    clearResetMsg();
+    const r = saveLimits();
+    if (!r.msg) { Object.values(cfgIds).forEach((i) => markCfgField(i, false)); setCfgMsg("alerts", ""); }
+  };
+  $(id).onchange = () => {
+    const r = saveLimits();
+    markCfgFields(r.ids);
+    setCfgMsg("alerts", r.msg);
+  };
 }
 
-$("cfgTheme").onchange = () => { store.set("theme", $("cfgTheme").value); applyPrefs(); redraw(); };
+document.querySelectorAll("[data-theme-opt]").forEach((b) => {
+  b.onclick = () => { store.set("theme", b.dataset.themeOpt); syncThemePills(); applyPrefs(); redraw(); };
+});
+document.querySelectorAll("[data-unit-opt]").forEach((b) => {
+  b.onclick = () => { setUnit(b.dataset.unitOpt); syncUnitPills(); fillLimits(); markCfgFields(); setCfgMsg("alerts", ""); };
+});
 $("cfgFx").onchange = () => { store.set("fx", $("cfgFx").checked ? "on" : "off"); applyPrefs(); redraw(); };
 $("cfgAlerts").onchange = () => { store.set("alerts", $("cfgAlerts").checked ? "on" : "off"); applyPrefs(); redraw(); };
 $("cfgKeys").onchange = () => { keysOn = $("cfgKeys").checked; store.set("keys", keysOn ? "on" : "off"); };
-$("cfgUnit").onchange = () => { setUnit($("cfgUnit").value); fillLimits(); $("cfgErr").textContent = ""; };
 $("cfgTariff").oninput = () => {
   const e = $("cfgTariff"), tariff = e.value.trim();
-  if (e.validity.badInput || (tariff !== "" && !(parseFloat(tariff) >= 0))) { $("cfgErr").textContent = "The electricity price must be a number, or empty."; return; }
-  $("cfgErr").textContent = ""; store.set("tariff", tariff); redraw();
+  if (e.validity.badInput || (tariff !== "" && !(parseFloat(tariff) >= 0))) {
+    markCfgField("cfgTariff", true);
+    setCfgMsg("power", "The electricity price must be a number, or empty."); return;
+  }
+  markCfgField("cfgTariff", false);
+  setCfgMsg("power", ""); store.set("tariff", tariff); redraw();
 };
 $("cfgCurrency").oninput = () => { store.set("currency", $("cfgCurrency").value.trim()); redraw(); };
-$("cfgReset").onclick = () => {
+confirmTwice($("cfgReset"), "CLICK AGAIN TO RESET", () => {
   Object.assign(CFG, DEFAULTS);
   for (const k of Object.keys(DEFAULTS)) store.set("cfg." + k, String(DEFAULTS[k]));
   Object.keys(alertState).forEach((k) => delete alertState[k]);
-  fillLimits(); $("cfgErr").textContent = ""; redraw();
+  fillLimits(); markCfgFields(); setCfgMsg("alerts", ""); showResetMsg(); redraw();
+});
+
+/* ---------- the dialogs' tabs ---------- */
+const cfgPart = (name, kind) => $(kind + name[0].toUpperCase() + name.slice(1));
+function showCfgTab(name) {
+  if (!cfgTabs.includes(name)) name = "general";
+  cfgTabNow = name;
+  for (const t of cfgTabs) {
+    const on = t === name, b = cfgPart(t, "cfgTab");
+    b.setAttribute("aria-selected", String(on));
+    b.tabIndex = on ? 0 : -1;
+    cfgPart(t, "cfgPanel").hidden = !on;
+  }
+  paintCfgErr();
+}
+/** Opens Settings on a tab, and on a control when one is named (the price from Stats does that). */
+function openSettings(tab = "general", focusId) {
+  fillCfg();
+  showCfgTab(tab);
+  if (!dlg.open) dlg.showModal();
+  const target = focusId && $(focusId);
+  if (target) { target.focus(); try { target.select(); } catch { /* a number field cannot be selected */ } }
+}
+$("cfgTabs").onclick = (e) => {
+  const b = e.target.closest("button[data-tab]");
+  if (b) showCfgTab(b.dataset.tab);
 };
-$("btnSettings").onclick = () => { fillCfg(); dlg.showModal(); };
+$("cfgTabs").onkeydown = (e) => {
+  const i = cfgTabs.indexOf(document.activeElement?.dataset?.tab);
+  if (i < 0) return;
+  const step = { ArrowRight: 1, ArrowLeft: -1, Home: -i, End: cfgTabs.length - 1 - i }[e.key];
+  if (step == null) return;
+  e.preventDefault();
+  const next = cfgTabs[(i + step + cfgTabs.length) % cfgTabs.length];
+  showCfgTab(next);
+  cfgPart(next, "cfgTab").focus();
+};
+$("btnSettings").onclick = () => openSettings("general");
 
 /* ---------- mini mode: small always-on-top window ---------- */
 let fullSize = null;
@@ -392,7 +507,6 @@ addEventListener("keydown", (e) => {
   else if (k === "s") $("btnSettings").click();
   else if (k === "?" || k === "h") $("help").showModal();
 });
-$("btnHelp").onclick = () => { $("settings").close(); $("help").showModal(); };
 $("helpClose").onclick = () => $("help").close();
 
 /* ---------- close a dialog by clicking outside it ---------- */

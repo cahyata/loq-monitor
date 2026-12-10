@@ -187,18 +187,91 @@ html, body { overflow: hidden; height: 100%; }
 #scroller::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
 
 /* ---------- settings, mini mode, offline screen ---------- */
-dialog#settings { margin: auto; color: var(--text); background: var(--surface-raised); border: 1px solid var(--border); border-top: 2px solid var(--accent-primary); padding: 16px 20px; min-width: 340px; clip-path: var(--clip); }
-dialog#settings::backdrop { background: color-mix(in srgb, var(--surface-inset) 70%, transparent); }
-dialog#settings h2 { font: italic 900 20px Impact, "Arial Black", sans-serif; letter-spacing: 2px; color: var(--accent-secondary); margin-bottom: 10px; }
-dialog#settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0; font-size: 12px; }
-dialog#settings label small { display: block; color: var(--text-muted); font-size: 11px; }
-dialog#settings input { width: 80px; font: 13px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--border); padding: 3px 6px; text-align: right; -webkit-user-select: text; user-select: text; }
-dialog#settings input:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent-secondary); }
-dialog#settings .err { color: var(--danger); min-height: 1.4em; font-size: 12px; }
-dialog#settings .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+/* Settings is a global dialog, outside #shell, so it keeps the brand colours instead of a page colour. */
+dialog#settings { width: 540px; max-width: calc(100vw - 32px); max-height: calc(100vh - 80px); margin: auto; padding: 0;
+  color: var(--text); background: var(--surface-raised); border: 1px solid var(--border); border-top: 2px solid var(--accent-primary); clip-path: var(--clip); overflow: hidden; }
+dialog#settings[open] { display: flex; flex-direction: column; }
+/* It fades in and out, and rises a little unless Windows asks for less movement. */
+dialog#settings, dialog#settings::backdrop { transition-property: opacity, transform, background-color, display, overlay; transition-duration: .16s; transition-timing-function: ease-out; transition-behavior: allow-discrete; }
+dialog#settings { opacity: 0; }
+dialog#settings[open] { opacity: 1; }
+dialog#settings::backdrop { background: transparent; }
+dialog#settings[open]::backdrop { background: color-mix(in srgb, var(--surface-inset) 70%, transparent); }
+@starting-style {
+  dialog#settings[open] { opacity: 0; }
+  dialog#settings[open]::backdrop { background: transparent; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog#settings { transform: translateY(8px) scale(.98); }
+  dialog#settings[open] { transform: none; }
+  @starting-style { dialog#settings[open] { transform: translateY(8px) scale(.98); } }
+}
+#settingsForm { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: inherit; }
+.dlghead { padding: 12px 20px 6px; }
+dialog#settings h2 { font: italic 900 18px/1.2 Impact, "Arial Black", sans-serif; letter-spacing: 2px; color: var(--accent-secondary); }
+/* The four sections: one row of tabs at the top, so no part of the dialog runs off the window. */
+.dlgtabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 20px 8px; border-bottom: 1px solid var(--divider); }
+.dlgtabs button { flex: 1 1 auto; min-height: 28px; }
+.dlgbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 20px 10px; scrollbar-width: thin; scrollbar-color: var(--accent-secondary) var(--surface-inset); }
+.dlgpanel[hidden] { display: none; }
+dialog#settings .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 0; padding: 5px 0; font-size: 12px; }
+dialog#settings .row + .row { border-top: 1px solid color-mix(in srgb, var(--divider) 55%, transparent); }
+dialog#settings .rl { display: block; min-width: 0; line-height: 1.35; }
+dialog#settings .rl small, dialog#settings label small { display: block; color: var(--text-muted); font-size: 11px; line-height: 1.3; }
+dialog#settings .row-warm .rl::before, dialog#settings .row-hot .rl::before, dialog#settings .row-spot .rl::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; vertical-align: 1px; }
+dialog#settings .row-warm .rl::before { background: var(--highlight); }
+dialog#settings .row-hot .rl::before { background: var(--accent-primary); }
+dialog#settings .row-spot .rl::before { width: 6px; height: 6px; margin-right: 8px; background: var(--text-strong); transform: rotate(45deg); }
+dialog#settings input[type="number"], dialog#settings input[type="text"] { width: 96px; flex-shrink: 0; font: 13px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--text-muted); padding: 3px 6px; text-align: right; -webkit-user-select: text; user-select: text; min-height: 26px; }
+html.light dialog#settings input[type="number"], html.light dialog#settings input[type="text"] { background: var(--surface); }
+dialog#settings input[type="number"]:focus-visible, dialog#settings input[type="text"]:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent-secondary); }
+dialog#settings input[type="number"][aria-invalid="true"] { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+dialog#settings input[type="number"][aria-invalid="true"]:focus-visible { box-shadow: inset 0 0 0 2px var(--danger); }
+/* An error takes the place of the auto-save note in the footer, which has room for two lines, so nothing moves. */
+dialog#settings .btns { display: flex; gap: 8px; justify-content: space-between; align-items: center; min-height: 49px; margin: 0; padding: 8px 20px 10px; background: var(--surface-raised); border-top: 1px solid var(--divider); }
+dialog#settings .autosave { color: var(--text-muted); font-size: 11px; }
+dialog#settings .err { flex: 1; min-width: 0; margin: 0; color: var(--danger); font-size: var(--fs-sub); line-height: 1.3; }
+dialog#settings .err:empty { display: none; }
+dialog#settings .autosave:has(+ .err:not(:empty)) { display: none; }
 dialog#settings .btns button, #offline button, #btnFull { font: bold 11px var(--font-mono); letter-spacing: 1.5px; color: var(--accent-secondary); background: none; border: 1px solid var(--accent-secondary); padding: 4px 14px; cursor: pointer; }
 dialog#settings .btns button:hover, #offline button:hover, #btnFull:hover { background: var(--accent-secondary); color: var(--surface-inset); }
 dialog#settings .btns button.go { background: var(--accent-secondary); color: var(--surface-inset); }
+
+/* The NeonNet switch: a crisp track with a square thumb, so it belongs with the rest of the interface. */
+dialog#settings input.sw { appearance: none; -webkit-appearance: none; position: relative; width: 42px; height: 24px; min-height: 24px; flex-shrink: 0;
+  margin: 0; padding: 0; cursor: pointer; background: color-mix(in srgb, var(--text-muted) 16%, var(--surface-inset)); border: 1px solid var(--text-muted); }
+dialog#settings input.sw:hover:not(:disabled) { border-color: var(--accent-secondary); }
+dialog#settings input.sw::after { content: ""; position: absolute; top: 5px; left: 5px; width: 12px; height: 12px; background: var(--text-muted);
+  transition: transform .18s ease-out, background-color .18s; }
+dialog#settings input.sw:checked { background: var(--accent-secondary); border-color: var(--accent-secondary); }
+dialog#settings input.sw:checked::after { background: var(--surface-inset); transform: translateX(18px); }
+dialog#settings .reset-msg { margin-left: auto; color: var(--success); font-size: var(--fs-sub); text-align: right; }
+dialog#settings input.sw:focus-visible { outline: 2px solid var(--accent-secondary); outline-offset: 2px; }
+dialog#settings input.sw:disabled { opacity: .45; cursor: default; }
+@media (prefers-reduced-motion: reduce) { dialog#settings input.sw::after { transition: none; } }
+
+/* The theme and unit choices: one click, no drop-down. */
+.pillgrp { display: flex; flex-shrink: 0; gap: 4px; }
+.pillgrp button { font: bold 11px var(--font-mono); letter-spacing: 1px; color: var(--text-muted); background: none; border: 1px solid var(--text-muted); padding: 3px 12px; min-height: 26px; cursor: pointer; }
+.pillgrp button:hover { color: var(--accent-secondary); border-color: var(--accent-secondary); }
+.pillgrp button[aria-pressed="true"] { color: var(--surface-inset); background: var(--accent-secondary); border-color: var(--accent-secondary); }
+
+/* The limits at a glance: normal, warm and hot as three zones, with a mark for each threshold. */
+.thermal { margin: 6px 0 8px; }
+.tbar { --w: 44%; --h: 67%; --s: 78%; position: relative; height: 10px; border: 1px solid var(--text-muted);
+  background: linear-gradient(90deg, var(--success) 0 var(--w), var(--highlight) var(--w) var(--h), var(--accent-primary) var(--h) 100%); }
+.tmark { position: absolute; top: -3px; bottom: -3px; width: 2px; transform: translateX(-1px); background: var(--surface-inset);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-strong) 80%, transparent); }
+.tmark.tw { left: var(--w); } .tmark.th { left: var(--h); }
+.tmark.ts { left: var(--s); top: -5px; bottom: -3px; width: 2px; background: var(--text-strong); box-shadow: 0 0 0 1px var(--surface-inset); }
+.taxis { display: flex; justify-content: space-between; margin-top: 5px; color: var(--text-muted); font-size: var(--fs-sub); line-height: 1.4; letter-spacing: .5px; }
+.tlegend { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 3px; color: var(--text-muted); font-size: var(--fs-sub); line-height: 1.4; letter-spacing: .5px; }
+.tlegend .tkey { display: inline-flex; align-items: center; gap: 5px; }
+.tlegend .tkey i { display: inline-block; width: 7px; height: 7px; }
+.tkey.t-ok i { background: var(--success); } .tkey.t-warm i { background: var(--highlight); }
+.tkey.t-hot i { background: var(--accent-primary); } .tkey.t-spot i { width: 6px; height: 6px; background: var(--text-strong); transform: rotate(45deg); }
+.tlegend b { color: var(--text); font-weight: bold; font-variant-numeric: tabular-nums; }
 
 #miniview { display: none; }
 html.mini #app > :not(#miniview) { display: none; }
@@ -267,7 +340,6 @@ dialog#help .btns button { font: bold 11px var(--font-mono); letter-spacing: 1.5
 .keys dt { font-size: 12px; letter-spacing: 0; color: var(--text); cursor: default; }
 .keys dd { font-size: 12px; font-weight: normal; }
 kbd { font: bold 11px var(--font-mono); color: var(--accent-secondary); border: 1px solid var(--accent-secondary); padding: 1px 6px; }
-dialog#settings select { font: 13px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--border); padding: 3px 6px; }
 
 /* ---------- accessibility pass ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -278,9 +350,7 @@ dialog#settings .btns button, dialog#help .btns button, #offline button, #btnFul
 #titlebar .wc button { width: 34px; height: 24px; }
 .pin { min-width: 24px; min-height: 24px; padding: 0; display: inline-grid; place-items: center; margin-right: 2px; }
 /* control outlines need 3:1 against the page (WCAG 2.2, 1.4.11), so use the muted text colour, not the faint border */
-.dtools input, .dtools select, .dtools button, .dtools label.chk, .seg button, #tabs button,
-dialog#settings input, dialog#settings select { border-color: var(--text-muted); }
-dialog#settings input[type="checkbox"] { width: auto; }
+.dtools input, .dtools select, .dtools button, .dtools label.chk, .seg button, #tabs button { border-color: var(--text-muted); }
 
 /* ---------- overview layout pass ---------- */
 #toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 12px; }
@@ -305,13 +375,16 @@ dialog#settings input[type="checkbox"] { width: auto; }
 
 /* ---------- fewer buttons in the top bar ---------- */
 #alertsOff b { color: var(--highlight); font-weight: bold; }
-dialog#settings { max-height: calc(100vh - 80px); overflow-y: auto; }
-dialog#settings h3 { font-size: var(--fs-sub); letter-spacing: 2px; text-transform: uppercase; color: var(--accent-secondary); margin: 16px 0 4px; padding-top: 12px; border-top: 1px solid var(--divider); }
-dialog#settings h2 + h3 { border-top: 0; padding-top: 0; margin-top: 4px; }
+dialog#settings h3 { font-size: var(--fs-sub); line-height: 1.4; letter-spacing: 2px; text-transform: uppercase; color: var(--accent-secondary); margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid var(--divider); }
+dialog#settings .dlgpanel > h3:first-child { border-top: 0; padding-top: 0; margin-top: 6px; }
+dialog#settings .sec-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid var(--divider); }
+dialog#settings .sec-head h3 { margin: 0; padding: 0; border-top: 0; }
+dialog#settings .sec-head button, dialog#settings .updrow button, dialog#settings .more button { font: bold 11px var(--font-mono); letter-spacing: 1.5px; color: var(--accent-secondary); background: none; border: 1px solid var(--text-muted); padding: 3px 12px; min-height: 24px; cursor: pointer; }
+dialog#settings .sec-head button { font-size: var(--fs-sub); letter-spacing: 1.2px; padding: 2px 10px; }
+dialog#settings .sec-head button:hover, dialog#settings .updrow button:hover, dialog#settings .more button:hover { border-color: var(--accent-secondary); }
+dialog#settings .updrow button:disabled { opacity: .5; cursor: default; border-color: var(--text-muted); }
 dialog#settings .more { margin: 6px 0 0; }
 dialog#settings .more .dim { font-size: 12px; margin-right: 8px; }
-dialog#settings .more button { font: bold 11px var(--font-mono); letter-spacing: 1.5px; color: var(--accent-secondary); background: none; border: 1px solid var(--text-muted); padding: 4px 12px; min-height: 24px; cursor: pointer; }
-dialog#settings .more button:hover { border-color: var(--accent-secondary); }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 40; padding: 6px 16px; font-size: 12px; font-weight: bold; letter-spacing: 1px;
   color: var(--text-strong); background: var(--surface-raised); border: 1px solid var(--accent-secondary); box-shadow: 0 0 14px color-mix(in srgb, var(--accent-secondary) 40%, transparent); }
 #toast[hidden] { display: none; }
@@ -618,12 +691,9 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent-seconda
 /* One gap between a page's tool row and its first card. */
 .sysbar, .dtools { margin-bottom: 12px; }
 legend { text-transform: uppercase; }
-/* Settings: one column of equally wide controls, a themed scrollbar, and CLOSE always in reach. */
-dialog#settings { width: 460px; max-width: calc(100vw - 32px); padding-bottom: 0; scrollbar-width: thin; scrollbar-color: var(--accent-secondary) var(--surface-inset); }
-dialog#settings label > select, dialog#settings label > input:not([type="checkbox"]) { width: 96px; flex-shrink: 0; min-height: 26px; }
-dialog#settings label > input[type="checkbox"] { width: 16px; height: 16px; margin-right: 40px; flex-shrink: 0; }
-dialog#settings .btns { position: sticky; bottom: 0; margin: 10px -20px 0; padding: 10px 20px 14px; background: var(--surface-raised); border-top: 1px solid var(--divider); }
-dialog#settings { scroll-padding-bottom: 64px; }
+/* Settings: the tabs take the brand colour, not a page colour, and the footer never scrolls away. */
+dialog#settings .seg button:hover { color: var(--accent-secondary); border-color: var(--accent-secondary); }
+dialog#settings .seg button[aria-selected="true"] { color: var(--surface-inset); background: var(--accent-secondary); border-color: var(--accent-secondary); }
 /* Overlay appearance: selects and number fields line up. */
 .ovside .ovform select, .ovside .ovform input[type="number"] { width: 160px; }
 /* A short window keeps all of Overview in view. */

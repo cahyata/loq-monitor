@@ -356,32 +356,96 @@
 
   <dialog id="settings" aria-label="Settings">
     <form method="dialog" id="settingsForm">
-      <h2>SETTINGS</h2>
-      <h3>Startup</h3>
-      <label><span>Run at startup<small>Opens in the tray when you sign in to Windows</small></span><input id="cfgStartup" type="checkbox" disabled></label>
-      <h3>Appearance</h3>
-      <label><span>Theme<small>Auto follows Windows (T)</small></span><select id="cfgTheme"><option value="system">Auto</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
-      <label><span>Temperature unit<small>Used everywhere (U)</small></span><select id="cfgUnit"><option value="C">°C</option><option value="F">°F</option></select></label>
-      <label><span>Visual effects<small>Moving grid and scanlines</small></span><input id="cfgFx" type="checkbox" checked></label>
-      <h3>Alerts</h3>
-      <label><span>Desktop notifications<small>When a temperature stays too high</small></span><input id="cfgAlerts" type="checkbox" checked></label>
-      <label><span>Warm at (<span class="dlg-deg">°C</span>)<small>Temperature turns yellow</small></span><input id="cfgWarn" type="number"></label>
-      <label><span>Hot at (<span class="dlg-deg">°C</span>)<small>Turns pink and raises the alert</small></span><input id="cfgHot" type="number"></label>
-      <label><span>GPU hotspot limit (<span class="dlg-deg">°C</span>)<small>Separate alert for the hottest GPU point</small></span><input id="cfgSpot" type="number"></label>
-      <label><span>Alert delay (s)<small>How long it must stay hot first</small></span><input id="cfgHold" type="number"></label>
-      <h3>Keyboard</h3>
-      <label><span>Keyboard shortcuts<small>Single keys such as 1, 2, T, U and M</small></span><input id="cfgKeys" type="checkbox" checked></label>
-      <p class="more"><button type="button" id="btnHelp">VIEW ALL SHORTCUTS</button></p>
-      <h3>Power</h3>
-      <label><span>Electricity price<small>Per kWh. Leave empty to hide costs</small></span><input id="cfgTariff" type="number" min="0" step="any" placeholder="0"></label>
-      <label><span>Currency<small>Shown before the amount</small></span><input id="cfgCurrency" type="text" maxlength="6" placeholder="Rp"></label>
-      <h3>Updates</h3>
-      <label><span>Check for updates<small>At start, from GitHub Releases. Nothing installs without your click.</small></span><input id="cfgAutoUpdate" type="checkbox" checked></label>
-      <p class="more"><span id="updVersion" class="dim"></span> <button type="button" id="updCheck">CHECK NOW</button></p>
-      <p class="note" id="updMsg" role="status"></p>
-      <p class="err" id="cfgErr" role="status"></p>
-      <p class="note dim">Changes are saved as you make them.</p>
-      <div class="btns"><button type="button" id="cfgReset" title="Restore the temperature limits and the alert delay">RESET LIMITS</button><button type="submit" class="go">CLOSE</button></div>
+      <div class="dlghead"><h2>SETTINGS</h2></div>
+
+      <div class="seg dlgtabs" id="cfgTabs" role="tablist" aria-label="Settings sections">
+        <button type="button" role="tab" id="cfgTabGeneral" data-tab="general" aria-selected="true" aria-controls="cfgPanelGeneral">GENERAL</button>
+        <button type="button" role="tab" id="cfgTabAlerts" data-tab="alerts" aria-selected="false" aria-controls="cfgPanelAlerts" tabindex="-1">ALERTS</button>
+        <button type="button" role="tab" id="cfgTabPower" data-tab="power" aria-selected="false" aria-controls="cfgPanelPower" tabindex="-1">POWER &amp; UPDATES</button>
+        <button type="button" role="tab" id="cfgTabKeys" data-tab="keys" aria-selected="false" aria-controls="cfgPanelKeys" tabindex="-1">SHORTCUTS</button>
+      </div>
+
+      <div class="dlgbody">
+        <section class="dlgpanel" id="cfgPanelGeneral" role="tabpanel" aria-labelledby="cfgTabGeneral" data-tab="general">
+          <h3>Startup</h3>
+          <label class="row"><span class="rl">Run at startup<small id="cfgStartupNote">Opens in the tray when you sign in to Windows</small></span><input id="cfgStartup" class="sw" type="checkbox" role="switch" disabled></label>
+
+          <h3>Appearance</h3>
+          <div class="row">
+            <span class="rl">Theme<small>Auto follows Windows (T)</small></span>
+            <div class="pillgrp" role="group" aria-label="Theme">
+              <button type="button" data-theme-opt="system" aria-pressed="true">AUTO</button>
+              <button type="button" data-theme-opt="dark" aria-pressed="false">DARK</button>
+              <button type="button" data-theme-opt="light" aria-pressed="false">LIGHT</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="rl">Temperature unit<small>Used everywhere (U)</small></span>
+            <div class="pillgrp" role="group" aria-label="Temperature unit">
+              <button type="button" data-unit-opt="C" aria-pressed="true">°C</button>
+              <button type="button" data-unit-opt="F" aria-pressed="false">°F</button>
+            </div>
+          </div>
+          <label class="row"><span class="rl">Visual effects<small>Moving grid and scanlines</small></span><input id="cfgFx" class="sw" type="checkbox" role="switch" checked></label>
+
+          <h3>Keyboard</h3>
+          <label class="row"><span class="rl">Keyboard shortcuts<small>Single keys such as 1, 2, T, U and M</small></span><input id="cfgKeys" class="sw" type="checkbox" role="switch" checked></label>
+        </section>
+
+        <section class="dlgpanel" id="cfgPanelAlerts" role="tabpanel" aria-labelledby="cfgTabAlerts" data-tab="alerts" hidden>
+          <h3>Notifications</h3>
+          <label class="row"><span class="rl">Desktop notifications<small>When a temperature stays too high</small></span><input id="cfgAlerts" class="sw" type="checkbox" role="switch" checked></label>
+
+          <div class="sec-head">
+            <h3>Temperature limits</h3><span class="reset-msg" id="cfgResetMsg" role="status"></span>
+            <button type="button" id="cfgReset" title="Restore the temperature limits and the alert delay">RESET LIMITS</button>
+          </div>
+          <div class="thermal">
+            <div class="tbar" id="thermalBar" role="img" aria-label="Temperature scale">
+              <i class="tmark tw" aria-hidden="true"></i><i class="tmark th" aria-hidden="true"></i><i class="tmark ts" aria-hidden="true"></i>
+            </div>
+            <div class="taxis"><span id="tScaleMin">30 °C</span><span id="tScaleMax">120 °C</span></div>
+            <div class="tlegend">
+              <span class="tkey t-ok"><i aria-hidden="true"></i>NORMAL</span>
+              <span class="tkey t-warm"><i aria-hidden="true"></i>WARM <b id="tWarmVal">75 °C</b></span>
+              <span class="tkey t-hot"><i aria-hidden="true"></i>HOT <b id="tHotVal">90 °C</b></span>
+              <span class="tkey t-spot"><i aria-hidden="true"></i>HOTSPOT <b id="tSpotVal">95 °C</b></span>
+            </div>
+          </div>
+          <label class="row row-warm"><span class="rl">Warm at (<span class="dlg-deg">°C</span>)<small>Marks readings as warm</small></span><input id="cfgWarn" type="number"></label>
+          <label class="row row-hot"><span class="rl">Hot at (<span class="dlg-deg">°C</span>)<small>Marks readings as hot and raises the alert</small></span><input id="cfgHot" type="number"></label>
+          <label class="row row-spot"><span class="rl">GPU hotspot limit (<span class="dlg-deg">°C</span>)<small>Separate alert for the hottest GPU point</small></span><input id="cfgSpot" type="number"></label>
+          <label class="row"><span class="rl">Alert delay (s)<small>How long it must stay hot first</small></span><input id="cfgHold" type="number"></label>
+        </section>
+
+        <section class="dlgpanel" id="cfgPanelPower" role="tabpanel" aria-labelledby="cfgTabPower" data-tab="power" hidden>
+          <h3>Electricity</h3>
+          <label class="row"><span class="rl">Electricity price<small>Per kWh. Leave empty to hide costs</small></span><input id="cfgTariff" type="number" min="0" step="any" placeholder="0"></label>
+          <label class="row"><span class="rl">Currency<small>Shown before the amount</small></span><input id="cfgCurrency" type="text" maxlength="6" placeholder="Rp"></label>
+
+          <h3>Updates</h3>
+          <label class="row"><span class="rl">Check for updates<small>At start, from GitHub Releases. Nothing installs without your click.</small></span><input id="cfgAutoUpdate" class="sw" type="checkbox" role="switch" checked></label>
+          <div class="row updrow"><span id="updVersion" class="dim"></span><button type="button" id="updCheck">CHECK NOW</button></div>
+          <p class="note" id="updMsg" role="status"></p>
+        </section>
+
+        <section class="dlgpanel" id="cfgPanelKeys" role="tabpanel" aria-labelledby="cfgTabKeys" data-tab="keys" hidden>
+          <h3>Keyboard</h3>
+          <dl class="keys">
+            <dt><kbd>1</kbd> to <kbd>7</kbd></dt><dd>Overview, Programs, Stats, Hardware, Diagnosis, Care, Overlay</dd>
+            <dt><kbd>O</kbd></dt><dd>Show or hide the game overlay</dd>
+            <dt><kbd>/</kbd> or <kbd>F</kbd></dt><dd>Filter sensors</dd>
+            <dt><kbd>T</kbd></dt><dd>Theme: auto, dark, light</dd>
+            <dt><kbd>U</kbd></dt><dd>Temperature unit: °C, °F</dd>
+            <dt><kbd>M</kbd></dt><dd>Mini window on or off (Esc also leaves it)</dd>
+            <dt><kbd>S</kbd></dt><dd>Settings</dd>
+            <dt><kbd>?</kbd> or <kbd>H</kbd></dt><dd>This list</dd>
+          </dl>
+          <p class="note dim">Single keys never fire while a field has focus, and they are off when the switch in General is off.</p>
+        </section>
+      </div>
+
+      <div class="btns"><span class="autosave">Changes are saved as you make them.</span><p class="err" id="cfgErr" role="status"></p><button type="submit" class="go">CLOSE</button></div>
     </form>
   </dialog>
 

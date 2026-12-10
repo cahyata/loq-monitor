@@ -482,7 +482,7 @@
   $("insDiskMore").onclick = () => { allDisk = !allDisk; if (last) paintStorage(last); };
   $("insNetMask").onclick = () => { netMask = !netMask; store.set("insmask", netMask ? "on" : "off"); if (last) paintNetwork(last); };
   confirmTwice($("insReset"), "CLICK AGAIN TO RESET", () => { sess = fresh(); if (last) { markDrives(last); paint(); } });
-  $("insTariff").onclick = () => $("btnSettings").click();
+  $("insTariff").onclick = () => openSettings("power", "cfgTariff");
   addEventListener("beforeunload", saveDay);
 
   Pages.add("insights", {

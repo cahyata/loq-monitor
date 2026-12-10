@@ -27,6 +27,7 @@ const Updater = (() => {
     if (busy) return;
     if (!api?.updater) { if (!quiet) say("Updates need the desktop app."); return; }
     busy = true;
+    $("updCheck").disabled = true;
     if (!quiet) say("Checking for updates...");
     try {
       const update = await api.updater.check();
@@ -34,7 +35,7 @@ const Updater = (() => {
       else if (!quiet) say("You have the latest version.");
     } catch (e) {
       if (!quiet) say("Could not check for updates: " + e);
-    } finally { busy = false; }
+    } finally { busy = false; $("updCheck").disabled = false; }
   }
 
   async function install() {
