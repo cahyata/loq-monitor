@@ -6,9 +6,9 @@ using System.Globalization;
 
 /// <summary>
 /// Reads the Windows Event Log for the Diagnosis page: hardware errors (WHEA), blue screens and
-/// shutdowns without warning, graphics driver and drive errors, and programs that crashed or stopped
-/// responding. It only reads. Program entries carry the file name, the faulting module and the
-/// exception code, and leave out folder paths and user names on purpose.
+/// shutdowns without warning, graphics driver and drive errors, restart and shutdown history, and
+/// programs that crashed or stopped responding. It only reads. Program entries carry the file name,
+/// the faulting module and the exception code, and leave out folder paths and user names on purpose.
 /// </summary>
 static class EventHistory
 {
@@ -17,12 +17,13 @@ static class EventHistory
 
     public record Event(long Time, string Kind, string Level, string Title, string? Detail, string Source, int Id);
     public record Program(string Name, int Crashes, int Hangs, long Last, string? Module, string? Code);
-    public record Result(long CollectedAt, int Days, Event[] Events, Program[] Programs, string[] Failed);
+    public record Result(long CollectedAt, int Days, Event[] Events, Program[] Programs, PowerHistory.PowerEvent[] PowerEvents, string[] Failed);
 
     public static Result Collect(int days)
     {
         var window = (long)TimeSpan.FromDays(days).TotalMilliseconds;
         var events = new List<Event>();
+        var powerEvents = new List<PowerHistory.PowerEvent>();
         var failed = new HashSet<string>();
 
         void System(string filter, Func<EventRecord, (string Kind, string Level, string Title, string? Detail)?> map) =>
@@ -43,10 +44,16 @@ static class EventHistory
         // Windows writes this at the next start, so the time is when the laptop came back, not when it stopped.
         System("Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41", e =>
         {
+            var at = Time(e);
             var code = Number(e, 0);
-            return code is > 0
-                ? ("crash", "hot", "Blue screen", "Stop code 0x" + code.Value.ToString("X8"))
-                : ("crash", "warn", "Shut down without warning", "Power loss, a forced shutdown or a freeze");
+            if (code is > 0)
+            {
+                var detail = "Stop code 0x" + code.Value.ToString("X8");
+                powerEvents.Add(new PowerHistory.PowerEvent(at, "Blue screen", detail, "Recorded at the next start", null, "hot", e.ProviderName, e.Id));
+                return ("crash", "hot", "Blue screen", detail);
+            }
+            powerEvents.Add(new PowerHistory.PowerEvent(at, "Unexpected shutdown", "Power loss, a forced shutdown or a freeze", "Recorded at the next start", null, "warn", e.ProviderName, e.Id));
+            return ("crash", "warn", "Shut down without warning", "Power loss, a forced shutdown or a freeze");
         });
 
         // A blue screen is normally covered by the entry above. This one is kept only when that entry is missing.
@@ -56,7 +63,15 @@ static class EventHistory
             var at = Time(e);
             if (blueScreens.Any(t => Math.Abs(t - at) < 600_000)) return null;
             var code = Text(e, 0)?.Split(' ')[0];
+            var cause = code is null ? "System error" : "Stop code " + code;
+            powerEvents.Add(new PowerHistory.PowerEvent(at, "Blue screen", cause, "Recorded at the next start", null, "hot", e.ProviderName, e.Id));
             return ("crash", "hot", "Blue screen", code is null ? null : "Stop code " + code);
+        });
+
+        Read("System", "Provider[@Name='User32'] and EventID=1074", window, failed, e =>
+        {
+            if (PowerHistory.Parse1074(Time(e), Text(e, 0), Text(e, 2), Text(e, 3), Text(e, 4), e.ProviderName, e.Id) is { } p)
+                powerEvents.Add(p);
         });
 
         System("Provider[@Name='Display'] and EventID=4101", e =>
@@ -94,6 +109,7 @@ static class EventHistory
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), days,
             events.OrderByDescending(x => x.Time).ToArray(),
             programs.Values.OrderByDescending(p => p.Crashes + p.Hangs).ThenByDescending(p => p.Last).Take(MaxPrograms).ToArray(),
+            PowerHistory.Deduplicate(powerEvents),
             failed.ToArray());
     }
 
