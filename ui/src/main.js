@@ -34,10 +34,26 @@ function setUnit(u) {
 const THEME_LABEL = { system: "AUTO", dark: "DARK", light: "LIGHT" };
 const themePref = () => { const t = store.get("theme", "system"); return t in THEME_LABEL ? t : "system"; };
 const systemLight = matchMedia("(prefers-color-scheme: light)");
+const wantsLight = () => { const t = themePref(); return t === "light" || (t === "system" && systemLight.matches); };
+/* A new theme grows as a circle from the clicked button, or from the middle of the window when there is none (the T key, a change in
+   Windows). It switches at once with visual effects off, when the system asks for less motion, or when the colours stay the same. */
+function showTheme(button) {
+  const apply = () => { applyPrefs(); redraw(); };
+  if (!document.startViewTransition || calm.matches || root.classList.contains("nofx") || wantsLight() === root.classList.contains("light")) {
+    apply(); return;
+  }
+  const box = button?.getBoundingClientRect();
+  const x = box ? box.left + box.width / 2 : innerWidth / 2, y = box ? box.top + box.height / 2 : innerHeight / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));   // reaches the farthest corner
+  document.startViewTransition(apply).ready.then(() => {
+    root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+      { duration: 500, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" });
+  }, () => {});   // the browser skipped the animation, for example in a hidden window; the theme still changes
+}
 function cycleTheme() {
   const order = ["system", "dark", "light"];
   store.set("theme", order[(order.indexOf(themePref()) + 1) % 3]);
-  applyPrefs(); redraw();
+  showTheme();
   toast("Theme: " + THEME_LABEL[themePref()]);
 }
 
@@ -62,12 +78,11 @@ function toast(msg) {
 }
 
 function applyPrefs() {
-  const t = themePref();
-  root.classList.toggle("light", t === "light" || (t === "system" && systemLight.matches));
+  root.classList.toggle("light", wantsLight());
   root.classList.toggle("nofx", store.get("fx", "on") === "off");
   $("alertsOff").hidden = store.get("alerts", "on") === "on";     // the bar says so when notifications are off
 }
-systemLight.addEventListener("change", () => { if (themePref() === "system") { applyPrefs(); redraw(); } });
+systemLight.addEventListener("change", () => { if (themePref() === "system") showTheme(); });
 applyPrefs(); applyUnit();
 for (const k of Object.keys(DEFAULTS)) { const v = parseFloat(store.get("cfg." + k, "")); if (Number.isFinite(v)) CFG[k] = v; }
 addEventListener("load", () => scrollTo(0, 0));
@@ -393,7 +408,7 @@ for (const id of Object.values(cfgIds)) {
 }
 
 document.querySelectorAll("[data-theme-opt]").forEach((b) => {
-  b.onclick = () => { store.set("theme", b.dataset.themeOpt); syncThemePills(); applyPrefs(); redraw(); };
+  b.onclick = () => { store.set("theme", b.dataset.themeOpt); syncThemePills(); showTheme(b); };
 });
 document.querySelectorAll("[data-unit-opt]").forEach((b) => {
   b.onclick = () => { setUnit(b.dataset.unitOpt); syncUnitPills(); fillLimits(); markCfgFields(); setCfgMsg("alerts", ""); };

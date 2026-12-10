@@ -776,6 +776,10 @@ select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
   color: var(--text-strong); background: var(--surface-raised); border: 1px solid var(--accent-secondary); box-shadow: 0 4px 14px rgb(0 0 0 / .35); }
 #focustip[hidden] { display: none; }
 
+/* ---------- theme change ---------- */
+/* The old theme stays still under the new one, whose circle main.js grows. Without this the two would cross-fade. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
 /* ---------- button and bar animations ---------- */
 /* All of these are one-off transitions after a click or hover, so an idle window draws no extra frames. */
 /* The page tabs share one highlight that is tied to the open tab and slides to the next one. It is ::after because

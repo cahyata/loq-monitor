@@ -12,6 +12,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
   test. They only check and repair nothing. The app runs them
   itself, without the sensor service, and Windows asks for permission for those that need administrator rights.
   A **COPY** button on a result copies its text.
+- A change of theme is animated: the new theme grows as a circle from the button you click, or from the middle of the
+  window when you press **T** or Windows switches the theme. It switches at once when visual effects are off or Windows
+  is set to show fewer animations.
 - Diagnosis now includes a **Restart and Shutdown History** card from the Windows Event Log (`User32` event 1074,
   `Kernel-Power` 41, and `WER-SystemErrorReporting` 1001), showing when the laptop restarted or shut down, the cause
   (such as Windows Update, user action, application, or unexpected shutdown/blue screen), and the initiating program.
