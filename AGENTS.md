@@ -28,16 +28,19 @@ Do not credit an AI tool anywhere: no `Co-Authored-By` trailer for an AI in comm
 dotnet test SensorService.Tests
 cd ui
 npm test
+cd src-tauri
+cargo test --lib
 ```
 
-`npm test` runs the test files named in `ui/package.json`, so add a new test file there.
+`npm test` runs the test files named in `ui/package.json`, so add a new test file there. `cargo test --lib -- --ignored` also runs the tests that call the real tools of Windows.
 
 A running service locks its output folder, so build it into a separate one. See [Build and run](docs/ARCHITECTURE.md#build-and-run).
 
 ## Development
 
 - During development, run the live-reload UI and Tauri dev window. Quit any installed `LOQ Monitor` (`app.exe`) first, because both share the single-instance identifier.
-- In an interactive terminal, run `npm run dev` in `ui/`. Do **not** launch `npm run dev` (or `target\debug\app.exe`) directly from a background/headless agent shell: Windows spawns `app.exe` with no visible window (`MainWindowHandle = 0`) while still holding the single-instance lock, so the window never appears on the desktop. Instead, build `target\debug\app.exe` (or run `node dev-server.mjs` in `ui/` for live reload) and launch `ui\src-tauri\target\debug\app.exe` via the desktop launcher (e.g. `cua-driver` `launch_app`).
+- In an interactive terminal, run `npm run dev` in `ui/`. Do **not** launch `npm run dev` (or `target\debug\app.exe`) directly from a background/headless agent shell: Windows spawns `app.exe` with no visible window (`MainWindowHandle = 0`) while still holding the single-instance lock, so the window never appears on the desktop. Instead, run `node dev-server.mjs` in `ui/`, run `cargo build` in `ui\src-tauri`, and launch `ui\src-tauri\target\debug\app.exe` via the desktop launcher (e.g. `cua-driver` `launch_app`). That exe loads the interface from the dev server, so keep the server running.
+- The dev server reloads only the files in `ui/src`. After a change in `ui/src-tauri`, quit the app (a running `app.exe` locks the file), run `cargo build` there and launch it again. `npm run dev` does this by itself; `node dev-server.mjs` does not. A stale exe shows the new interface but fails with `Command <name> not found` for a new Rust command. Restarting the app clears the sensor readings it keeps for the CSV export, so say so if the user's app was running.
 - When `SensorService` changes, build it into `SensorService\out` (`dotnet build SensorService -c Release -o SensorService\out`). Updating the scheduled task (`scripts\install-service.ps1`) requires an Administrator PowerShell (a non-elevated agent shell cannot elevate via UAC, so ask the user to run it when needed).
 
 ## Commits and pull requests
