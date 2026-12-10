@@ -4,6 +4,18 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+### Added
+
+- Diagnosis now includes a **Restart and Shutdown History** card from the Windows Event Log (`User32` event 1074,
+  `Kernel-Power` 41, and `WER-SystemErrorReporting` 1001), showing when the laptop restarted or shut down, the cause
+  (such as Windows Update, user action, application, or unexpected shutdown/blue screen), and the initiating program.
+  Requires the updated sensor service.
+
+### Changed
+
+- All table-based layouts across Overview, Stats, Hardware (Sensors and Machine), and Diagnosis now have clickable
+  column headers to sort ascending or descending.
+
 ## [0.8.0] - 2026-12-05
 
 ### Added

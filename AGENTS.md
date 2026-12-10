@@ -34,6 +34,12 @@ npm test
 
 A running service locks its output folder, so build it into a separate one. See [Build and run](docs/ARCHITECTURE.md#build-and-run).
 
+## Development
+
+- During development, run the live-reload UI and Tauri dev window. Quit any installed `LOQ Monitor` (`app.exe`) first, because both share the single-instance identifier.
+- In an interactive terminal, run `npm run dev` in `ui/`. Do **not** launch `npm run dev` (or `target\debug\app.exe`) directly from a background/headless agent shell: Windows spawns `app.exe` with no visible window (`MainWindowHandle = 0`) while still holding the single-instance lock, so the window never appears on the desktop. Instead, build `target\debug\app.exe` (or run `node dev-server.mjs` in `ui/` for live reload) and launch `ui\src-tauri\target\debug\app.exe` via the desktop launcher (e.g. `cua-driver` `launch_app`).
+- When `SensorService` changes, build it into `SensorService\out` (`dotnet build SensorService -c Release -o SensorService\out`). Updating the scheduled task (`scripts\install-service.ps1`) requires an Administrator PowerShell (a non-elevated agent shell cannot elevate via UAC, so ask the user to run it when needed).
+
 ## Commits and pull requests
 
 - Always make commits with the `/commit-craft` skill. It splits a mixed diff into one logical change per commit, blocks staged secrets and `.env` files, and lints each message.
