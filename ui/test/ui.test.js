@@ -83,3 +83,29 @@ test("clock names a length of time in seconds, minutes or hours", () => {
   const cases = [[0, "0 s"], [59, "59 s"], [60, "1 min 00 s"], [125, "2 min 05 s"], [3599, "59 min 59 s"], [3600, "1 h 00 min"], [7500, "2 h 05 min"], [0.4, "0 s"], [59.6, "1 min 00 s"]];
   for (const [seconds, text] of cases) assert.equal(Ui.clock(seconds), text, "seconds " + seconds);
 });
+
+test("sortRows sorts numbers and strings asc/desc with missing values always last", () => {
+  const items = [
+    { name: "Module 10", val: 5 },
+    { name: "Module 2", val: null },
+    { name: "alpha", val: 12 },
+    { name: "beta", val: "--" },
+    { name: "gamma", val: 1 },
+  ];
+  assert.deepEqual(Ui.sortRows(items, { key: "val" }, "desc").map((r) => r.name), ["alpha", "Module 10", "gamma", "Module 2", "beta"]);
+  assert.deepEqual(Ui.sortRows(items, { key: "val" }, "asc").map((r) => r.name), ["gamma", "Module 10", "alpha", "Module 2", "beta"]);
+  assert.deepEqual(Ui.sortRows(items, { key: "name" }, "asc").map((r) => r.name), ["alpha", "beta", "gamma", "Module 2", "Module 10"]);
+  assert.deepEqual(Ui.sortRows(items, { key: "name" }, "desc").map((r) => r.name), ["Module 10", "Module 2", "gamma", "beta", "alpha"]);
+});
+
+test("toggleSort flips direction on the active column and picks sensible defaults on a new column", () => {
+  const state = { key: null, dir: "asc" };
+  Ui.toggleSort(state, { key: "name" });
+  assert.deepEqual(state, { key: "name", dir: "asc" });
+  Ui.toggleSort(state, { key: "name" });
+  assert.deepEqual(state, { key: "name", dir: "desc" });
+  Ui.toggleSort(state, { key: "cpu", numeric: true });
+  assert.deepEqual(state, { key: "cpu", dir: "desc" });
+  Ui.toggleSort(state, { key: "cpu", numeric: true });
+  assert.deepEqual(state, { key: "cpu", dir: "asc" });
+});

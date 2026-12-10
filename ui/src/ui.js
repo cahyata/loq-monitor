@@ -14,7 +14,77 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
   /** A length of time in seconds, as "45 s", "2 min 05 s" or "1 h 05 min". */
   const clock = (sec) => { const s = Math.round(sec), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + " h " + String(m).padStart(2, "0") + " min" : m ? m + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s"; };
 
-  return { el, pressed, rate, speed, noAccess, OLD_SERVICE, clock };
+  const missing = (v) => v == null || v === "" || v === "--" || (typeof v === "number" && Number.isNaN(v));
+
+  /** Sorts a copy of `rows` by `col` ({ key, value?, tie? }), `dir` "asc" or "desc". Missing values always sort last. */
+  function sortRows(rows, col, dir) {
+    if (!col || (dir !== "asc" && dir !== "desc")) return [...rows];
+    const read = typeof col === "function" ? col : col.value ?? ((r) => r[col.key]);
+    const tie = typeof col === "object" && col.tie ? col.tie : null;
+    const sign = dir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const x = read(a), y = read(b);
+      const mx = missing(x), my = missing(y);
+      if (mx && my) return tie ? tie(a, b) : 0;
+      if (mx) return 1;
+      if (my) return -1;
+      const diff = typeof x === "number" && typeof y === "number"
+        ? x - y
+        : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" });
+      return diff !== 0 ? sign * diff : tie ? tie(a, b) : 0;
+    });
+  }
+
+  /** Switches or reverses the active sort column in `state` ({ key, dir }). */
+  function toggleSort(state, col) {
+    if (state.key === col.key) state.dir = state.dir === "asc" ? "desc" : "asc";
+    else { state.key = col.key; state.dir = col.dir ?? (col.numeric ? "desc" : "asc"); }
+    return state;
+  }
+
+  /** Builds a table header row once whose column buttons update `state` and keep keyboard focus across redraws. */
+  function createSortHead(cls, columns, state, onSort) {
+    const row = el("div", cls + " head");
+    row.setAttribute("role", "row");
+    const cells = columns.map((col) => {
+      const cell = el("span", col.cls ?? null);
+      cell.setAttribute("role", "columnheader");
+      if (col.title) cell.title = col.title;
+      const button = el("button", "sortbtn");
+      button.type = "button";
+      const labelEl = col.labelEl ? col.labelEl() : null;
+      if (labelEl) button.append(labelEl);
+      if (col.ariaLabel) button.setAttribute("aria-label", col.ariaLabel);
+      button.onclick = () => {
+        toggleSort(state, col);
+        sync();
+        onSort(state);
+      };
+      cell.append(button);
+      row.append(cell);
+      return { col, cell, button, labelEl };
+    });
+    function sync() {
+      for (const { col, cell, button, labelEl } of cells) {
+        const on = col.key === state.key;
+        cell.setAttribute("aria-sort", on ? (state.dir === "asc" ? "ascending" : "descending") : "none");
+        const text = (col.label ?? "") + (on ? (state.dir === "asc" ? " ▲" : " ▼") : "");
+        if (labelEl) labelEl.textContent = text;
+        else button.textContent = text;
+      }
+    }
+    sync();
+    return { row, sync };
+  }
+
+  /** Keeps `headRow` attached as the first child of `wrap` and replaces only the data rows after it. */
+  function paintTable(wrap, headRow, rowEls) {
+    if (wrap.firstElementChild !== headRow) wrap.replaceChildren(headRow);
+    else while (headRow.nextSibling) headRow.nextSibling.remove();
+    if (rowEls.length) wrap.append(...rowEls);
+  }
+
+  return { el, pressed, rate, speed, noAccess, OLD_SERVICE, clock, sortRows, toggleSort, createSortHead, paintTable };
 })();
 
 if (typeof module !== "undefined") module.exports = Ui;   // for the tests, which run in Node
