@@ -13,6 +13,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Changed
 
+- Each group of page tabs has its own colour: cyan for Overview, Programs and Stats, pink for Hardware, Diagnosis and
+  Care, and mint for Overlay. A dim stripe along the top of a closed tab shows its group, and the open page carries the
+  colour in its panels, section pickers, buttons, focus rings and scrollbar.
 - The bars are animated: the highlight of the page tabs slides to the page you open, section pickers fill from the
   left, and every button lifts and glows on hover and shrinks on press. The movement is off when Windows is set to
   show fewer animations.
