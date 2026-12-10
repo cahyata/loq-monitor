@@ -8,7 +8,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 - Diagnosis has a **Windows Checks** card with a button for each of these tools of Windows: battery report, power
   waste report, sleep and wake, drive health, file system (`chkdsk`), Windows files (`sfc`), Windows image (`DISM`),
-  device drivers, internet, Wi-Fi report and memory test. They only check and repair nothing. The app runs them
+  update storage, update history, antivirus, startup programs, device drivers, internet, Wi-Fi report and memory
+  test. They only check and repair nothing. The app runs them
   itself, without the sensor service, and Windows asks for permission for those that need administrator rights.
   A **COPY** button on a result copies its text.
 - Diagnosis now includes a **Restart and Shutdown History** card from the Windows Event Log (`User32` event 1074,

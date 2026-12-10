@@ -29,7 +29,7 @@ struct Check {
   script: &'static str,
 }
 
-const CHECKS: [Check; 11] = [
+const CHECKS: [Check; 15] = [
   Check {
     id: "battery",
     admin: false,
@@ -90,6 +90,44 @@ Get-PhysicalDisk |
     admin: true,
     shows: Shows::Text,
     script: r"DISM /Online /Cleanup-Image /ScanHealth | Where-Object { $_.Trim() -and $_ -notmatch '^\[' }",
+  },
+  Check {
+    id: "updatespace",
+    admin: true,
+    shows: Shows::Text,
+    script: r"DISM /Online /Cleanup-Image /AnalyzeComponentStore | Where-Object { $_.Trim() -and $_ -notmatch '^\[' }",
+  },
+  Check {
+    id: "updates",
+    admin: false,
+    shows: Shows::Text,
+    // Only these columns: Get-HotFix also knows which user installed each update.
+    script: r"
+Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 15 |
+  Format-Table HotFixID, Description, @{ n = 'Installed'; e = { if ($_.InstalledOn) { $_.InstalledOn.ToString('yyyy-MM-dd') } } } -AutoSize",
+  },
+  Check {
+    id: "antivirus",
+    admin: false,
+    shows: Shows::Text,
+    script: r"
+try { $d = Get-MpComputerStatus -ErrorAction Stop }
+catch { 'Microsoft Defender did not answer. Another antivirus may be in charge.'; return }
+function state($on) { if ($on) { 'on' } else { 'OFF' } }
+function day($when) { if ($when) { $when.ToString('yyyy-MM-dd HH:mm') } else { 'never' } }
+'Microsoft Defender antivirus: ' + (state $d.AntivirusEnabled)
+'Real-time protection: ' + (state $d.RealTimeProtectionEnabled)
+'Definitions updated: ' + (day $d.AntivirusSignatureLastUpdated)
+'Last quick scan: ' + (day $d.QuickScanEndTime)
+'Last full scan: ' + (day $d.FullScanEndTime)",
+  },
+  Check {
+    id: "startup",
+    admin: false,
+    shows: Shows::Text,
+    script: r"
+$all = @(Get-CimInstance Win32_StartupCommand | Sort-Object Name, Command -Unique)
+if ($all.Count) { $all | Format-List Name, Command } else { 'Windows lists no startup programs.' }",
   },
   Check {
     id: "drivers",
@@ -241,7 +279,7 @@ mod tests {
   #[test]
   #[ignore]
   fn checks_without_admin_answer() {
-    for id in ["drives", "drivers", "internet"] {
+    for id in ["drives", "updates", "antivirus", "startup", "drivers", "internet"] {
       let check = CHECKS.iter().find(|c| c.id == id).unwrap();
       let answer = run(check);
       println!("--- {id}\n{answer:?}");
