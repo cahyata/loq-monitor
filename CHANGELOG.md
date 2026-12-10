@@ -30,6 +30,11 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
   **Run at startup** says why it is unavailable outside the desktop app. The switches are a little taller and the
   text under the temperature bar is larger. An error shows beside **CLOSE**, so the settings above it do not move,
   and the dialog fades in and out.
+- The electricity cost works for any currency. Pick one such as USD, EUR or IDR and the amount is written the way
+  your system language writes it, or type your own symbol to show it before the number.
+- Drop-down lists follow the theme instead of the Windows style, and the number fields in Settings no longer show
+  spin arrows.
+- Every scrollbar looks like the page's: a square thumb in the page colour, without arrow buttons.
 
 ## [0.8.0] - 2026-12-05
 
