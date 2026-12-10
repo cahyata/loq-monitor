@@ -13,6 +13,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Changed
 
+- The bars are animated: the highlight of the page tabs slides to the page you open, section pickers fill from the
+  left, and every button lifts and glows on hover and shrinks on press. The movement is off when Windows is set to
+  show fewer animations.
 - All table-based layouts across Overview, Stats, Hardware (Sensors and Machine), and Diagnosis now have clickable
   column headers to sort ascending or descending.
 
