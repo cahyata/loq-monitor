@@ -46,7 +46,7 @@ LOQ Monitor shows what the CPU, GPU, memory, drives, battery and network are doi
 | **Programs** | Every running program with its CPU, memory, GPU, disk and network use, in a table you can sort and filter. Measured only while this page is open. |
 | **Stats** | Drive health, total data written and the programs using the drives. Power draw, energy and cost. CPU and GPU power limits per power mode. Network speed, Wi-Fi signal and ping. Session minimum, average and maximum. |
 | **Hardware** | Two sections. Sensors: every sensor grouped by hardware, with value, minimum and maximum, a filter and pinned favorites. Machine: device, firmware, Windows, processor, graphics, memory, drives, network and battery facts, with hidden addresses and a plain text report to copy. |
-| **Diagnosis** | The times a temperature passed its limit. Hardware errors, blue screens, driver and drive errors and program crashes from the Windows Event Log. CSV export of the sensor readings of the last 6 hours. |
+| **Diagnosis** | Buttons that run the diagnosis tools of Windows, such as the battery report, drive health and a system file check; they repair nothing. The times a temperature passed its limit. Hardware errors, blue screens, driver and drive errors and program crashes from the Windows Event Log. CSV export of the sensor readings of the last 6 hours. |
 | **Care** | What shortens the life of the battery, cooling, drives and adapter and what helps, each tip with its source, plus advice drawn from the current readings. |
 | **Overlay** | A click-through panel over your game with the readings you pick, including FPS, frame time and 1% low. Presets, order, position, display, size, color and font are adjustable. |
 

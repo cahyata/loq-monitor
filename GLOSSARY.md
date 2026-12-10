@@ -12,6 +12,10 @@ _Avoid_: Backend, server, daemon
 One of the views of the main window, opened by its tab or number key.
 _Avoid_: Tab (that is the button), screen, view
 
+**Windows check**:
+A diagnosis tool of Windows that the app runs when asked and that repairs nothing.
+_Avoid_: Test, scan, fix
+
 **Snapshot**:
 All values the sensor service measured at one moment.
 _Avoid_: Frame, sample
