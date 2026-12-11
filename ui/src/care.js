@@ -143,9 +143,14 @@
     return out;
   }
 
+  // Short labels for the level of each advice, and the order in which the levels are shown.
+  const LABEL = Object.freeze({ hot: "ACT NOW", warn: "SOON", info: "TIP" });
+  const RANK = Object.freeze({ hot: 0, warn: 1, info: 2 });
+
   let shown = "";
   function paint(s) {
-    const list = advice(s), signature = JSON.stringify(list);
+    const list = advice(s).slice().sort((a, b) => (RANK[a[0]] ?? 3) - (RANK[b[0]] ?? 3));
+    const signature = JSON.stringify(list);
     if (signature === shown) return;     // redraw only on a change, so a focused link stays focused
     shown = signature;
     // Chosen once, from the first advice: the page does not change topic under a reader.
@@ -153,7 +158,7 @@
     if (urgent && !picked) { picked = true; showTopic(urgent[3]); }
     $("careState").textContent = list.length ? list.length + (list.length === 1 ? " point" : " points") : "";
     $("careNow").replaceChildren(...(list.length ? list.map(([level, text, source]) => {
-      const li = el("li"); li.append(el("span", "mark " + level, level === "hot" ? "ACT NOW" : "ADVICE"), el("p", null, text));
+      const li = el("li"); li.append(el("span", "mark " + level, LABEL[level] ?? "ADVICE"), el("p", null, text));
       if (source) li.append(link(source));
       return li;
     }) : [el("li", "none", "Nothing in the current readings calls for action.")]));

@@ -138,12 +138,12 @@ test("battery care advice checks high charge on mains, low charge on battery, an
   assert.deepEqual(Rules.batteryCare({}), []);
   assert.deepEqual(Rules.batteryCare({ acOnline: true, levelPct: 94.9, degradationPct: 19.9 }), []);
   assert.deepEqual(Rules.batteryCare({ acOnline: false, levelPct: 20, degradationPct: 0 }), []);
-  assert.deepEqual(Rules.batteryCare({ acOnline: true, levelPct: 95 }), [{ kind: "high", level: "warn", value: 95 }]);
+  assert.deepEqual(Rules.batteryCare({ acOnline: true, levelPct: 95 }), [{ kind: "high", level: "info", value: 95 }]);
   assert.deepEqual(Rules.batteryCare({ acOnline: false, levelPct: 95 }), []);
   assert.deepEqual(Rules.batteryCare({ acOnline: false, levelPct: 19.9 }), [{ kind: "low", level: "warn", value: 19.9 }]);
   assert.deepEqual(Rules.batteryCare({ acOnline: true, levelPct: 10 }), []);
   assert.deepEqual(Rules.batteryCare({ acOnline: true, levelPct: 98, degradationPct: 20 }), [
-    { kind: "high", level: "warn", value: 98 },
+    { kind: "high", level: "info", value: 98 },
     { kind: "degraded", level: "warn", value: 20 },
   ]);
 });

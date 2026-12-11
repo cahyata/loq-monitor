@@ -154,11 +154,11 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
   const WIFI_EXCELLENT = 80, WIFI_GOOD = 60, WIFI_FAIR = 40;
 
   /** Care advice for a battery reading, in a fixed order: high charge on mains, low charge on battery, degradation.
-      Each is { kind, level, value }. */
+      Each is { kind, level, value }. High charge on mains is a habit tip ("info"); the others are warnings. */
   function batteryCare(b) {
     const out = [];
     if (!b) return out;
-    if (b.acOnline && (b.levelPct ?? 0) >= BATTERY_CARE_HIGH) out.push({ kind: "high", level: WARNING, value: b.levelPct });
+    if (b.acOnline && (b.levelPct ?? 0) >= BATTERY_CARE_HIGH) out.push({ kind: "high", level: "info", value: b.levelPct });
     if ((b.levelPct ?? 100) < BATTERY_CARE_LOW && !b.acOnline) out.push({ kind: "low", level: WARNING, value: b.levelPct });
     if ((b.degradationPct ?? 0) >= BATTERY_CARE_DEGRADED) out.push({ kind: "degraded", level: WARNING, value: b.degradationPct });
     return out;

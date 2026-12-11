@@ -22,6 +22,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Changed
 
+- The Windows Checks list keeps its RUN buttons quiet until a check is running or has a result, and shows ADMIN as a small tag; Care advice is sorted by urgency and labelled ACT NOW, SOON or TIP.
 - Each group of page tabs has its own colour: cyan for Overview, Programs and Stats, pink for Hardware, Diagnosis and
   Care, and mint for Overlay. A dim stripe along the top of a closed tab shows its group, and the open page carries the
   colour in its panels, section pickers, buttons, focus rings and scrollbar.

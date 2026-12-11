@@ -545,8 +545,13 @@ dl.kv dd { font-size: 13px; font-weight: normal; color: var(--text-strong); over
 .checks li:first-child { border-top: 0; }
 .checks b { display: block; font-size: 13px; color: var(--text-strong); }
 .checks small { display: block; font-size: var(--fs-foot); line-height: 1.5; color: var(--text-muted); }
-.checks .mark { font: bold 10px var(--font-mono); letter-spacing: 1px; color: var(--highlight); }
+.checks .mark { font: bold 10px var(--font-mono); letter-spacing: 1px; color: var(--text-muted); background: var(--surface-inset); border: 1px solid var(--border); padding: 1px 4px; justify-self: start; }
+.checks .mark:empty { visibility: hidden; }   /* keeps its grid cell, so RUN stays in its column */
 .checks button { min-width: 112px; }
+.checks button.act { color: var(--text-muted); border-color: var(--border); }
+.checks button.act:hover, .checks button.act:focus-visible { color: var(--page-accent); border-color: var(--page-accent); }
+.checks li.busy button.act, .checks li.done button.act { color: var(--page-accent); border-color: var(--page-accent); }
+.checks li.busy button.act { background: color-mix(in srgb, var(--page-accent) 12%, transparent); }
 .checks button:disabled { opacity: .5; cursor: default; }
 .checks .note, .checks .out { grid-column: 1 / -1; }
 .checks .note { margin: 4px 0 0; }
@@ -563,8 +568,10 @@ dl.kv dd { font-size: 13px; font-weight: normal; color: var(--text-strong); over
 .advice li:first-child { border-top: 0; }
 .advice li.none { display: block; color: var(--text-muted); font-size: 12px; }
 .advice p { margin: 0; line-height: 1.5; }
-.advice .mark { font: bold 10px var(--font-mono); letter-spacing: 1px; color: var(--highlight); }
-.advice .mark.hot { color: var(--danger); }
+.advice .mark { font: bold 10px var(--font-mono); letter-spacing: 1px; color: var(--text-muted); background: var(--surface-inset); border: 1px solid var(--border); padding: 1px 4px; justify-self: start; }
+.advice .mark.hot { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
+.advice .mark.warn { color: var(--highlight); border-color: color-mix(in srgb, var(--highlight) 55%, var(--border)); }
+.advice .mark.info { color: var(--text-muted); }
 .tips li { position: relative; padding: 4px 0 4px 18px; margin-bottom: 8px; }
 .tips li::before { content: ""; position: absolute; left: 1px; top: 10px; width: 7px; height: 7px; background: var(--success); }
 .tips.wear li::before { background: var(--highlight); transform: rotate(45deg); }

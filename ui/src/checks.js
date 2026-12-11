@@ -54,6 +54,9 @@ if (typeof document !== "undefined") (() => {
 
   // One check at a time: several of them read the same files and slow each other down.
   async function run(check, button, status, output) {
+    const row = button.closest("li");
+    row.classList.remove("done");
+    row.classList.add("busy");
     buttons.forEach((b) => { b.disabled = true; });
     button.textContent = "RUNNING...";
     $("checkState").textContent = "Running: " + check.name;
@@ -73,6 +76,8 @@ if (typeof document !== "undefined") (() => {
       buttons.forEach((b) => { b.disabled = false; });
       button.textContent = "RUN";
       $("checkState").textContent = "";
+      row.classList.remove("busy");
+      row.classList.add("done");
     }
   }
 
