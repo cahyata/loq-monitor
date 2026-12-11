@@ -6,7 +6,7 @@
 :root {
   /* One type scale for the pages: a card title, its sub headings, a label, a value and a footnote. */
   --fs-title: 14px;
-  --fs-sub: 11px;
+  --fs-sub: 12px;
   --fs-label: 12px;
   --fs-value: 14px;
   --fs-foot: 12px;

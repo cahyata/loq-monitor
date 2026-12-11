@@ -46,6 +46,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 - Every scrollbar looks like the page's: a square thumb in the page colour, without arrow buttons.
 - The game overlay shows download and upload speed the same way as Stats: from 10 MB/s upward the decimal is left out (12 MB/s instead of 12.0 MB/s).
 - The synthwave grid floor is much quieter in the light theme: the grid lines are faint and the floor's edge and glow are softer. The dark theme is unchanged.
+- Labels and buttons use larger text.
 
 ### Fixed
 
