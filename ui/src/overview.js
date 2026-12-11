@@ -7,7 +7,7 @@
    judges the readings. */
 
 (() => {
-const { pressed, createSortHead, sortRows, paintTable } = Ui;
+const { el, hours, pressed, createSortHead, sortRows, paintTable } = Ui;
 const HISTORY = 3600;               // samples kept per series (one per second)
 const hist = { cpu: [], gpu: [] };
 let range = 600;                    // seconds shown in the charts
@@ -216,7 +216,7 @@ function draw(s) {
     $("batSub").textContent = `health ${fmt(100 - (b.degradationPct ?? 0), 1)}% · ${fmt(b.fullWh)}/${fmt(b.designedWh)} Wh`;
     const r = b.rateW ?? 0;
     const stored = (b.fullWh ?? 0) * (b.levelPct ?? 0) / 100;
-    const left = r < -0.5 && stored > 0 ? ` · about ${hm(stored / -batAvg)} left` : r > 0.5 && b.fullWh ? ` · full in about ${hm(Math.max(0, b.fullWh - stored) / batAvg)}` : "";
+    const left = r < -0.5 && stored > 0 ? ` · about ${hours(stored / -batAvg)} left` : r > 0.5 && b.fullWh ? ` · full in about ${hours(Math.max(0, b.fullWh - stored) / batAvg)}` : "";
     $("batRate").textContent = (r > 0.5 ? `charging +${fmt(r, 1)} W` : r < -0.5 ? `draining ${fmt(r, 1)} W`
       : b.acOnline && b.charging === false && (b.levelPct ?? 0) < 98 ? "AC \u00B7 charging paused (battery protection)" : b.acOnline ? "AC \u00B7 not charging (0.0 W)" : "idle (0.0 W)") + left;
   }
@@ -243,7 +243,6 @@ function diskCells(row, role, cells) {
   row.append(...cells);
   return row;
 }
-const cell = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
 const DISK_COLS = [
   { key: "name", label: "DRIVE", value: (d) => d.name },
   { key: "fill", label: "USED", numeric: true, value: (d) => d.fill },
@@ -260,27 +259,20 @@ function paintDisks(s) {
 }
 function diskRow(d) {
   const level = (l) => (l === "ok" ? "" : l);
-  const n = cell("span", "n", d.name.replace(/\s*(SSD|\d+GB)\s*/g, " ").trim()); n.title = d.name;
+  const n = el("span", "n", d.name.replace(/\s*(SSD|\d+GB)\s*/g, " ").trim()); n.title = d.name;
   const us = Rules.driveFill(d.fill);
   const pct = (v) => (v == null ? "--" : fmt(v) + "%");
-  const row = diskCells(cell("div", "disk", ""), "cell", [n,
-    cell("b", level(us), pct(d.fill)),
-    cell("b", level(Rules.driveLife(d.life)), pct(d.life)),
-    cell("b", level(Rules.driveTemp(d.temp, d.tempWarn)), tdeg(d.temp)),
-    cell("b", "", `${fmt(d.readMBs, 1)} / ${fmt(d.writeMBs, 1)}`)]);
-  const meter = cell("div", "meter st-" + us, ""), bar = document.createElement("i");
+  const row = diskCells(el("div", "disk", ""), "cell", [n,
+    el("b", level(us), pct(d.fill)),
+    el("b", level(Rules.driveLife(d.life)), pct(d.life)),
+    el("b", level(Rules.driveTemp(d.temp, d.tempWarn)), tdeg(d.temp)),
+    el("b", "", `${fmt(d.readMBs, 1)} / ${fmt(d.writeMBs, 1)}`)]);
+  const meter = el("div", "meter st-" + us, ""), bar = document.createElement("i");
   meter.setAttribute("aria-hidden", "true");
   bar.style.transform = `scaleX(${Math.min(100, d.fill ?? 0) / 100})`; meter.append(bar); row.append(meter);
   return row;
 }
 
-/** Hours as a short phrase: "35 min", "1 h 05 min". */
-function hm(hours) {
-  if (!Number.isFinite(hours)) return "--";
-  const m = Math.round(hours * 60);
-  if (m >= 1440) return "more than a day";
-  return m >= 60 ? Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") + " min" : Math.max(1, m) + " min";
-}
 function setBig(id, value, unit) {
   const el = $(id);
   const small = document.createElement("small"); small.textContent = unit;

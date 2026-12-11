@@ -15,7 +15,6 @@ const OvMetrics = (() => {
   const pct = (v) => ({ text: f(v) + "%", state: v == null ? "" : Rules.capacity(v) });
   const plain = (v, d, unit) => ({ text: v == null ? "--" : Number(v).toFixed(d) + unit, state: "" });
   const temp = (p, c, state = Rules.temp(c, p)) => ({ text: c == null ? "--" : (p.unit === "F" ? (c * 9) / 5 + 32 : c).toFixed(0) + "°", state });
-  const rate = (v) => (v == null ? "--" : v >= 1e6 ? (v / 1e6).toFixed(1) + " MB/s" : (v / 1e3).toFixed(0) + " KB/s");
   /** The hottest drive's temperature, colored by the drive that is worst off (a drive may have a lower limit of its own). */
   const driveTemps = (p, s) => {
     const list = Rules.drives(s).filter((d) => d.temp != null);
@@ -51,8 +50,8 @@ const OvMetrics = (() => {
     ["battery", "System", "Battery level", "BAT", (s) => ({ text: s.battery ? f(s.battery.levelPct) + "%" : "--", state: Rules.battery(s.battery?.levelPct) })],
     ["batteryRate", "System", "Battery power", "BAT PWR", (s) => ({ text: s.battery?.rateW == null ? "--" : (s.battery.rateW > 0 ? "+" : "") + s.battery.rateW.toFixed(0) + " W", state: "" })],
     ["powerMode", "System", "Power mode", "MODE", (s) => ({ text: Rules.powerMode(s.powerMode) ?? "--", state: "" })],
-    ["netDown", "System", "Network download", "DOWN", (s) => ({ text: rate(Rules.netRates(s).down), state: "" })],
-    ["netUp", "System", "Network upload", "UP", (s) => ({ text: rate(Rules.netRates(s).up), state: "" })],
+    ["netDown", "System", "Network download", "DOWN", (s) => ({ text: Ui.rate(Rules.netRates(s).down), state: "" })],
+    ["netUp", "System", "Network upload", "UP", (s) => ({ text: Ui.rate(Rules.netRates(s).up), state: "" })],
     ["fps", "Game", "Frame rate", "FPS", (s) => ({ text: s.fps?.fps == null ? "--" : s.fps.fps.toFixed(0), state: "" })],
     ["frameTime", "Game", "Frame time", "FRAME", (s) => plain(s.fps?.frameMs, 1, " ms")],
     ["fpsLow", "Game", "1% low frame rate", "1% LOW", (s) => ({ text: s.fps?.low1Fps == null ? "--" : s.fps.low1Fps.toFixed(0), state: "" })],

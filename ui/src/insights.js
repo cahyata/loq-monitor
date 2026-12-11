@@ -10,7 +10,7 @@
    has its own page. Shares $, store, Link, tf and deg with main.js; rules.js judges the readings. */
 
 (() => {
-  const { el, pressed, rate, speed, noAccess, OLD_SERVICE, clock, sortRows, createSortHead, paintTable } = Ui;
+  const { el, pressed, rate, speed, bytes, moved, noAccess, OLD_SERVICE, clock, sortRows, createSortHead, paintTable } = Ui;
   let active = false, last = null;
   const PROGRAMS_SHOWN = 5;   // each program list starts this short; its button shows the rest
   let allDisk = false;
@@ -309,9 +309,6 @@
   }
 
   /* ---- storage card ---- */
-  const bytes = (gb) => (gb == null ? "--" : gb >= 1000 ? (gb / 1000).toFixed(1) + " TB" : Math.round(gb) + " GB");
-  const moved = (mb) => (mb >= 1048576 ? (mb / 1048576).toFixed(1) + " TB" : mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb.toFixed(mb < 10 ? 1 : 0) + " MB");
-
   /** The words for what the rules found on a drive. */
   function driveState(d) {
     const { level, reason, value } = Rules.driveCondition(d);

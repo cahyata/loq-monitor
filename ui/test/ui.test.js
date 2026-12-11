@@ -119,3 +119,30 @@ test("toggleSort flips direction on the active column and picks sensible default
   Ui.toggleSort(state, { key: "cpu", numeric: true });
   assert.deepEqual(state, { key: "cpu", dir: "asc" });
 });
+
+test("hours writes a duration in hours as minutes or hours and minutes", () => {
+  const cases = [
+    [null, "--"], [undefined, "--"], [NaN, "--"], [Infinity, "--"],
+    [0, "1 min"], [1 / 60, "1 min"], [0.5, "30 min"], [35 / 60, "35 min"],
+    [1, "1 h 00 min"], [1.1, "1 h 06 min"], [23.99, "23 h 59 min"],
+    [24, "more than a day"], [25, "more than a day"], [-1, "1 min"],
+  ];
+  for (const [hours, text] of cases) assert.equal(Ui.hours(hours), text, "hours " + hours);
+});
+
+test("bytes writes a size in gigabytes as GB or TB, with -- for a missing reading", () => {
+  const cases = [
+    [null, "--"], [undefined, "--"], [0, "0 GB"], [1, "1 GB"], [999, "999 GB"],
+    [999.6, "1000 GB"], [1000, "1.0 TB"], [1536, "1.5 TB"],
+  ];
+  for (const [gb, text] of cases) assert.equal(Ui.bytes(gb), text, "GB " + gb);
+});
+
+test("moved writes data written or read as MB, GB or TB at the same boundaries", () => {
+  const cases = [
+    [0, "0.0 MB"], [9.9, "9.9 MB"], [10, "10 MB"], [1023, "1023 MB"],
+    [1024, "1.0 GB"], [1536, "1.5 GB"], [1048575, "1024.0 GB"],
+    [1048576, "1.0 TB"], [1572864, "1.5 TB"],
+  ];
+  for (const [mb, text] of cases) assert.equal(Ui.moved(mb), text, "MB " + mb);
+});

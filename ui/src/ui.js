@@ -8,11 +8,23 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const pressed = (button, on) => { button.classList.toggle("on", on); button.setAttribute("aria-pressed", String(on)); };
   const rate = (b) => (b >= 1e6 ? (b / 1e6).toFixed(b >= 1e7 ? 0 : 1) + " MB/s" : Math.round(b / 1e3) + " KB/s");
+  /** A size in gigabytes, as GB or TB; "--" when there is no reading. */
+  const bytes = (gb) => (gb == null ? "--" : gb >= 1000 ? (gb / 1000).toFixed(1) + " TB" : Math.round(gb) + " GB");
+  /** An amount of data written or read in megabytes, as MB, GB or TB. */
+  const moved = (mb) => (mb >= 1048576 ? (mb / 1048576).toFixed(1) + " TB" : mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb.toFixed(mb < 10 ? 1 : 0) + " MB");
   const speed = (v) => (v < 0.005 ? "0" : v < 10 ? v.toFixed(2) : v.toFixed(0)) + " MB/s";
   const noAccess = (what) => `Windows did not allow measuring ${what}. The sensor service needs administrator rights.`;
   const OLD_SERVICE = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
   /** A length of time in seconds, as "45 s", "2 min 05 s" or "1 h 05 min". */
   const clock = (sec) => { const s = Math.round(sec), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + " h " + String(m).padStart(2, "0") + " min" : m ? m + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s"; };
+
+  /** Hours as a short phrase: "35 min", "1 h 05 min", or "--" when the value is not a number. */
+  const hours = (h) => {
+    if (!Number.isFinite(h)) return "--";
+    const m = Math.round(h * 60);
+    if (m >= 1440) return "more than a day";
+    return m >= 60 ? Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") + " min" : Math.max(1, m) + " min";
+  };
 
   /** An amount of money. A currency code such as "EUR" is written the way `locale` (default: the system's) writes it;
       any other text, such as a symbol, goes before the number. */
@@ -94,7 +106,7 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
     if (rowEls.length) wrap.append(...rowEls);
   }
 
-  return { el, pressed, rate, speed, noAccess, OLD_SERVICE, clock, money, sortRows, toggleSort, createSortHead, paintTable };
+  return { el, pressed, rate, speed, bytes, moved, noAccess, OLD_SERVICE, clock, hours, money, sortRows, toggleSort, createSortHead, paintTable };
 })();
 
 if (typeof module !== "undefined") module.exports = Ui;   // for the tests, which run in Node
