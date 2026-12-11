@@ -14,12 +14,6 @@ using LibreHardwareMonitor.Hardware;
 const int Port = 47821;
 const int IntervalMs = 1000;
 
-// Origins allowed to open the WebSocket (Tauri production + dev server). Empty origin = non-browser client.
-var allowedOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-{
-    "", "tauri://localhost", "http://tauri.localhost", "https://tauri.localhost", "http://localhost:1420",
-};
-
 var jsonOptions = new JsonSerializerOptions
 {
     PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -44,9 +38,11 @@ var clients = new ConcurrentDictionary<ClientSession, byte>();
 var onDemand = new Dictionary<string, IOnDemand> { ["fps"] = fps, ["procs"] = procs, ["programs"] = procs.ListDemand, ["net"] = net, ["limits"] = reader.LimitsDemand };
 var sendLimit = TimeSpan.FromSeconds(10);
 string latestJson = "{}";
-string? systemJson = null;      // the System page data, read once because it takes a second or two
-var systemGate = new object();
-var eventCache = new Dictionary<int, (long At, string Json)>();   // Event Log reads, per number of days
+// RequestGate owns the allowlist and the caches; the service only copies its answers onto the response.
+var requestGate = new RequestGate(
+    () => latestJson,
+    () => JsonSerializer.Serialize(SystemInfo.Collect(), jsonOptions),
+    days => JsonSerializer.Serialize(EventHistory.Collect(days), jsonOptions));
 
 var listener = new HttpListener();
 listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
@@ -102,10 +98,8 @@ async Task Handle(HttpListenerContext ctx, CancellationToken ct)
     try
     {
         var origin = ctx.Request.Headers["Origin"] ?? "";
-        if (!allowedOrigins.Contains(origin)) { ctx.Response.StatusCode = 403; ctx.Response.Close(); return; }
-
         var path = ctx.Request.Url?.AbsolutePath ?? "/";
-        if (ctx.Request.IsWebSocketRequest && path == "/ws")
+        if (requestGate.AllowsWebSocket(origin, path, ctx.Request.IsWebSocketRequest))
         {
             var wsCtx = await ctx.AcceptWebSocketAsync(null);
             using var ws = wsCtx.WebSocket;
@@ -115,46 +109,18 @@ async Task Handle(HttpListenerContext ctx, CancellationToken ct)
             try { await session.Run(ct); }
             finally { clients.TryRemove(session, out _); }
         }
-        else if (path == "/system")
+        else
         {
-            string json;
-            lock (systemGate)
+            var answer = requestGate.Answer(origin, path, ctx.Request.QueryString, Environment.TickCount64);
+            ctx.Response.StatusCode = answer.Status;
+            if (answer.AllowOrigin is not null) ctx.Response.Headers["Access-Control-Allow-Origin"] = answer.AllowOrigin;
+            if (answer.Json is not null)
             {
-                if (systemJson is null || ctx.Request.QueryString["refresh"] == "1")
-                    systemJson = JsonSerializer.Serialize(SystemInfo.Collect(), jsonOptions);
-                json = systemJson;
+                ctx.Response.ContentType = "application/json";
+                ctx.Response.OutputStream.Write(Encoding.UTF8.GetBytes(answer.Json));
             }
-            var bytes = Encoding.UTF8.GetBytes(json);
-            ctx.Response.ContentType = "application/json";
-            if (origin != "") ctx.Response.Headers["Access-Control-Allow-Origin"] = origin;   // the app fetches this from its own origin
-            ctx.Response.OutputStream.Write(bytes);
             ctx.Response.Close();
         }
-        else if (path == "/events")
-        {
-            var days = int.TryParse(ctx.Request.QueryString["days"], out var d) ? Math.Clamp(d, 1, 90) : 30;
-            string json;
-            lock (eventCache)
-            {
-                // A minute-old answer is good enough, and it stops repeated requests from reading the log again and again.
-                var fresh = eventCache.TryGetValue(days, out var hit) && Environment.TickCount64 - hit.At < (ctx.Request.QueryString["refresh"] == "1" ? 5_000 : 60_000);
-                json = fresh ? hit.Json : JsonSerializer.Serialize(EventHistory.Collect(days), jsonOptions);
-                if (!fresh) eventCache[days] = (Environment.TickCount64, json);
-            }
-            var bytes = Encoding.UTF8.GetBytes(json);
-            ctx.Response.ContentType = "application/json";
-            if (origin != "") ctx.Response.Headers["Access-Control-Allow-Origin"] = origin;   // the app fetches this from its own origin
-            ctx.Response.OutputStream.Write(bytes);
-            ctx.Response.Close();
-        }
-        else if (path == "/snapshot")
-        {
-            var bytes = Encoding.UTF8.GetBytes(latestJson);
-            ctx.Response.ContentType = "application/json";
-            ctx.Response.OutputStream.Write(bytes);
-            ctx.Response.Close();
-        }
-        else { ctx.Response.StatusCode = 404; ctx.Response.Close(); }
     }
     catch { try { ctx.Response.Abort(); } catch { } }
 }
