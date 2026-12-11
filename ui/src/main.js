@@ -11,24 +11,21 @@ const tempClass = (t) => Rules.temp(t, CFG);
 const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
 
 /* ---------- preferences (theme, FX) and limits ---------- */
-const DEFAULTS = { ...Rules.LIMITS, hold: 10 }; // °C, °C, °C, seconds
-const CFG = { ...DEFAULTS };
-const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
-};
-/* temperature unit: every value is kept in °C and converted only for display */
-let unit = store.get("unit", "C") === "F" ? "F" : "C";
-const conv = (c, u = unit) => (u === "F" ? (c * 9) / 5 + 32 : c);
-const unconv = (v, u = unit) => (u === "F" ? ((v - 32) * 5) / 9 : v);
-const deg = () => "\u00B0" + unit;
-const tf = (c, d = 0) => (c == null ? "--" : conv(c).toFixed(d));        // number in the chosen unit
-const tdeg = (c, d = 0) => (c == null ? "--" : tf(c, d) + deg());         // number plus unit
+/* prefs.js owns storage, the temperature unit and the Limits. These aliases keep the other page files working. */
+const prefs = createPrefs({
+  storage: {
+    getItem: (k) => localStorage.getItem(k),
+    setItem: (k, v) => localStorage.setItem(k, v),
+  },
+});
+const DEFAULTS = prefs.DEFAULTS;
+const CFG = prefs.cfg;                   // shared object: prefs mutates it in place, the pages read it
+const store = prefs.store;
+const conv = prefs.conv, unconv = prefs.unconv, deg = prefs.deg;
+const tf = prefs.temp, tdeg = prefs.tempWithUnit;
+let unit = prefs.unit();                 // kept in sync from prefs.onChange below
+function setUnit(u) { prefs.setUnit(u); }
 function applyUnit() { document.querySelectorAll(".u-deg").forEach((e) => { e.textContent = deg(); }); }
-function setUnit(u) {
-  unit = u === "F" ? "F" : "C"; store.set("unit", unit); applyUnit();
-  redraw();
-}
 
 /* theme: "system" follows the operating system, otherwise dark or light */
 const THEME_LABEL = { system: "AUTO", dark: "DARK", light: "LIGHT" };
@@ -84,7 +81,6 @@ function applyPrefs() {
 }
 systemLight.addEventListener("change", () => { if (themePref() === "system") showTheme(); });
 applyPrefs(); applyUnit();
-for (const k of Object.keys(DEFAULTS)) { const v = parseFloat(store.get("cfg." + k, "")); if (Number.isFinite(v)) CFG[k] = v; }
 addEventListener("load", () => scrollTo(0, 0));
 
 /* save resources: the grid stops while the window is unfocused */
@@ -111,6 +107,16 @@ const ALERT_COOLDOWN_MS = 600_000;   // minimum gap between two notifications fo
 const ALERT_REARM_DELTA = 5;         // °C below the limit before the sensor can alert again
 const alerts = Heat.alerts({ holdMs: () => CFG.hold * 1000, cooldownMs: ALERT_COOLDOWN_MS, rearmDelta: ALERT_REARM_DELTA });
 let lastTip = "";
+/* A change of unit or Limits redraws the latest snapshot; new Limits also let the alerts arm again. */
+prefs.onChange((kind) => {
+  if (kind === "limits") {
+    alerts.reset();
+    paintThermal();
+  }
+  unit = prefs.unit();
+  applyUnit();
+  redraw();
+});
 
 function trayUpdate(s) {
   if (!invoke) return;
@@ -236,7 +242,6 @@ $("btnStart").onclick = () => {
 // is not saved, so the last good value stays in use, and the reason is shown once the field is left.
 const dlg = $("settings");
 const cfgIds = { warn: "cfgWarn", hot: "cfgHot", spot: "cfgSpot", hold: "cfgHold" };
-const TEMP_KEYS = ["warn", "hot", "spot"];
 // A message belongs to the tab that shows the control it is about, so switching tabs hides and shows it again.
 const cfgMsgs = { general: "", alerts: "", power: "" };
 const cfgTabs = ["general", "alerts", "power", "keys"];
@@ -267,7 +272,7 @@ function clearCfgFeedback() {
   for (const k of Object.keys(cfgMsgs)) cfgMsgs[k] = "";
   markCfgFields(); clearResetMsg(); paintCfgErr();
 }
-const shownLimit = (k) => (TEMP_KEYS.includes(k) ? Math.round(conv(CFG[k], unit)) : CFG[k]);
+const shownLimit = (k) => prefs.shown(k, unit);
 function fillLimits() {
   document.querySelectorAll(".dlg-deg").forEach((e) => { e.textContent = "\u00B0" + unit; });
   for (const [k, id] of Object.entries(cfgIds)) $(id).value = shownLimit(k);
@@ -328,29 +333,12 @@ $("cfgStartup").onchange = async () => {
   setCfgMsg("general", failed);
 };
 
-/** Saves the four limits when they make sense together. Returns the reason and the fields to blame when they do not. */
+/** Saves the four Limits through prefs.js and maps its fields back to the ids of the controls. */
 function saveLimits() {
-  const v = {}, bad = [];
-  for (const [k, id] of Object.entries(cfgIds)) {
-    const n = parseFloat($(id).value);
-    if (!Number.isFinite(n)) { bad.push(id); continue; }
-    // An untouched field keeps its exact value, so rounding in \u00B0F does not move it.
-    v[k] = n === shownLimit(k) ? CFG[k] : TEMP_KEYS.includes(k) ? Math.round(unconv(n, unit) * 10) / 10 : n;   // stored in \u00B0C
-  }
-  if (bad.length) return { msg: "Fill in every field with a number.", ids: bad };
-  for (const [k, id] of Object.entries(cfgIds)) {
-    if (TEMP_KEYS.includes(k) ? v[k] < 30 || v[k] > 120 : v[k] < 0 || v[k] > 300) bad.push(id);
-  }
-  if (bad.length) return { msg: "Limits must be 30 to 120 \u00B0C (86 to 248 \u00B0F) and the delay 0 to 300 s.", ids: bad };
-  if (v.warn >= v.hot) return { msg: "Warm must be lower than Hot.", ids: ["cfgWarn", "cfgHot"] };
-  if (Object.keys(v).some((k) => v[k] !== CFG[k])) {
-    Object.assign(CFG, v);
-    for (const k of Object.keys(v)) store.set("cfg." + k, String(v[k]));
-    alerts.reset();
-    paintThermal();
-    redraw();
-  }
-  return { msg: "", ids: [] };
+  const input = {};
+  for (const [k, id] of Object.entries(cfgIds)) input[k] = $(id).value;
+  const r = prefs.setLimits(input, unit);
+  return { msg: r.msg, ids: r.fields.map((k) => cfgIds[k]) };
 }
 for (const id of Object.values(cfgIds)) {
   // While typing, an error is only cleared once every field is valid, never raised.
@@ -400,10 +388,8 @@ $("cfgCurrency").onchange = () => {
 };
 $("cfgSymbol").oninput = () => { store.set("currency", $("cfgSymbol").value.trim()); redraw(); };
 confirmTwice($("cfgReset"), "CLICK AGAIN TO RESET", () => {
-  Object.assign(CFG, DEFAULTS);
-  for (const k of Object.keys(DEFAULTS)) store.set("cfg." + k, String(DEFAULTS[k]));
-  alerts.reset();
-  fillLimits(); markCfgFields(); setCfgMsg("alerts", ""); showResetMsg(); redraw();
+  prefs.resetLimits();   // clears the Limits, re-arms the alerts and redraws through prefs.onChange
+  fillLimits(); markCfgFields(); setCfgMsg("alerts", ""); showResetMsg();
 });
 
 /* ---------- the dialogs' tabs ---------- */
