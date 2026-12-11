@@ -23,6 +23,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 ### Changed
 
 - The CPU card's per-thread load bars now show a faint full-height track (the 100 % level), and each bar names its thread and load in its tooltip and for screen readers.
+- Overview fits a short window without scrolling: its cards use less padding, the rows sit closer together and the RAM, VRAM and battery cards follow their content, so Storage and System Log stay in view with two or three drives. No reading is made smaller.
 - The Windows Checks list keeps its RUN buttons quiet until a check is running or has a result, and shows ADMIN as a small tag; Care advice is sorted by urgency and labelled ACT NOW, SOON or TIP.
 - Each group of page tabs has its own colour: cyan for Overview, Programs and Stats, pink for Hardware, Diagnosis and
   Care, and mint for Overlay. A dim stripe along the top of a closed tab shows its group, and the open page carries the

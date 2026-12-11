@@ -409,6 +409,19 @@ dialog#settings .btns button, dialog#help .btns button, #offline button, #btnFul
 .vrow .tag { margin-left: 0; }
 #ramSub, #vramSub, #batSub, #batRate { color: var(--text); font-size: 12px; }
 
+/* Overview fits a short window by tightening space, not by shrinking any reading.
+   The small cards follow their content; cards in a row still share the row's height. */
+#overview { gap: 10px; }
+#overview .panel { padding-top: 8px; padding-bottom: 10px; }
+#overview .ph { margin-bottom: 6px; }
+#overview .loadrow { margin: 6px 0 2px; }
+#overview .cap { margin-bottom: 4px; }
+#overview .lab { margin-top: 6px; }
+#overview .mini .meter { margin: 5px 0 2px; }
+#overview .log { line-height: 1.55; }
+#overview .disks { gap: 6px; }
+#gpu dl + dl { margin-top: 4px; padding-top: 4px; }
+
 /* ---------- fewer buttons in the top bar ---------- */
 #alertsOff b { color: var(--highlight); font-weight: bold; }
 dialog#settings h3 { font-size: var(--fs-sub); line-height: 1.4; letter-spacing: 2px; text-transform: uppercase; color: var(--accent-secondary); margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid var(--divider); }
