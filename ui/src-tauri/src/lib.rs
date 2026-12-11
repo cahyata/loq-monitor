@@ -2,14 +2,16 @@
 // Author: cahyata
 // Copyright (c) 2026 cahyata
 mod checks;
+mod overlay;
 
+use std::path::Path;
 use std::sync::Mutex;
 use tauri::{
   menu::{Menu, MenuItem},
   tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-  AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+  AppHandle, Manager, WindowEvent,
 };
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::ShortcutState;
 use tauri_plugin_notification::NotificationExt;
 
 const TRAY_ID: &str = "main";
@@ -43,19 +45,27 @@ fn start_service() -> Result<(), String> {
   if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
 }
 
+/// The stem of a CSV export name, or `None` when the name is not allowed.
+fn csv_stem(name: &str) -> Option<&str> {
+  name
+    .strip_suffix(".csv")
+    .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+}
+
+/// The file name of an export attempt. The first one has no number, the others are numbered.
+fn numbered_name(stem: &str, n: usize) -> String {
+  if n == 1 { format!("{stem}.csv") } else { format!("{stem}-{n}.csv") }
+}
+
 /// Saves a CSV export in the Downloads folder and returns its path. An existing file is never overwritten.
 /// Async, so writing a large file does not stall the window.
 #[tauri::command]
 async fn save_csv(app: AppHandle, name: String, content: String) -> Result<String, String> {
   use std::io::Write;
-  let stem = name
-    .strip_suffix(".csv")
-    .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
-    .ok_or("that file name is not allowed")?;
+  let stem = csv_stem(&name).ok_or("that file name is not allowed")?;
   let dir = app.path().download_dir().map_err(|e| e.to_string())?;
   for n in 1..100 {
-    let file = if n == 1 { format!("{stem}.csv") } else { format!("{stem}-{n}.csv") };
-    let path = dir.join(file);
+    let path = dir.join(numbered_name(stem, n));
     match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
       Ok(mut f) => {
         f.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
@@ -68,13 +78,18 @@ async fn save_csv(app: AppHandle, name: String, content: String) -> Result<Strin
   Err("there are too many files with that name".into())
 }
 
+/// Whether a path is a CSV file directly in the given folder. The command checks that it exists.
+fn revealable(file: &Path, dir: &Path) -> bool {
+  file.parent() == Some(dir) && file.extension().is_some_and(|e| e == "csv")
+}
+
 /// Opens the Downloads folder with an exported file selected. Only a CSV file in that folder is accepted.
 #[tauri::command]
 fn reveal_file(app: AppHandle, path: String) -> Result<(), String> {
   use std::os::windows::process::CommandExt;
   let dir = app.path().download_dir().map_err(|e| e.to_string())?;
-  let file = std::path::Path::new(&path);
-  if file.parent() != Some(dir.as_path()) || file.extension().is_none_or(|e| e != "csv") || !file.is_file() {
+  let file = Path::new(&path);
+  if !revealable(file, dir.as_path()) || !file.is_file() {
     return Err("the file is not there any more".into());
   }
   std::process::Command::new("explorer.exe")
@@ -96,11 +111,16 @@ const SOURCE_HOSTS: [&str; 8] = [
   "www.crucial.com",
 ];
 
+/// Whether an address is a source page: HTTPS, a listed host and only plain ASCII characters.
+fn listed_source(url: &str) -> bool {
+  let host = url.strip_prefix("https://").and_then(|rest| rest.split('/').next()).unwrap_or("");
+  SOURCE_HOSTS.contains(&host) && url.chars().all(|c| c.is_ascii_graphic() && c != '"')
+}
+
 /// Opens a source page of the Care tab in the default browser. Only an HTTPS address on a listed host is accepted.
 #[tauri::command]
 fn open_source(url: String) -> Result<(), String> {
-  let host = url.strip_prefix("https://").and_then(|rest| rest.split('/').next()).unwrap_or("");
-  if !SOURCE_HOSTS.contains(&host) || !url.chars().all(|c| c.is_ascii_graphic() && c != '"') {
+  if !listed_source(&url) {
     return Err("that address is not on the list of sources".into());
   }
   std::process::Command::new("rundll32.exe")
@@ -108,191 +128,6 @@ fn open_source(url: String) -> Result<(), String> {
     .spawn()
     .map(|_| ())
     .map_err(|e| e.to_string())
-}
-
-// ---------------------------------------------------------------------------
-// Game overlay: a second window that is transparent, always on top and ignores the mouse, so clicks
-// go through to the game. It is created the first time it is shown and only hidden afterwards.
-// It cannot draw over a game in exclusive fullscreen; windowed and borderless modes work.
-// ---------------------------------------------------------------------------
-struct OverlayState {
-  corner: String, // "tl", "tc", "tr", "ml", "mr", "bl", "bc" or "br"
-  margin_x: f64,  // logical pixels from the screen edge, or the shift from the centre
-  margin_y: f64,
-  monitor: usize, // index in ordered_monitors, 0 is the primary display
-  w: f64,         // content size reported by the overlay page, logical pixels
-  h: f64,
-  visible: bool,
-  hotkey: String,
-}
-
-fn overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
-  if let Some(w) = app.get_webview_window("overlay") {
-    return Some(w);
-  }
-  let w = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
-    .title("LOQ Overlay")
-    .inner_size(260.0, 120.0)
-    .decorations(false)
-    .transparent(true)
-    .always_on_top(true)
-    .skip_taskbar(true)
-    .resizable(false)
-    .shadow(false)
-    .focused(false)
-    .visible(false)
-    .build()
-    .ok()?;
-  let _ = w.set_ignore_cursor_events(true);
-  Some(w)
-}
-
-fn overlay_place(app: &AppHandle) {
-  let Some(win) = app.get_webview_window("overlay") else { return };
-  let state = app.state::<Mutex<OverlayState>>();
-  let st = state.lock().unwrap();
-  let all = ordered_monitors(&win);
-  let Some(mon) = all.get(st.monitor).or_else(|| all.first()) else { return };
-  let scale = mon.scale_factor();
-  let size = mon.size();
-  let pos = mon.position();
-  let w = (st.w * scale).round() as i32;
-  let h = (st.h * scale).round() as i32;
-  let mx = (st.margin_x * scale).round() as i32;
-  let my = (st.margin_y * scale).round() as i32;
-  let (sw, sh) = (size.width as i32, size.height as i32);
-  // The name has two letters: t, m, b for top, middle, bottom, then l, c, r for left, centre, right.
-  let c = st.corner.as_str();
-  let x = match c.chars().nth(1) {
-    Some('r') => sw - w - mx,
-    Some('c') => (sw - w) / 2 + mx,
-    _ => mx,
-  };
-  let y = match c.chars().next() {
-    Some('b') => sh - h - my,
-    Some('m') => (sh - h) / 2 + my,
-    _ => my,
-  };
-  let _ = win.set_size(LogicalSize::new(st.w, st.h));
-  let _ = win.set_position(PhysicalPosition::new(pos.x + x, pos.y + y));
-}
-
-/// The connected displays with the primary one first, so index 0 always means "primary".
-fn ordered_monitors(win: &WebviewWindow) -> Vec<tauri::Monitor> {
-  let mut all: Vec<tauri::Monitor> = win.available_monitors().unwrap_or_default();
-  if let Some(p) = win.primary_monitor().ok().flatten() {
-    if let Some(i) = all.iter().position(|m| m.position() == p.position()) {
-      let m = all.remove(i);
-      all.insert(0, m);
-    }
-  }
-  all
-}
-
-fn overlay_set_visible(app: &AppHandle, visible: bool) {
-  if visible {
-    let Some(win) = overlay_window(app) else { return };
-    let _ = win.set_ignore_cursor_events(true);
-    let _ = win.set_always_on_top(true);
-    overlay_place(app);
-    let _ = win.show();
-    let _ = win.set_always_on_top(true);
-  } else if let Some(win) = app.get_webview_window("overlay") {
-    let _ = win.hide();
-  }
-  app.state::<Mutex<OverlayState>>().lock().unwrap().visible = visible;
-  let _ = app.emit("overlay-state", visible);
-}
-
-fn overlay_toggle_now(app: &AppHandle) {
-  let visible = app.state::<Mutex<OverlayState>>().lock().unwrap().visible;
-  overlay_set_visible(app, !visible);
-}
-
-/// Sets where the overlay sits: a screen corner and a margin from the edges.
-#[tauri::command]
-fn overlay_configure(app: AppHandle, corner: String, margin_x: f64, margin_y: f64, monitor: usize) {
-  {
-    let state = app.state::<Mutex<OverlayState>>();
-    let mut st = state.lock().unwrap();
-    st.corner = corner;
-    st.margin_x = margin_x.clamp(-2000.0, 2000.0);
-    st.margin_y = margin_y.clamp(-2000.0, 2000.0);
-    st.monitor = monitor;
-  }
-  overlay_place(&app);
-}
-
-/// The overlay page reports the size of its content so the window fits it exactly.
-#[tauri::command]
-fn overlay_resize(app: AppHandle, w: f64, h: f64) {
-  {
-    let state = app.state::<Mutex<OverlayState>>();
-    let mut st = state.lock().unwrap();
-    st.w = w.clamp(20.0, 2400.0);
-    st.h = h.clamp(20.0, 1400.0);
-  }
-  overlay_place(&app);
-}
-
-/// Names of the connected displays for the Display setting, primary first.
-#[tauri::command]
-fn overlay_monitors(app: AppHandle) -> Vec<String> {
-  let Some(win) = app.get_webview_window("main") else { return vec![] };
-  ordered_monitors(&win)
-    .iter()
-    .enumerate()
-    .map(|(i, m)| format!("Display {}{} ({} x {})", i + 1, if i == 0 { ", primary" } else { "" }, m.size().width, m.size().height))
-    .collect()
-}
-
-/// Async on purpose: a synchronous command runs on the main thread, and building a window there
-/// can deadlock on Windows, so the button would do nothing.
-#[tauri::command]
-async fn overlay_show(app: AppHandle, visible: bool) -> Result<(), String> {
-  if visible && overlay_window(&app).is_none() {
-    return Err("the overlay window could not be created".into());
-  }
-  overlay_set_visible(&app, visible);
-  Ok(())
-}
-
-#[tauri::command]
-fn overlay_is_visible(app: AppHandle) -> bool {
-  app.state::<Mutex<OverlayState>>().lock().unwrap().visible
-}
-
-/// Some games push other windows down; asking again keeps the overlay on top.
-#[tauri::command]
-fn overlay_raise(app: AppHandle) {
-  let visible = app.state::<Mutex<OverlayState>>().lock().unwrap().visible;
-  if visible {
-    if let Some(win) = app.get_webview_window("overlay") {
-      let _ = win.set_always_on_top(true);
-    }
-  }
-}
-
-/// Registers the global key that shows or hides the overlay while a game has focus.
-#[tauri::command]
-fn overlay_hotkey(app: AppHandle, accelerator: String) -> Result<(), String> {
-  let gs = app.global_shortcut();
-  let old = app.state::<Mutex<OverlayState>>().lock().unwrap().hotkey.clone();
-  if !old.is_empty() {
-    let _ = gs.unregister(old.as_str());
-  }
-  match gs.register(accelerator.as_str()) {
-    Ok(()) => {
-      app.state::<Mutex<OverlayState>>().lock().unwrap().hotkey = accelerator;
-      Ok(())
-    }
-    Err(e) => {
-      if !old.is_empty() {
-        let _ = gs.register(old.as_str());
-      }
-      Err(e.to_string())
-    }
-  }
 }
 
 fn show_main(app: &AppHandle) {
@@ -320,21 +155,12 @@ pub fn run() {
       tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, _shortcut, event| {
           if event.state() == ShortcutState::Pressed {
-            overlay_toggle_now(app);
+            overlay::overlay_toggle_now(app);
           }
         })
         .build(),
     )
-    .manage(Mutex::new(OverlayState {
-      corner: "tl".into(),
-      margin_x: 16.0,
-      margin_y: 16.0,
-      monitor: 0,
-      w: 260.0,
-      h: 120.0,
-      visible: false,
-      hotkey: String::new(),
-    }))
+    .manage(Mutex::new(overlay::new_state()))
     .invoke_handler(tauri::generate_handler![
       set_tooltip,
       notify,
@@ -343,13 +169,13 @@ pub fn run() {
       reveal_file,
       open_source,
       checks::run_check,
-      overlay_configure,
-      overlay_monitors,
-      overlay_resize,
-      overlay_show,
-      overlay_is_visible,
-      overlay_raise,
-      overlay_hotkey
+      overlay::overlay_configure,
+      overlay::overlay_monitors,
+      overlay::overlay_resize,
+      overlay::overlay_show,
+      overlay::overlay_is_visible,
+      overlay::overlay_raise,
+      overlay::overlay_hotkey
     ])
     .on_window_event(|window, event| {
       // The close button of the main window hides it to the tray. "Quit" in the tray menu exits.
@@ -380,7 +206,7 @@ pub fn run() {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
           "show" => show_main(app),
-          "overlay" => overlay_toggle_now(app),
+          "overlay" => overlay::overlay_toggle_now(app),
           "quit" => app.exit(0),
           _ => {}
         })
@@ -414,4 +240,49 @@ pub fn run() {
     })
     .run(tauri::generate_context!())
     .expect("error while building tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn only_listed_https_sources_open() {
+    assert!(listed_source("https://support.lenovo.com/laptops?x=1"));
+    assert!(listed_source("https://www.crucial.com/"));
+    assert!(!listed_source("http://support.lenovo.com/laptops"));
+    assert!(!listed_source("https://example.com/"));
+    assert!(!listed_source("https://support.lenovo.com.evil.com/"));
+    assert!(!listed_source("https://evil.com/support.lenovo.com"));
+    // The user-info trick was already refused: the whole text before '/' is compared with the host list.
+    assert!(!listed_source("https://support.lenovo.com@evil.com/"));
+    assert!(!listed_source("https://support.lenovo.com/a b"));
+    assert!(!listed_source("https://support.lenovo.com/a\"b"));
+  }
+
+  #[test]
+  fn csv_names_and_numbering() {
+    assert_eq!(csv_stem("export.csv"), Some("export"));
+    assert_eq!(csv_stem("my-file_1.csv"), Some("my-file_1"));
+    assert_eq!(csv_stem("..\\x.csv"), None);
+    assert_eq!(csv_stem("a/b.csv"), None);
+    assert_eq!(csv_stem(".csv"), None);
+    assert_eq!(csv_stem("x.txt"), None);
+    assert_eq!(csv_stem("x.CSV"), None);
+    assert_eq!(csv_stem("é.csv"), None);
+    assert_eq!(csv_stem("日本.csv"), None);
+    assert_eq!(numbered_name("export", 1), "export.csv");
+    assert_eq!(numbered_name("export", 2), "export-2.csv");
+    assert_eq!(numbered_name("export", 99), "export-99.csv");
+  }
+
+  #[test]
+  fn only_csv_files_directly_in_the_folder_can_be_revealed() {
+    let dir = Path::new("downloads");
+    assert!(revealable(&dir.join("export.csv"), dir));
+    assert!(!revealable(&dir.join("sub").join("export.csv"), dir));
+    assert!(!revealable(&Path::new("elsewhere").join("export.csv"), dir));
+    assert!(!revealable(&dir.join("..").join("export.csv"), dir));
+    assert!(!revealable(&dir.join("export.txt"), dir));
+  }
 }
