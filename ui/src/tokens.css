@@ -12,6 +12,8 @@
   --fs-foot: 12px;
   /* Colour of the open page and its controls. style.css changes it per tab category on #shell. */
   --page-accent: var(--accent-secondary);
+  /* Outlines of unselected controls. Mixed from the muted text colour so they keep at least 3:1 against every theme surface. */
+  --control-border: color-mix(in srgb, var(--text-muted) 90%, var(--surface));
   --sky: linear-gradient(var(--surface) 0%, #2a0f55 55%, color-mix(in srgb, var(--accent-primary) 24%, var(--surface)) 100%);
   --display: italic 900 1em var(--font-display);
   --clip: polygon(0 0, calc(100% - var(--cut-lg)) 0, 100% var(--cut-lg), 100% 100%, var(--cut-lg) 100%, 0 calc(100% - var(--cut-lg)));
@@ -19,6 +21,8 @@
 }
 html.light {
   --sky: linear-gradient(var(--surface) 0%, #e7dff7 55%, color-mix(in srgb, var(--accent-primary) 16%, var(--surface)) 100%);
+  /* Half the light theme's generated scanline (0.04): on pale rows it no longer breaks 1px dividers or stripes text. */
+  --scanline: rgba(0, 0, 0, 0.02);
   /* Quieter synthwave floor for the light theme: faint grid lines, a soft edge and a weak glow. */
   --light-grid-line: color-mix(in srgb, var(--accent-primary) 28%, transparent);
   --light-floor-edge: color-mix(in srgb, var(--accent-primary) 35%, transparent);

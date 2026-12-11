@@ -57,6 +57,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
   recording. Each drive has its own column, empty on readings where it had no value.
 - Stats starts a new day at local midnight instead of at 07:00 in UTC+7, and the second that crosses midnight now
   counts towards the new day.
+- The light theme's scanlines are fainter, so 1px dividers and text read clean, and unselected buttons and pickers keep a visible outline in both themes.
 
 ## [0.8.0] - 2026-12-05
 
