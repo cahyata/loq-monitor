@@ -25,6 +25,12 @@ body { overflow-x: hidden; }
     linear-gradient(0deg, color-mix(in srgb, var(--accent-primary) 90%, transparent) 2px, transparent 2px);
   background-size: 48px 48px;   /* main.js steps the transform about ten times a second; a 60 Hz CSS animation cost about 45 % of a core */
 }
+html.light #floor { border-top-color: var(--light-floor-edge); box-shadow: 0 -6px 24px var(--light-floor-glow); }
+html.light #grid {
+  background-image:
+    linear-gradient(90deg, var(--light-grid-line) 2px, transparent 2px),
+    linear-gradient(0deg, var(--light-grid-line) 2px, transparent 2px);
+}
 #scan { position: fixed; inset: 0; pointer-events: none; z-index: 4;
   background: repeating-linear-gradient(0deg, transparent 0 2px, var(--scanline) 2px 3px); }
 

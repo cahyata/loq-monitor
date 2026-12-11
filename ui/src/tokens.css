@@ -19,4 +19,8 @@
 }
 html.light {
   --sky: linear-gradient(var(--surface) 0%, #e7dff7 55%, color-mix(in srgb, var(--accent-primary) 16%, var(--surface)) 100%);
+  /* Quieter synthwave floor for the light theme: faint grid lines, a soft edge and a weak glow. */
+  --light-grid-line: color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  --light-floor-edge: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  --light-floor-glow: color-mix(in srgb, var(--accent-primary) 16%, transparent);
 }
