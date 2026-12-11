@@ -756,6 +756,8 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent-seconda
 .panel h3.sub.first { margin-top: 0; padding-top: 0; border-top: 0; }
 /* Cards that share a row share its height. */
 #insightsTab .insgrid { align-items: stretch; }
+/* At most two columns, so the two small Power cards fill their row on a wide window. */
+#insightsTab .insgrid { grid-template-columns: repeat(auto-fit, minmax(max(340px, 40%), 1fr)); }
 /* Running text stays readable in full width cards. */
 .panel p.note { max-width: 92ch; }
 /* One gap between a page's tool row and its first card. */
@@ -766,6 +768,9 @@ dialog#settings .seg button:hover { color: var(--accent-secondary); border-color
 dialog#settings .seg button[aria-selected="true"] { color: var(--surface-inset); background: var(--accent-secondary); border-color: var(--accent-secondary); }
 /* Overlay appearance: selects and number fields line up. */
 .ovside .ovform select, .ovside .ovform input[type="number"] { width: 160px; }
+/* A display name is long: its list sits under the label, at full width. */
+.ovside .ovform label:has(#ovMonitor) { flex-direction: column; align-items: stretch; gap: 4px; }
+.ovside .ovform #ovMonitor { width: 100%; max-width: none; }
 /* A short window keeps all of Overview in view. */
 @media (min-width: 721px) and (max-height: 900px) {
   #app { padding-bottom: 12px; }
