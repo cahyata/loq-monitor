@@ -22,21 +22,25 @@ LOQ Monitor shows what the CPU, GPU, memory, drives, battery and network are doi
 
 <div align="center">
 
-<img src="docs/images/overview.png" alt="Overview page with CPU and GPU temperature charts, memory, video memory and battery panels" width="800" />
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/images/overview-light.png"><img src="docs/images/overview.png" alt="Overview page with CPU and GPU temperature charts, per-thread load, memory, video memory, battery, storage and the system log" width="800" /></picture>
 
 </div>
 
 ## Screenshots
 
-<!-- docs/images/insights.png still shows the old Insights page with the program ranking. Retake it on the Stats page (key 3) before release. -->
+Each picture follows the theme of the page you read it on. The app has a dark and a light theme, and follows Windows by default (press <kbd>T</kbd> to switch).
+
+| Dark | Light |
+|---|---|
+| <img src="docs/images/overview.png" alt="Overview page in the dark theme" width="400" /> | <img src="docs/images/overview-light.png" alt="Overview page in the light theme" width="400" /> |
 
 | Stats | Drive health |
 |---|---|
-| <img src="docs/images/insights.png" alt="Stats page with power draw, power limits, network speed and session readings" width="400" /> | <img src="docs/images/storage.png" alt="Storage card with life left, data written, temperature and age for each drive" width="400" /> |
+| <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/insights-light.png"><img src="docs/images/insights.png" alt="Stats page, Power section with power draw, energy used, GPU limits and the power limits of each power mode" width="400" /></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/storage-light.png"><img src="docs/images/storage.png" alt="Stats page, Storage section with life left, data written, temperature and age for each drive" width="400" /></picture> |
 
 | Hardware (Machine) | Overlay settings |
 |---|---|
-| <img src="docs/images/system.png" alt="Hardware page, Machine section with device, firmware, Windows, processor, graphics, battery and memory facts" width="400" /> | <img src="docs/images/overlay.png" alt="Overlay page with a live preview, the choice of readings and the placement and look settings" width="400" /> |
+| <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/system-light.png"><img src="docs/images/system.png" alt="Hardware page, Machine section with device, firmware, Windows, processor, graphics and battery facts" width="400" /></picture> | <picture><source media="(prefers-color-scheme: light)" srcset="docs/images/overlay-light.png"><img src="docs/images/overlay.png" alt="Overlay page with a live preview, the choice of readings and the placement and look settings" width="400" /></picture> |
 
 ## Features
 
