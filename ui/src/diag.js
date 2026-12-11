@@ -98,45 +98,24 @@ if (typeof document !== "undefined") (() => {
   }
 
   /* ---- heat history ---- */
-  const runs = Heat.createTracker();   // since when each sensor has been at its limit
   const LOG_MAX = 500, SHOWN = 15;
   const MERGE_MS = 10_000;   // a dip shorter than this does not start a new entry
   const GAP_MS = 15_000;     // readings stopped (sleep, lost connection): the entry ends at the last one
   let log = (() => {
     try { const v = JSON.parse(store.get("heatlog", "[]")); return Array.isArray(v) ? v.filter((x) => x && Number.isFinite(x.t) && Number.isFinite(x.p)) : []; } catch { return []; }
   })();
-  const live = {};           // per sensor: the episode that is running now
+  const heatLog = Heat.log({ entries: log, holdMs: () => CFG.hold * 1000, gapMs: GAP_MS, mergeMs: MERGE_MS, max: LOG_MAX });
   let savedAt = 0, showAll = false, heatDirty = true;
-  const save = () => { savedAt = Date.now(); store.set("heatlog", JSON.stringify(log)); };
+  const save = () => { savedAt = Date.now(); log = heatLog.entries(); store.set("heatlog", JSON.stringify(log)); };
   const heatSort = { key: "t", dir: "desc" };
   const heatHead = createSortHead("sysrow heatrow", HEAT_COLS, heatSort, () => paintHeat());
 
   function track(s, now) {
-    let ended = false;
     const readings = Rules.heatReadings(s, CFG);
-    for (const { key, value: v, limit } of readings) {
-      let st = live[key];
-      if (st && now - st.seen > GAP_MS) { delete live[key]; runs.reset(key); st = null; ended = true; heatDirty = true; }
-      runs.update([{ key, value: v, limit }], now);   // after the gap check, so heat that outlasts a gap starts a new stretch
-      const over = v != null && v >= limit;
-      if (over) {
-        st ??= live[key] = { kept: false, rec: { s: key, t: now, e: now, p: v, l: limit, m: s.powerMode ?? null } };
-        const r = st.rec;
-        r.e = now;
-        if (v > r.p) { r.p = v; r.m = s.powerMode ?? null; heatDirty = true; }
-        // An entry is kept once the heat lasted as long as a notification needs: "Alert delay" in Settings.
-        if (!st.kept && now - runs.since(key) >= CFG.hold * 1000) {
-          st.kept = true; log.push(r); if (log.length > LOG_MAX) log = log.slice(-LOG_MAX);
-          save(); heatDirty = true;
-        }
-      } else if (st) {
-        if (now - st.rec.e >= MERGE_MS) { delete live[key]; ended = true; heatDirty = true; }
-      }
-      if (st) st.seen = now;
-    }
-    const running = Object.values(live).some((st) => st.kept);
-    if (running) heatDirty = true;
-    if (ended || (running && Date.now() - savedAt > 10_000)) save();
+    const d = heatLog.update(readings, now, s.powerMode ?? null);
+    log = heatLog.entries();
+    if (d.changed) heatDirty = true;
+    if (d.save || (d.running && Date.now() - savedAt > 10_000)) save();
   }
 
   function paintHeat() {
@@ -153,7 +132,7 @@ if (typeof document !== "undefined") (() => {
     $("diagHeatMore").textContent = showAll ? "SHOW NEWEST ONLY" : "SHOW ALL";
     $("diagHeatClear").hidden = !log.length;
     if (!log.length) { wrap.replaceChildren(); return; }
-    const running = new Set(Object.values(live).filter((st) => st.kept).map((st) => st.rec));
+    const running = new Set(heatLog.running());
     const rows = sortBy(log, HEAT_COLS, heatSort).slice(0, showAll ? LOG_MAX : SHOWN).map((r) => {
       const name = el("span", null, SENSOR_NAMES[r.s] ?? r.s);
       const peak = el("span", "hot", tdeg(r.p));
@@ -163,7 +142,7 @@ if (typeof document !== "undefined") (() => {
     paintTable(wrap, heatHead.row, rows);
   }
 
-  confirmTwice($("diagHeatClear"), "CLICK AGAIN TO CLEAR", () => { log = []; for (const k of Object.keys(live)) delete live[k]; runs.reset(); showAll = false; save(); paintHeat(); });
+  confirmTwice($("diagHeatClear"), "CLICK AGAIN TO CLEAR", () => { heatLog.clear(); log = heatLog.entries(); showAll = false; save(); paintHeat(); });
   $("diagHeatMore").onclick = () => { showAll = !showAll; paintHeat(); };
 
   /* ---- Windows problems & restart/shutdown history ---- */

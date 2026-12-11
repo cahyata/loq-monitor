@@ -109,29 +109,18 @@ setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("en-G
 const invoke = window.__TAURI__?.core?.invoke;
 const ALERT_COOLDOWN_MS = 600_000;   // minimum gap between two notifications for one sensor
 const ALERT_REARM_DELTA = 5;         // °C below the limit before the sensor can alert again
-const alertState = {}, alertHeat = Heat.createTracker();
+const alerts = Heat.alerts({ holdMs: () => CFG.hold * 1000, cooldownMs: ALERT_COOLDOWN_MS, rearmDelta: ALERT_REARM_DELTA });
 let lastTip = "";
 
-function checkAlert(r, now) {
-  const st = (alertState[r.key] ??= { sent: 0, armed: true });
-  const since = alertHeat.since(r.key);
-  if (since == null) {
-    if (r.value == null || r.value < r.limit - ALERT_REARM_DELTA) st.armed = true;
-    return;
-  }
-  if (st.armed && now - since >= CFG.hold * 1000 && now - st.sent >= ALERT_COOLDOWN_MS) {
-    st.armed = false; st.sent = now;
-    invoke("notify", { title: "LOQ Monitor: " + r.label + " is hot", body: `${r.label} reached ${tdeg(r.value)}` }).catch(() => {});
-  }
-}
 function trayUpdate(s) {
   if (!invoke) return;
   const tip = `LOQ Monitor\nCPU ${tdeg(s.cpu.tempC)}   GPU ${tdeg(s.gpu.tempC)}`;
   if (tip !== lastTip) { lastTip = tip; invoke("set_tooltip", { text: tip }).catch(() => {}); }
   if (store.get("alerts", "on") !== "on") return;
   const now = Date.now(), readings = Rules.heatReadings(s, CFG);
-  alertHeat.update(readings, now);
-  readings.forEach((r) => checkAlert(r, now));
+  for (const r of alerts.update(readings, now)) {
+    invoke("notify", { title: "LOQ Monitor: " + r.label + " is hot", body: `${r.label} reached ${tdeg(r.value)}` }).catch(() => {});
+  }
 }
 
 /* ---------- pinned sensors (favorites) ---------- */
@@ -156,31 +145,19 @@ const Pins = (() => {
 })();
 /* ---------- sustained-heat banner ---------- */
 const HEAT_AFTER_MS = 30_000, SNOOZE_MS = 1_800_000;
-const heat = { snoozeUntil: 0, dismissed: {} }, heatSince = Heat.createTracker();
+const banner = Heat.banner({ afterMs: HEAT_AFTER_MS, snoozeMs: SNOOZE_MS });
 const duration = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? Math.floor(ms / 1000) + " s" : m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min"; };
 function heatUpdate(s) {
   const now = Date.now(), readings = Rules.heatReadings(s, CFG);
-  heatSince.update(readings, now);
-  const live = [];
-  for (const r of readings) {
-    const since = heatSince.since(r.key);
-    if (since == null) { heat.dismissed[r.key] = false; continue; }
-    if (!heat.dismissed[r.key] && now - since >= HEAT_AFTER_MS) live.push([r.key, `${r.label} ${tdeg(r.value)} for ${duration(now - since)}`]);
-  }
-  const show = live.length > 0 && now >= heat.snoozeUntil;
-  $("heat").hidden = !show;
-  if (show) $("heatMsg").textContent = "Running hot: " + live.map((x) => x[1]).join(", ") + ". Check airflow, power mode and dust.";
-  heat.live = live.map((x) => x[0]);
+  const d = banner.update(readings, now);
+  $("heat").hidden = !d.show;
+  if (d.show) $("heatMsg").textContent = "Running hot: " + d.hot.map((h) => `${h.label} ${tdeg(h.value)} for ${duration(now - h.since)}`).join(", ") + ". Check airflow, power mode and dust.";
   // The banner text changes every second, so it is not a live region. A screen reader hears it only
   // when the banner appears or the set of hot sensors changes.
-  const sig = show ? heat.live.join() : "";
-  if (sig !== heat.sig) {
-    heat.sig = sig;
-    $("announce").textContent = show ? "Running hot: " + live.map((x) => x[1].replace(/ for .*/, "")).join(", ") + "." : "";
-  }
+  if (d.announce) $("announce").textContent = d.show ? "Running hot: " + d.hot.map((h) => `${h.label} ${tdeg(h.value)}`).join(", ") + "." : "";
 }
-$("heatDismiss").onclick = () => { (heat.live ?? []).forEach((k) => { heat.dismissed[k] = true; }); $("heat").hidden = true; };
-$("heatSnooze").onclick = () => { heat.snoozeUntil = Date.now() + SNOOZE_MS; $("heat").hidden = true; };
+$("heatDismiss").onclick = () => { banner.dismiss(); $("heat").hidden = true; };
+$("heatSnooze").onclick = () => { banner.snooze(Date.now()); $("heat").hidden = true; };
 
 /* ---------- helper render ---------- */
 function updateMini(s) {
@@ -369,7 +346,7 @@ function saveLimits() {
   if (Object.keys(v).some((k) => v[k] !== CFG[k])) {
     Object.assign(CFG, v);
     for (const k of Object.keys(v)) store.set("cfg." + k, String(v[k]));
-    Object.keys(alertState).forEach((k) => delete alertState[k]);
+    alerts.reset();
     paintThermal();
     redraw();
   }
@@ -425,7 +402,7 @@ $("cfgSymbol").oninput = () => { store.set("currency", $("cfgSymbol").value.trim
 confirmTwice($("cfgReset"), "CLICK AGAIN TO RESET", () => {
   Object.assign(CFG, DEFAULTS);
   for (const k of Object.keys(DEFAULTS)) store.set("cfg." + k, String(DEFAULTS[k]));
-  Object.keys(alertState).forEach((k) => delete alertState[k]);
+  alerts.reset();
   fillLimits(); markCfgFields(); setCfgMsg("alerts", ""); showResetMsg(); redraw();
 });
 
