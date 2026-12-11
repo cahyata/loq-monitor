@@ -7,7 +7,7 @@
    sensor readings to a CSV file.
    The history and the readings are collected from every snapshot, also while another tab or the tray
    is showing. The Event Log is read by the service only when this tab asks for it.
-   Shares $, store, CFG, tf, tdeg, deg, conv, unit, modeLabel, Link and invoke with main.js. */
+   Shares $, store, CFG, tf, tdeg, deg, unit, modeLabel, Link and invoke with main.js; Recording builds the CSV export. */
 
 /** Pure grouping, summary and sorting helpers for the Diagnosis tables. Tested in ui/test/diag.test.js. */
 const Diag = (() => {
@@ -266,68 +266,36 @@ if (typeof document !== "undefined") (() => {
   $("diagPowerRefresh").onclick = () => load(true);
 
   /* ---- CSV export ---- */
-  const KEEP = 6 * 3600;     // one reading per second
-  const rows = [];           // each row: [time, ...values in the order of COLUMNS, ...one temperature per drive]
-  let driveNames = [];
-  // [header, reader, true when the value is a temperature]
-  const COLUMNS = [
-    ["cpu_temp", (s) => s.cpu?.tempC, true], ["cpu_load_pct", (s) => s.cpu?.load], ["cpu_clock_mhz", (s) => s.cpu?.clockMHz], ["cpu_power_w", (s) => s.cpu?.powerW], ["cpu_fan_rpm", (s) => s.cpu?.fanRpm],
-    ["gpu_temp", (s) => s.gpu?.tempC, true], ["gpu_hotspot", (s) => s.gpu?.hotspotC, true], ["gpu_vram_temp", (s) => s.gpu?.vramTempC, true], ["gpu_load_pct", (s) => s.gpu?.load], ["gpu_power_w", (s) => s.gpu?.powerW],
-    ["gpu_clock_mhz", (s) => s.gpu?.coreClockMHz], ["gpu_mem_clock_mhz", (s) => s.gpu?.memClockMHz], ["gpu_fan_rpm", (s) => s.gpu?.fanRpm], ["vram_used_mb", (s) => s.gpu?.vramUsedMB],
-    ["ram_used_gb", (s) => s.ram?.usedGB], ["ram_load_pct", (s) => s.ram?.loadPct], ["battery_pct", (s) => s.battery?.levelPct], ["battery_w", (s) => s.battery?.rateW], ["power_mode", (s) => Rules.powerMode(s.powerMode)?.toUpperCase()],
-  ];
-
-  function keep(s, now) {
-    const drives = s.storage ?? [];
-    if (drives.length > driveNames.length) driveNames = drives.map((d) => d.name);
-    rows.push([now, ...COLUMNS.map(([, read]) => read(s) ?? null), ...drives.map((d) => d.tempC ?? null)]);
-    if (rows.length > KEEP) rows.shift();
-  }
-
+  const rec = Recording.create();
   // Excel splits a CSV file on the list separator of Windows. Where the decimal mark is a comma, that is the semicolon.
   let format = store.get("csvfmt", "") || ((1.5).toLocaleString().includes(",") ? "semi" : "comma");
-  const pad = (n) => String(n).padStart(2, "0");
-  const stamp = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-
-  function csv(list) {
-    const sep = format === "semi" ? ";" : ",", u = unit.toLowerCase();
-    const quote = (t) => (/[";,\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t);
-    const num = (v, temp) => {
-      if (v == null) return "";
-      if (typeof v !== "number") return quote(String(v));
-      const t = String(Math.round((temp ? conv(v) : v) * 10) / 10);
-      return format === "semi" ? t.replace(".", ",") : t;
-    };
-    const head = ["time", ...COLUMNS.map(([name, , temp]) => (temp ? name + "_" + u : name)), ...driveNames.map((n) => `drive_temp_${u} (${n})`)];
-    const body = list.map((r) => [stamp(r[0]), ...COLUMNS.map(([, , temp], i) => num(r[i + 1], temp)), ...driveNames.map((_, i) => num(r[COLUMNS.length + 1 + i], true))].join(sep));
-    return "﻿" + [head.map(quote).join(sep), ...body].join("\r\n") + "\r\n";
-  }
-
-  const chosen = () => { const sec = +$("diagRange").value; return sec ? rows.slice(-sec) : rows; };
+  const range = () => +$("diagRange").value || 0;
+  const chosen = () => { const sec = range(); return sec ? Math.min(sec, rec.size()) : rec.size(); };
+  const csv = () => rec.text(range(), { format, unit });
   let savedPath = null;
   function paintExport() {
-    const first = rows[0]?.[0];
-    $("diagKept").textContent = rows.length ? clock(rows.length) + " of readings" : "";
-    $("diagCsv").disabled = !rows.length;
-    $("diagExportNote").textContent = rows.length ? `${chosen().length.toLocaleString("en-US")} rows would be saved. The oldest reading is from ${when(first)}.` : "No readings yet.";
+    $("diagKept").textContent = rec.size() ? clock(rec.size()) + " of readings" : "";
+    $("diagCsv").disabled = !rec.size();
+    $("diagExportNote").textContent = rec.size() ? `${chosen().toLocaleString("en-US")} rows would be saved. The oldest reading is from ${when(rec.oldest())}.` : "No readings yet.";
   }
 
   $("diagRange").onchange = paintExport;
   $("diagFormat").value = format;
   $("diagFormat").onchange = () => { format = $("diagFormat").value; store.set("csvfmt", format); };
   $("diagCsv").onclick = async () => {
-    const list = chosen();
-    if (!list.length) return;
-    const name = "loq-monitor-" + stamp(Date.now()).replace(/[-:]/g, "").replace(" ", "-") + ".csv";
+    const count = chosen();
+    if (!count) return;
+    const name = "loq-monitor-" + Recording.stamp(Date.now()).replace(/[-:]/g, "").replace(" ", "-") + ".csv";
     const msg = $("diagCsvMsg");
     $("diagReveal").hidden = true; savedPath = null;
     try {
+      const content = csv();
       if (invoke) {
-        savedPath = await invoke("save_csv", { name, content: csv(list) });
-        msg.textContent = "Saved " + list.length.toLocaleString("en-US") + " rows to " + savedPath;
+        savedPath = await invoke("save_csv", { name, content });
+        msg.textContent = "Saved " + count.toLocaleString("en-US") + " rows to " + savedPath;
         $("diagReveal").hidden = false;
       } else {
-        const a = el("a"); a.href = URL.createObjectURL(new Blob([csv(list)], { type: "text/csv" })); a.download = name; a.click();
+        const a = el("a"); a.href = URL.createObjectURL(new Blob([content], { type: "text/csv" })); a.download = name; a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
         msg.textContent = "Downloaded " + name;
       }
@@ -340,7 +308,7 @@ if (typeof document !== "undefined") (() => {
     const now = s.ts || Date.now();
     if (now === lastTs) return;
     lastTs = now;
-    track(s, now); keep(s, now);
+    track(s, now); rec.add(s, now);
   }
 
   function draw(s) {

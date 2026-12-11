@@ -47,6 +47,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Fixed
 
+- The CSV export no longer puts a drive's temperature under another drive's name when the drives change during a
+  recording. Each drive has its own column, empty on readings where it had no value.
 - Stats starts a new day at local midnight instead of at 07:00 in UTC+7, and the second that crosses midnight now
   counts towards the new day.
 

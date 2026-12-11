@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tauri dev",
     "tauri": "tauri",
-    "test": "node --test test/rules.test.js test/heat.test.js test/pages.test.js test/link.test.js test/programs.test.js test/ledger.test.js test/hardware.test.js test/diag.test.js test/checks.test.js test/ui.test.js test/prefs.test.js"
+    "test": "node --test test/rules.test.js test/heat.test.js test/pages.test.js test/link.test.js test/programs.test.js test/ledger.test.js test/hardware.test.js test/diag.test.js test/recording.test.js test/checks.test.js test/ui.test.js test/prefs.test.js"
   },
   "keywords": [],
   "author": "",
