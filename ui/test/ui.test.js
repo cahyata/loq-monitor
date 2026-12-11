@@ -21,6 +21,13 @@ test("speed formats MB/s across boundaries", () => {
   assert.equal(Ui.speed(10), "10 MB/s");
 });
 
+test("threadLabel names a thread and rounds its load for the bar tooltip", () => {
+  assert.equal(Ui.threadLabel(3, 42), "Thread 3: 42 %");
+  assert.equal(Ui.threadLabel(1, 41.6), "Thread 1: 42 %");
+  assert.equal(Ui.threadLabel(16, 0), "Thread 16: 0 %");
+  assert.equal(Ui.threadLabel(16, 100), "Thread 16: 100 %");
+});
+
 test("noAccess and OLD_SERVICE return the expected messages", () => {
   assert.equal(
     Ui.noAccess("disk activity"),

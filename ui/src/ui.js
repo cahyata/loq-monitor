@@ -13,6 +13,8 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
   /** An amount of data written or read in megabytes, as MB, GB or TB. */
   const moved = (mb) => (mb >= 1048576 ? (mb / 1048576).toFixed(1) + " TB" : mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb.toFixed(mb < 10 ? 1 : 0) + " MB");
   const speed = (v) => (v < 0.005 ? "0" : v < 10 ? v.toFixed(2) : v.toFixed(0)) + " MB/s";
+  /** Screen-reader name and tooltip for one thread's load bar, e.g. "Thread 3: 42 %". */
+  const threadLabel = (thread, load) => `Thread ${thread}: ${Math.round(load)} %`;
   const noAccess = (what) => `Windows did not allow measuring ${what}. The sensor service needs administrator rights.`;
   const OLD_SERVICE = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
   /** A length of time in seconds, as "45 s", "2 min 05 s" or "1 h 05 min". */
@@ -106,7 +108,7 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
     if (rowEls.length) wrap.append(...rowEls);
   }
 
-  return { el, pressed, rate, speed, bytes, moved, noAccess, OLD_SERVICE, clock, hours, money, sortRows, toggleSort, createSortHead, paintTable };
+  return { el, pressed, rate, speed, threadLabel, bytes, moved, noAccess, OLD_SERVICE, clock, hours, money, sortRows, toggleSort, createSortHead, paintTable };
 })();
 
 if (typeof module !== "undefined") module.exports = Ui;   // for the tests, which run in Node

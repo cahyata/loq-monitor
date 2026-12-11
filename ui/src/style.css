@@ -103,7 +103,8 @@ dd { font-size: var(--fs-value); font-weight: bold; color: var(--text); font-var
 dd.warn { color: var(--highlight); } dd.hot { color: var(--accent-primary); }
 
 .cores { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin-top: 4px; flex: 1; min-height: 44px; }
-.cores i { display: block; background: var(--accent-secondary); transform: scaleY(.08); transform-origin: bottom; opacity: .85; }
+.cores i { display: block; position: relative; background: var(--surface-inset); border: 1px solid var(--divider); }
+.cores i::before { content: ""; position: absolute; inset: 0; background: var(--accent-secondary); transform: scaleY(var(--fill, .08)); transform-origin: bottom; opacity: .85; }
 
 .v { font: italic 900 26px/1.1 Impact, "Arial Black", sans-serif; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
 .v small { font: var(--fs-sub) var(--font-mono); color: var(--text-muted); letter-spacing: 0; margin-left: 4px; font-style: normal; }

@@ -7,7 +7,7 @@
    judges the readings. */
 
 (() => {
-const { el, hours, pressed, createSortHead, sortRows, paintTable } = Ui;
+const { el, hours, pressed, createSortHead, sortRows, paintTable, threadLabel } = Ui;
 const HISTORY = 3600;               // samples kept per series (one per second)
 const hist = { cpu: [], gpu: [] };
 let range = 600;                    // seconds shown in the charts
@@ -176,9 +176,18 @@ function draw(s) {
   setDd("cpuClock", cpu.clockMHz != null ? fmt(cpu.clockMHz) + " MHz" : "--");
   const cores = $("cores");
   if (cores.children.length !== cpu.coreLoads.length) {
-    cores.replaceChildren(...cpu.coreLoads.map(() => document.createElement("i")));
+    cores.replaceChildren(...cpu.coreLoads.map(() => {
+      const bar = document.createElement("i");
+      bar.setAttribute("role", "img");
+      return bar;
+    }));
   }
-  cpu.coreLoads.forEach((l, i) => { cores.children[i].style.transform = `scaleY(${Math.max(8, l) / 100})`; });
+  cpu.coreLoads.forEach((l, i) => {
+    const bar = cores.children[i];
+    bar.style.setProperty("--fill", String(Math.max(8, l) / 100));
+    const label = threadLabel(i + 1, l);
+    if (bar.title !== label) { bar.title = label; bar.setAttribute("aria-label", label); }   // only touch the DOM when the rounded load changes
+  });
 
   // GPU
   $("gpuName").textContent = (gpu.name ?? "").replace("NVIDIA GeForce ", "");
