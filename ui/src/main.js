@@ -192,26 +192,8 @@ function updateMini(s) {
   $("mMode").textContent = modeLabel(s.powerMode);
 }
 
-/* One line that says whether anything needs attention, so the answer does not hide in the log. */
-function summaryOf(s) {
-  const NAME = { cpu: "CPU", gpu: "GPU", hotspot: "GPU hotspot", ram: "RAM", vram: "VRAM", battery: "Battery" };
-  const DRIVE = { temp: (f) => `${tf(f.value)}\u00B0`, fill: (f) => `${fmt(f.value)}% full`, life: (f) => `${fmt(f.value)}% life left`, spare: () => "spare blocks low" };
-  const say = (f) => {
-    if (f.part === "drive") return "SSD " + DRIVE[f.kind](f);
-    if (f.part === "gpuLimit") return "GPU slowed (" + f.limit.label.toLowerCase() + ")";
-    const temperature = f.part === "cpu" || f.part === "gpu" || f.part === "hotspot";
-    return NAME[f.part] + " " + (temperature ? tf(f.value) + "\u00B0" : fmt(f.value) + "%");
-  };
-  const found = Rules.findings(s, CFG);
-  const hot = found.filter((f) => f.level === "hot").map(say), watch = found.filter((f) => f.level === "warn").map(say);
-  const parts = [];
-  if (hot.length) parts.push("Hot or critical: " + hot.join(", "));
-  if (watch.length) parts.push("Watch: " + watch.join(", "));
-  const level = hot.length ? "hot" : watch.length ? "warn" : "ok";
-  return { level, text: parts.join("  \u00B7  ") || "Everything is within normal range" };
-}
 function renderSummary(s) {
-  const { level, text } = summaryOf(s);
+  const { level, text } = Rules.summary(s, CFG, { temp: tf, pct: fmt });
   $("sumTag").textContent = level === "hot" ? "ATTENTION" : level === "warn" ? "WATCH" : "ALL NORMAL";
   $("sumTag").className = "tag " + level;
   $("sumText").textContent = text;

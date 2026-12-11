@@ -4,7 +4,7 @@
 "use strict";
 /* The one place that judges readings: which level a temperature, a fill, the battery or a drive is at, what a
    snapshot has that needs attention, and how raw codes are named. Pure: no page, no storage, no clock. The
-   caller passes the user's temperature limits; the pages decide the words and the colors.
+   caller passes the user's temperature limits and the formatters for the summary; the pages decide the colors.
 
    A level is "ok" (Normal), "warn" (Warning) or "hot" (Critical), the class names the style sheets use, and
    "" when there is no reading. Tests: ui/test/rules.test.js. */
@@ -115,6 +115,32 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
     return out;
   }
 
+  /** One line that says whether anything needs attention, so the answer does not hide in the log.
+      `format` holds the display words: `temp(c)` without a degree sign, `pct(v)` without a percent sign.
+      Returns { level, text }; the level is "hot", "warn" or "ok". */
+  function summary(s, limits, format) {
+    const NAME = { cpu: "CPU", gpu: "GPU", hotspot: "GPU hotspot", ram: "RAM", vram: "VRAM", battery: "Battery" };
+    const DRIVE = {
+      temp: (f) => `${format.temp(f.value)}\u00B0`,
+      fill: (f) => `${format.pct(f.value)}% full`,
+      life: (f) => `${format.pct(f.value)}% life left`,
+      spare: () => "spare blocks low",
+    };
+    const say = (f) => {
+      if (f.part === "drive") return "SSD " + DRIVE[f.kind](f);
+      if (f.part === "gpuLimit") return "GPU slowed (" + f.limit.label.toLowerCase() + ")";
+      const temperature = f.part === "cpu" || f.part === "gpu" || f.part === "hotspot";
+      return NAME[f.part] + " " + (temperature ? format.temp(f.value) + "\u00B0" : format.pct(f.value) + "%");
+    };
+    const found = findings(s, limits);
+    const hot = found.filter((f) => f.level === CRITICAL).map(say), watch = found.filter((f) => f.level === WARNING).map(say);
+    const parts = [];
+    if (hot.length) parts.push("Hot or critical: " + hot.join(", "));
+    if (watch.length) parts.push("Watch: " + watch.join(", "));
+    const level = hot.length ? CRITICAL : watch.length ? WARNING : NORMAL;
+    return { level, text: parts.join("  \u00B7  ") || "Everything is within normal range" };
+  }
+
   /** The temperature of each watched sensor next to the limit it is held to: CPU and GPU to the hot limit, the
       hotspot to its own. Each is { key, label, value, limit }; `value` is null when there is no reading. */
   function heatReadings(s, limits) {
@@ -179,7 +205,7 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
     return { down, up };
   }
 
-  return { LIMITS, GPU_LIMITS, HEAT_SENSORS, heatReadings, temp, hotspot, capacity, battery, driveTemp, driveFill, driveLife, drives, driveIssues, driveCondition, sensor, vramPct, gpuLimits, findings, powerMode, isVirtualAdapter, netRates, batteryCare, limitLevel, networkCondition, wifiSignal };
+  return { LIMITS, GPU_LIMITS, HEAT_SENSORS, heatReadings, temp, hotspot, capacity, battery, driveTemp, driveFill, driveLife, drives, driveIssues, driveCondition, sensor, vramPct, gpuLimits, findings, summary, powerMode, isVirtualAdapter, netRates, batteryCare, limitLevel, networkCondition, wifiSignal };
 })();
 
 if (typeof module !== "undefined") module.exports = Rules;   // for the tests, which run in Node

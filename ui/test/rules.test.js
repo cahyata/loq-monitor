@@ -19,6 +19,9 @@ function quiet(change = {}) {
 }
 const driveHardware = (name, sensors) => ({ name, type: "Storage", sensors: sensors.map(([type, n, value]) => ({ type, name: n, value })) });
 const found = (change, user = limits) => Rules.findings(quiet(change), user).map((f) => [f.part, f.kind ?? null, f.level]);
+/** The display words the page injects: a bare temperature and a bare percentage. */
+const words = { temp: (c) => (c == null ? "--" : String(c)), pct: (v) => (v == null ? "--" : String(v)) };
+const summary = (change, user = limits) => Rules.summary(quiet(change), user, words);
 
 test("a CPU or GPU temperature follows the user's limits", () => {
   levels((c) => Rules.temp(c, limits), [[null, ""], [undefined, ""], [74.9, "ok"], [75, "warn"], [89.9, "warn"], [90, "hot"]]);
@@ -187,4 +190,51 @@ test("Wi-Fi signal bands classify percentage thresholds", () => {
   assert.deepEqual(Rules.wifiSignal(40), { kind: "fair", level: "warn", value: 40 });
   assert.deepEqual(Rules.wifiSignal(39.9), { kind: "weak", level: "warn", value: 39.9 });
   assert.deepEqual(Rules.wifiSignal(0), { kind: "weak", level: "warn", value: 0 });
+});
+
+test("a quiet snapshot has a normal summary with no findings to name", () => {
+  assert.deepEqual(summary(), { level: "ok", text: "Everything is within normal range" });
+});
+
+test("warnings alone make one watch line, in finding order", () => {
+  assert.deepEqual(summary({ cpu: { tempC: 80 }, ram: { loadPct: 85 } }),
+    { level: "warn", text: "Watch: CPU 80\u00B0, RAM 85%" });
+});
+
+test("critical findings come before warnings and keep their order", () => {
+  const { level, text } = summary({
+    cpu: { tempC: 92 },
+    gpu: { tempC: 80, hotspotC: 96, vramUsedMB: 7000, vramTotalMB: 8000, throttleMask: 0x4 | 0x20 },
+    ram: { loadPct: 95 },
+    storage: [{ name: "Drive A", tempC: 71, usedPct: 96, lifePct: 8 }],
+    battery: { levelPct: 20 },
+  });
+  assert.equal(level, "hot");
+  assert.equal(text, "Hot or critical: CPU 92\u00B0, GPU hotspot 96\u00B0, RAM 95%, SSD 8% life left, GPU slowed (heat limit)" +
+    "  \u00B7  Watch: GPU 80\u00B0, VRAM 87.5%, SSD 71\u00B0, SSD 96% full, Battery 20%");
+});
+
+test("a drive summary names the kind: temperature, fill, life or spare blocks", () => {
+  assert.deepEqual(summary({ storage: [{ name: "Drive A", tempC: 75, usedPct: 50, lifePct: 95 }] }),
+    { level: "warn", text: "Watch: SSD 75\u00B0" });
+  assert.deepEqual(summary({ storage: [{ name: "Drive A", tempC: 45, usedPct: 95, lifePct: 95 }] }),
+    { level: "warn", text: "Watch: SSD 95% full" });
+  assert.deepEqual(summary({ storage: [{ name: "Drive A", tempC: 45, usedPct: 50, lifePct: 15 }] }),
+    { level: "warn", text: "Watch: SSD 15% life left" });
+  assert.deepEqual(summary({
+    storage: [{ name: "Drive A", tempC: 45, usedPct: 50, lifePct: 95 }],
+    hardware: [driveHardware("Drive A", [["Level", "Available Spare", 3], ["Level", "Available Spare Threshold", 5]])],
+  }), { level: "hot", text: "Hot or critical: SSD spare blocks low" });
+});
+
+test("a GPU limit says the GPU was slowed and names the limit in lowercase", () => {
+  assert.deepEqual(summary({ gpu: { tempC: 45, throttleMask: 0x80 } }),
+    { level: "warn", text: "Watch: GPU slowed (power brake)" });
+  assert.deepEqual(summary({ gpu: { tempC: 45, throttleMask: 0x20 } }),
+    { level: "hot", text: "Hot or critical: GPU slowed (heat limit)" });
+});
+
+test("a critical hotspot is named GPU hotspot, not GPU", () => {
+  assert.deepEqual(summary({ gpu: { tempC: 45, hotspotC: 96 } }),
+    { level: "hot", text: "Hot or critical: GPU hotspot 96\u00B0" });
 });
