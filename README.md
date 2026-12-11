@@ -5,6 +5,7 @@
 # LOQ Monitor
 
 [![Latest release](https://img.shields.io/github/v/release/cahyata/loq-monitor?style=flat-square&label=Release)](https://github.com/cahyata/loq-monitor/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/cahyata/loq-monitor/ci.yml?style=flat-square&label=CI)](https://github.com/cahyata/loq-monitor/actions/workflows/ci.yml)
 [![Build](https://img.shields.io/github/actions/workflow/status/cahyata/loq-monitor/release.yml?style=flat-square&label=Build)](https://github.com/cahyata/loq-monitor/actions/workflows/release.yml)
 ![Platform: Windows 11](https://img.shields.io/badge/Platform-Windows_11_x64-0078d4?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
@@ -50,7 +51,7 @@ Each picture follows the theme of the page you read it on. The app has a dark an
 | **Programs** | Every running program with its CPU, memory, GPU, disk and network use, in a table you can sort and filter. Measured only while this page is open. |
 | **Stats** | Drive health, total data written and the programs using the drives. Power draw, energy and cost. CPU and GPU power limits per power mode. Network speed, Wi-Fi signal and ping. Session minimum, average and maximum. |
 | **Hardware** | Two sections. Sensors: every sensor grouped by hardware, with value, minimum and maximum, a filter and pinned favorites. Machine: device, firmware, Windows, processor, graphics, memory, drives, network and battery facts, with hidden addresses and a plain text report to copy. |
-| **Diagnosis** | Buttons that run the diagnosis tools of Windows, such as the battery report, drive health and a system file check; they repair nothing. The times a temperature passed its limit. Hardware errors, blue screens, driver and drive errors and program crashes from the Windows Event Log. CSV export of the sensor readings of the last 6 hours. |
+| **Diagnosis** | Buttons that run the diagnosis tools of Windows, such as the battery report, drive health and a system file check; they repair nothing. The times a temperature passed its limit. Hardware errors, blue screens, driver and drive errors and program crashes from the Windows Event Log, and a history of restarts and shutdowns with their cause. CSV export of the sensor readings of the last 6 hours. |
 | **Care** | What shortens the life of the battery, cooling, drives and adapter and what helps, each tip with its source, plus advice drawn from the current readings. |
 | **Overlay** | A click-through panel over your game with the readings you pick, including FPS, frame time and 1% low. Presets, order, position, display, size, color and font are adjustable. |
 
