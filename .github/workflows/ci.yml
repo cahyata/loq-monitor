@@ -1,0 +1,64 @@
+# LOQ Monitor | CI workflow
+# Author: cahyata
+# Copyright (c) 2026 cahyata
+#
+# Runs the tests of the sensor service, the UI modules and the Rust shell on every push to main and
+# on every pull request, so a broken change shows up before a release tag does.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ui/src-tauri
+
+      - name: Test the sensor service
+        run: dotnet test SensorService.Tests -c Release
+
+      - name: Install UI dependencies
+        working-directory: ui
+        run: npm ci
+
+      - name: Test the UI modules
+        working-directory: ui
+        run: npm test
+
+      # tauri.conf.json lists SensorService/publish as a bundle resource, and the build script of the
+      # Rust shell stops when it is missing. The tests do not bundle anything, so one file is enough.
+      - name: Stand in for the published service
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force SensorService/publish | Out-Null
+          Set-Content SensorService/publish/placeholder.txt 'ci'
+
+      - name: Test the Rust shell
+        working-directory: ui/src-tauri
+        run: cargo test --lib

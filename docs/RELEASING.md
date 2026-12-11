@@ -2,6 +2,8 @@
 
 A release is a git tag. The workflow in `.github/workflows/release.yml` builds the installer, signs the update package and publishes a GitHub Release. Installed apps read `latest.json` from the latest release and offer the update.
 
+The workflow `.github/workflows/ci.yml` runs the service, UI and Rust tests on every push to `main` and every pull request. Check that it is green on the commit you tag.
+
 ## Publish a version
 
 1. Set the new `version` in `ui/src-tauri/tauri.conf.json`. Also set it in `ui/src-tauri/Cargo.toml` so the two agree.
