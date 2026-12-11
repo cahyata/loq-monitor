@@ -4,6 +4,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-11
+
 ### Added
 
 - Diagnosis has a **Windows Checks** card with a button for each of these tools of Windows: battery report, power
