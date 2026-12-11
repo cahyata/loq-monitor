@@ -45,6 +45,11 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
   spin arrows.
 - Every scrollbar looks like the page's: a square thumb in the page colour, without arrow buttons.
 
+### Fixed
+
+- Stats starts a new day at local midnight instead of at 07:00 in UTC+7, and the second that crosses midnight now
+  counts towards the new day.
+
 ## [0.8.0] - 2026-12-05
 
 ### Added

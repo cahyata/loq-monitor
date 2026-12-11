@@ -5,89 +5,38 @@
 /* The STATS tab (file and ids keep the old name, insights): the power draw and the energy used, why the GPU is being held back, the network,
    drive health and data written, and min, average and max for this session. The session numbers and
    the energy total are collected from every snapshot, also while another tab or the tray is showing,
-   so they are right when the tab is opened. The program ranking has its own page. Shares $, store,
-   Link, tf and deg with main.js; rules.js judges the readings. */
+   so they are right when the tab is opened. The accounting is pure in ledger.js; this page keeps the storage,
+   hands each snapshot with its time to the ledger and draws what the ledger's view returns. The program ranking
+   has its own page. Shares $, store, Link, tf and deg with main.js; rules.js judges the readings. */
 
 (() => {
   const { el, pressed, rate, speed, noAccess, OLD_SERVICE, clock, sortRows, createSortHead, paintTable } = Ui;
   let active = false, last = null;
-  let prevAt = 0;
   const PROGRAMS_SHOWN = 5;   // each program list starts this short; its button shows the rest
   let allDisk = false;
 
-  /** One bucket of statistics per measured value. */
-  const bucket = () => ({ min: Infinity, max: -Infinity, sum: 0, n: 0 });
-  const add = (b, v) => { if (v == null || !Number.isFinite(v)) return; b.min = Math.min(b.min, v); b.max = Math.max(b.max, v); b.sum += v; b.n++; };
-  const fresh = () => ({ start: Date.now(), wh: 0, limitSec: {}, disk: {}, stats: { cpuTemp: bucket(), gpuTemp: bucket(), cpuLoad: bucket(), gpuLoad: bucket(), gpuPower: bucket(), ram: bucket() }, secs: 0 });
-  let sess = fresh();
-
-  // Energy and limit time for today, kept across restarts.
-  const dayKey = () => new Date().toISOString().slice(0, 10);
-  let day = (() => {
-    try { const d = JSON.parse(store.get("insday", "null")); if (d && d.date === dayKey()) return d; } catch { /* start a new day */ }
-    return { date: dayKey(), wh: 0, limitSec: {} };
-  })();
-  day.disk ??= {};   // data written by each drive at the first reading of the day
-  let savedAt = 0;
-  const saveDay = () => { savedAt = Date.now(); store.set("insday", JSON.stringify(day)); };
-
-
-  /* Only the battery measures the whole laptop, and only while it drains. The rest of the laptop (screen, drives, fans,
-     board) is learned from those moments as the difference to CPU plus GPU, and added back while the charger is plugged in. */
-  let rest = (() => { const v = parseFloat(store.get("insrest", "")); return Number.isFinite(v) ? v : null; })();
-  let restSaved = 0;
-  const parts = (s) => (s.cpu?.powerW ?? 0) + (s.gpu?.powerW ?? 0);
-
-  function learnRest(s) {
-    const r = s.battery?.rateW;
-    if (r == null || r >= -0.5 || s.cpu?.powerW == null || s.gpu?.powerW == null) return;   // needs the whole-laptop reading and both parts
-    const other = Math.min(80, Math.max(0, -r - parts(s)));
-    rest = rest == null ? other : rest * 0.97 + other * 0.03;
-    if (Date.now() - restSaved > 30000) { restSaved = Date.now(); store.set("insrest", rest.toFixed(1)); }
-  }
-
-  /** Power now. `estimated` is true when the charger is plugged in and the rest of the laptop comes from what was learned. */
-  function power(s) {
-    const r = s.battery?.rateW;
-    if (r != null && r < -0.5) return { w: -r, estimated: false, note: "The whole laptop, measured at the battery." };
-    if (rest != null) return { w: parts(s) + rest, estimated: true, note: `Estimated: CPU and GPU plus about ${rest.toFixed(0)} W for the rest of the laptop, learned while it ran on battery.` };
-    return { w: parts(s), estimated: false, note: "CPU and GPU only. Use the laptop on battery once and this page learns the power of the rest." };
-  }
-
-  /* ---- network speed history (last 5 minutes), kept from every snapshot ---- */
-  const netHist = [];
-  const NET_KEEP = 300;
+  /* The day record and the learned rest keep the same keys and the same form as before, so earlier data still loads. */
+  const ledger = Ledger.create({
+    saved: {
+      day: (() => { try { return JSON.parse(store.get("insday", "null")); } catch { return null; } })(),
+      rest: (() => { const v = parseFloat(store.get("insrest", "")); return Number.isFinite(v) ? v : null; })(),
+    },
+    now: Date.now(),
+  });
+  let savedAt = 0, restSaved = 0, savedDayDate = ledger.toSave().day.date;
+  const saveDay = () => { const { day } = ledger.toSave(); savedAt = Date.now(); store.set("insday", JSON.stringify(day)); };
 
   /** Called for every snapshot. */
   function collect(s) {
     last = s;
-    const now = Date.now(), dt = prevAt ? Math.min(5, (now - prevAt) / 1000) : 0;
-    prevAt = now;
-    if (dt > 0) {
-      learnRest(s);
-      const p = power(s);
-      const wh = (p.w * dt) / 3600;
-      sess.wh += wh; day.wh += wh; sess.secs += dt;
-      if (p.estimated) sess.est = true;
-      for (const l of Rules.gpuLimits(s.gpu?.throttleMask)) { sess.limitSec[l.bit] = (sess.limitSec[l.bit] ?? 0) + dt; day.limitSec[l.bit] = (day.limitSec[l.bit] ?? 0) + dt; }
-      if (day.date !== dayKey()) day = { date: dayKey(), wh, limitSec: {}, disk: {} };
-      if (now - savedAt > 30000) saveDay();
+    const now = Date.now();
+    ledger.add(s, now);
+    const data = ledger.toSave();
+    if (data.day.date !== savedDayDate || now - savedAt > 30000) {
+      savedDayDate = data.day.date; savedAt = now;
+      store.set("insday", JSON.stringify(data.day));
     }
-    markDrives(s);
-    netHist.push(Rules.netRates(s)); if (netHist.length > NET_KEEP) netHist.shift();
-    const st = sess.stats;
-    add(st.cpuTemp, s.cpu?.tempC); add(st.gpuTemp, s.gpu?.tempC); add(st.cpuLoad, s.cpu?.load); add(st.gpuLoad, s.gpu?.load);
-    add(st.gpuPower, s.gpu?.powerW); add(st.ram, s.ram?.usedGB);
-  }
-
-  /* ---- drives ---- */
-  /** Remembers where each drive's write counter stood at the start of the session and of the day. */
-  function markDrives(s) {
-    for (const d of Rules.drives(s)) {
-      if (d.written == null) continue;
-      sess.disk[d.key] ??= d.written;
-      if (day.disk[d.key] == null) { day.disk[d.key] = d.written; saveDay(); }
-    }
+    if (data.rest != null && now - restSaved > 30000) { restSaved = now; store.set("insrest", data.rest.toFixed(1)); }
   }
 
   /* ---- what the service should measure ---- */
@@ -116,30 +65,31 @@
     return col ? sortRows(list, col, state.dir) : list;
   };
 
-  function paintPower(s) {
-    const p = power(s);
+  function paintPower() {
+    const v = ledger.view(), p = v.power;
     $("insWatts").textContent = (p.estimated ? "~" : "") + p.w.toFixed(0);
     $("insWattsNote").textContent = p.note;
     const tariff = parseFloat(store.get("tariff", "")), cur = store.get("currency", "");
     const money = (wh) => (Number.isFinite(tariff) && tariff > 0 ? "  ·  " + Ui.money((wh / 1000) * tariff, cur, tariff >= 100 ? 0 : 2) : "");
     const dl = $("insEnergy");
     dl.replaceChildren(
-      el("dt", null, "This session"), el("dd", null, sess.wh.toFixed(1) + " Wh" + money(sess.wh)),
-      el("dt", null, "Today"), el("dd", null, day.wh.toFixed(1) + " Wh" + money(day.wh)));
-    if (sess.est) dl.append(el("dt", null, "Note"), el("dd", null, "Includes estimates while the charger was plugged in."));
+      el("dt", null, "This session"), el("dd", null, v.sessionWh.toFixed(1) + " Wh" + money(v.sessionWh)),
+      el("dt", null, "Today"), el("dd", null, v.dayWh.toFixed(1) + " Wh" + money(v.dayWh)));
+    if (v.estimated) dl.append(el("dt", null, "Note"), el("dd", null, "Includes estimates while the charger was plugged in."));
     $("insTariff").hidden = Number.isFinite(tariff) && tariff > 0;
   }
 
   const LIM_COLS = [
     { key: "name", label: "LIMIT", value: (l) => l.name },
-    { key: "sess", label: "THIS SESSION", numeric: true, value: (l) => sess.limitSec[l.bit] ?? 0 },
-    { key: "day", label: "TODAY", numeric: true, value: (l) => day.limitSec[l.bit] ?? 0 },
+    { key: "sess", label: "THIS SESSION", numeric: true, value: (l) => ledger.view().sessionLimitSec[l.bit] ?? 0 },
+    { key: "day", label: "TODAY", numeric: true, value: (l) => ledger.view().dayLimitSec[l.bit] ?? 0 },
   ];
   const limSort = { key: null, dir: "desc" };
   const limHead = createSortHead("sysrow", LIM_COLS, limSort, () => { if (last) paintLimits(last); });
   limHead.row.style.setProperty("--cols", "3");
 
   function paintLimits(s) {
+    const v = ledger.view();
     const now = Rules.gpuLimits(s.gpu?.throttleMask);
     const worst = now[0];
     $("insLimitState").textContent = s.gpu?.throttleMask == null ? "Not available" : worst ? worst.label : "No limit";
@@ -147,11 +97,11 @@
       ? "This needs an NVIDIA GPU with its driver, and a sensor service that is as new as this app."
       : worst ? worst.text : "The GPU is running without being held back right now.";
     // Only the limits that happened are listed, so the table is not a wall of zeros.
-    const hit = sortWith(Rules.GPU_LIMITS.filter((l) => (sess.limitSec[l.bit] ?? 0) > 0 || (day.limitSec[l.bit] ?? 0) > 0), LIM_COLS, limSort);
+    const hit = sortWith(Rules.GPU_LIMITS.filter((l) => (v.sessionLimitSec[l.bit] ?? 0) > 0 || (v.dayLimitSec[l.bit] ?? 0) > 0), LIM_COLS, limSort);
     const wrap = $("insLimits");
     if (!hit.length) { wrap.replaceChildren(el("p", "note dim", "No limit has held the GPU back so far today.")); return; }
     paintTable(wrap, limHead.row, hit.map((l) => {
-      const x = row([l.name, clock(sess.limitSec[l.bit] ?? 0), clock(day.limitSec[l.bit] ?? 0)]);
+      const x = row([l.name, clock(v.sessionLimitSec[l.bit] ?? 0), clock(v.dayLimitSec[l.bit] ?? 0)]);
       x.title = l.text;
       return x;
     }));
@@ -255,6 +205,7 @@
   }
 
   function paintNetChart() {
+    const v = ledger.view(), netHist = v.netHist, NET_KEEP = v.netKeep;
     const cv = $("insNetChart"), dpr = window.devicePixelRatio || 1;
     const w = cv.clientWidth, h = cv.clientHeight;
     if (!w) return;
@@ -389,12 +340,13 @@
 
   /** The drives side by side, so each reading is named once. A reading no drive reports is left out. */
   function driveTable(list) {
+    const v = ledger.view();
     const total = (gb) => (gb == null ? null : bytes(gb));
     const since = (d, base) => (d.written == null || base == null ? null : bytes(Math.max(0, d.written - base)));
     const count = (v, unit = "") => (v == null ? null : Math.round(v).toLocaleString("en-US") + unit);
     const groups = [
-      ["DATA", [["Written in total", (d) => total(d.written)], ["Written this session", (d) => since(d, sess.disk[d.key])],
-        ["Written today", (d) => since(d, day.disk[d.key])], ["Read in total", (d) => total(d.read)]]],
+      ["DATA", [["Written in total", (d) => total(d.written)], ["Written this session", (d) => since(d, v.sessionDisk[d.key])],
+        ["Written today", (d) => since(d, v.dayDisk[d.key])], ["Read in total", (d) => total(d.read)]]],
       ["CONDITION", [
         ["Temperature", (d) => (d.temp == null ? null : tf(d.temp) + deg() + (d.tempWarn == null ? "" : " (warns at " + tf(d.tempWarn) + deg() + ")"))],
         ["Spare blocks", (d) => (d.spare == null ? null : d.spare.toFixed(0) + " %" + (d.spareMin == null ? "" : " (warns at " + d.spareMin.toFixed(0) + " %)"))]]],
@@ -459,8 +411,9 @@
   }
 
   function paintStats() {
-    $("insSessionLen").textContent = "Running for " + clock((Date.now() - sess.start) / 1000);
-    const st = sess.stats, T = (b, k) => (b.n ? tf(k === "avg" ? b.sum / b.n : b[k], 0) + deg() : "--");
+    const v = ledger.view();
+    $("insSessionLen").textContent = "Running for " + clock((Date.now() - v.sessionStart) / 1000);
+    const st = v.stats, T = (b, k) => (b.n ? tf(k === "avg" ? b.sum / b.n : b[k], 0) + deg() : "--");
     const P = (b, k, d, u) => (b.n ? (k === "avg" ? b.sum / b.n : b[k]).toFixed(d) + u : "--");
     const defs = [
       { name: "CPU temperature", fmt: (b, k) => T(b, k), b: st.cpuTemp },
@@ -475,13 +428,13 @@
 
   function paint() {
     if (!last) return;
-    paintPower(last); paintLimits(last); paintLimitsCard(last); paintNetwork(last); paintStorage(last); paintStats();
+    paintPower(); paintLimits(last); paintLimitsCard(last); paintNetwork(last); paintStorage(last); paintStats();
   }
 
   /* ---- controls ---- */
   $("insDiskMore").onclick = () => { allDisk = !allDisk; if (last) paintStorage(last); };
   $("insNetMask").onclick = () => { netMask = !netMask; store.set("insmask", netMask ? "on" : "off"); if (last) paintNetwork(last); };
-  confirmTwice($("insReset"), "CLICK AGAIN TO RESET", () => { sess = fresh(); if (last) { markDrives(last); paint(); } });
+  confirmTwice($("insReset"), "CLICK AGAIN TO RESET", () => { ledger.reset(Date.now()); if (last) paint(); });
   $("insTariff").onclick = () => openSettings("power", "cfgTariff");
   addEventListener("beforeunload", saveDay);
 
