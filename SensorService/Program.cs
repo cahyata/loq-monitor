@@ -35,6 +35,28 @@ var clients = new ConcurrentDictionary<ClientSession, byte>();
 var onDemand = new Dictionary<string, IOnDemand> { ["fps"] = fps, ["procs"] = procs, ["programs"] = procs.ListDemand, ["net"] = net, ["limits"] = reader.LimitsDemand };
 var sendLimit = TimeSpan.FromSeconds(10);
 string latestJson = "{}";
+var publishGate = new object();
+Snapshot? lastSnap = null;
+void Publish(Snapshot snap)
+{
+    lock (publishGate)
+    {
+        lastSnap = snap;
+        latestJson = JsonSerializer.Serialize(snap, jsonOptions);
+        if (!clients.IsEmpty)
+        {
+            var bytes = Encoding.UTF8.GetBytes(latestJson);
+            foreach (var client in clients.Keys) client.Post(bytes);   // queued only: the sensor loop never waits for a client
+        }
+    }
+}
+procs.Ready += () =>
+{
+    Snapshot? snap;
+    lock (publishGate) snap = lastSnap;
+    if (snap is null || procs.Current is not { } current) return;
+    Publish(snap with { Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Processes = current });
+};
 // RequestGate owns the allowlist and the caches; the service only copies its answers onto the response.
 var requestGate = new RequestGate(
     () => latestJson,
@@ -60,13 +82,7 @@ try
     do
     {
         fps.Tick();
-        var snap = reader.Read() with { Fps = fps.Current(), Processes = procs.Current, Network = net.Current };
-        latestJson = JsonSerializer.Serialize(snap, jsonOptions);
-        if (!clients.IsEmpty)
-        {
-            var bytes = Encoding.UTF8.GetBytes(latestJson);
-            foreach (var client in clients.Keys) client.Post(bytes);   // queued only: the sensor loop never waits for a client
-        }
+        Publish(reader.Read() with { Fps = fps.Current(), Processes = procs.Current, Network = net.Current });
     }
     while (await timer.WaitForNextTickAsync(cts.Token));
 }

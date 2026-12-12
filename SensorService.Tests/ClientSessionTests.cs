@@ -171,4 +171,26 @@ public sealed class ClientSessionTests
         Assert.True(s.Socket.Aborted);
         Assert.Equal(1, s.Fps.Released);
     }
+
+    [Fact]
+    public void Program_list_demand_fires_first_acquire_only_when_count_rises_from_zero()
+    {
+        var sampler = new Counted();
+        var firsts = 0;
+        var list = new ProgramListDemand(sampler, () => firsts++);
+
+        list.Acquire();
+        list.Acquire();
+        Assert.True(list.Wanted);
+        Assert.Equal(1, firsts);
+        Assert.Equal(2, sampler.Acquired);
+
+        list.Release();
+        Assert.True(list.Wanted);
+        list.Release();
+        Assert.False(list.Wanted);
+
+        list.Acquire();
+        Assert.Equal(2, firsts);
+    }
 }

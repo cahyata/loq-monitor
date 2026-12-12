@@ -4,6 +4,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+### Changed
+
+- Opening the Programs page now shows program measures in under a second instead of waiting 3–4 seconds for the first periodic scan.
+
 ## [0.9.0] - 2026-12-11
 
 ### Added

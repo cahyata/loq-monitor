@@ -24,11 +24,16 @@ sealed class DemandCount : IOnDemand
 /// <summary>
 /// The request for the full program list. It needs the scan too, so asking for it also asks <paramref name="sampler"/>.
 /// </summary>
-sealed class ProgramListDemand(IOnDemand sampler) : IOnDemand
+sealed class ProgramListDemand(IOnDemand sampler, Action? onFirstAcquire = null) : IOnDemand
 {
     int _count;
     public bool Wanted => Volatile.Read(ref _count) > 0;
-    public void Acquire() { Interlocked.Increment(ref _count); sampler.Acquire(); }
+    public void Acquire()
+    {
+        var first = Interlocked.Increment(ref _count) == 1;
+        sampler.Acquire();
+        if (first) onFirstAcquire?.Invoke();
+    }
     public void Release() { Interlocked.Decrement(ref _count); sampler.Release(); }
 }
 

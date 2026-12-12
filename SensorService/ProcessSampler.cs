@@ -12,30 +12,33 @@ using System.Management;
 /// </summary>
 sealed class ProcessSampler : IOnDemand, IDisposable
 {
-    const int EveryMs = 3000;
+    const int FirstDelayMs = 150, EveryMs = 3000;
     // Quieter programs are left out: below about 5 KB/s on a drive, which would show as zero, and 1 KB/s on the network.
     const double MinDiskPerSecond = 0.005 * 1048576, MinNetPerSecond = 1000;
 
     readonly object _gate = new();
     readonly ProgramRanking _ranking = new(Environment.ProcessorCount);
     Timer? _timer;
-    int _demand, _busy;
+    int _demand, _busy, _rescan;
     volatile ProcessInfo? _latest;
     volatile KernelTracer? _tracer;
 
     public ProcessInfo? Current => _latest;
 
+    /// <summary>Raised when the first process ranking or full program list becomes available.</summary>
+    public event Action? Ready;
+
     /// <summary>While wanted, each scan also lists every running program, not only the top ten of each measure.</summary>
     public ProgramListDemand ListDemand { get; }
 
-    public ProcessSampler() => ListDemand = new ProgramListDemand(this);
+    public ProcessSampler() => ListDemand = new ProgramListDemand(this, RequestFullList);
 
     public void Acquire()
     {
         lock (_gate)
         {
             if (_demand++ == 0) _tracer = KernelTracer.Start();
-            _timer ??= new Timer(_ => Sample(), null, 0, EveryMs);
+            _timer ??= new Timer(_ => Sample(), null, 0, Timeout.Infinite);
         }
     }
 
@@ -44,16 +47,62 @@ sealed class ProcessSampler : IOnDemand, IDisposable
         lock (_gate)
         {
             if (_demand > 0) _demand--;
-            if (_demand == 0) { _timer?.Dispose(); _timer = null; _latest = null; _tracer?.Dispose(); _tracer = null; _ranking.Reset(); }
+            if (_demand == 0)
+            {
+                _timer?.Dispose(); _timer = null;
+                _latest = null;
+                _tracer?.Dispose(); _tracer = null;
+                _ranking.Reset();
+                Volatile.Write(ref _rescan, 0);
+            }
+        }
+    }
+
+    /// <summary>If the sampler is already running for top-10 stats, scan now so the full list appears without waiting.</summary>
+    void RequestFullList()
+    {
+        lock (_gate)
+        {
+            if (_demand == 0 || _latest is null || _latest.All is not null) return;
+            if (Volatile.Read(ref _busy) == 1) Volatile.Write(ref _rescan, 1);
+            else _timer?.Change(0, Timeout.Infinite);
         }
     }
 
     void Sample()
     {
         if (Interlocked.Exchange(ref _busy, 1) == 1) return;   // the last scan is still running
-        try { _latest = Scan() ?? _latest; }
+        var notify = false;
+        try
+        {
+            var next = Scan();
+            if (next is not null)
+            {
+                lock (_gate)
+                {
+                    if (_demand > 0)
+                    {
+                        var prev = _latest;
+                        _latest = next;
+                        notify = prev is null || (prev.All is null && next.All is not null);
+                    }
+                }
+            }
+        }
         catch { /* keep the previous result */ }
-        finally { Volatile.Write(ref _busy, 0); }
+        finally
+        {
+            Volatile.Write(ref _busy, 0);
+            lock (_gate)
+            {
+                if (_demand > 0 && _timer is not null)
+                {
+                    var delay = Interlocked.Exchange(ref _rescan, 0) == 1 ? 0 : _latest is null ? FirstDelayMs : EveryMs;
+                    _timer.Change(delay, Timeout.Infinite);
+                }
+            }
+        }
+        if (notify) Ready?.Invoke();
     }
 
     /// <summary>
@@ -61,7 +110,13 @@ sealed class ProcessSampler : IOnDemand, IDisposable
     /// raw counters, which are running totals, and divides the change by the time between two scans. The first scan
     /// has nothing to compare with and returns null.
     /// </summary>
-    ProcessInfo? Scan() => _ranking.Update(ReadProcessCounters(), ReadGpuCounters(), ScanTraffic, ListDemand.Wanted);
+    ProcessInfo? Scan()
+    {
+        var gpuTask = Task.Run(ReadGpuCounters);
+        var proc = ReadProcessCounters();
+        var gpu = gpuTask.GetAwaiter().GetResult();
+        return _ranking.Update(proc, gpu, ScanTraffic, ListDemand.Wanted);
+    }
 
     static ProcessCounters[] ReadProcessCounters()
     {
