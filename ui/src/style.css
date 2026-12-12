@@ -668,6 +668,7 @@ button.src:hover { color: var(--page-accent); text-decoration-style: solid; }
 /* Status is read only text on the left of the window controls. It is not a button, so it carries no border. */
 #titlebar .status { margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: var(--fs-sub); letter-spacing: 1px; color: var(--text-muted); }
 #titlebar .status .st { display: inline-flex; gap: 6px; white-space: nowrap; }
+#titlebar .status .st[hidden] { display: none; }
 #titlebar .status b { font-weight: normal; color: var(--highlight); }
 #titlebar .status b.on { color: var(--success); }
 #titlebar .status .mode b { color: var(--text-strong); }
