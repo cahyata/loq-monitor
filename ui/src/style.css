@@ -562,9 +562,13 @@ dl.kv dd { font-size: 13px; font-weight: normal; color: var(--text-strong); over
 .tile { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface-inset); border: 1px solid var(--divider); font-size: 12px; line-height: 1.35; }
 .tile .bignum { font-size: 34px; min-width: 1.2em; }
 .sysrow.heatrow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr) repeat(2, minmax(0, .8fr)) minmax(0, 1.4fr) minmax(0, 1.2fr); }
-.sysrow.powerrow { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 2.4fr) minmax(0, 1.3fr); align-items: center; }
-.sysrow.evrow { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; }
-.sysrow.progrow { grid-template-columns: minmax(0, 2fr) minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 2fr); }
+.sysrow.powerrow { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 2.4fr) minmax(0, 1.3fr) 76px; align-items: center; }
+.sysrow.evrow { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1.2fr) 76px; align-items: center; }
+.sysrow.progrow { grid-template-columns: minmax(0, 2fr) minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 2fr) 76px; align-items: center; }
+#diagTab .sysrow:not(.head) [role="cell"], #diagTab .note { -webkit-user-select: text; user-select: text; cursor: text; }
+#diagTab .sysrow [role="cell"]:has(.diag-copy) { overflow: visible; text-align: right; user-select: none; cursor: default; }
+button.act.diag-copy { padding: 2px 8px; min-width: 68px; font-size: 10px; color: var(--text-muted); border-color: var(--border); user-select: none; }
+button.act.diag-copy:hover, button.act.diag-copy:focus-visible { color: var(--page-accent); border-color: var(--page-accent); }
 .evwhat b { display: block; font-weight: normal; color: var(--text-strong); white-space: normal; }
 .evwhat small { display: block; color: var(--text-muted); font-size: var(--fs-sub); white-space: normal; }
 .sysrow .hot, .evwhat b.hot, .tile b.hot { color: var(--danger); }

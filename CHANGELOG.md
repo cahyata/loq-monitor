@@ -6,6 +6,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Added
 
+- Diagnosis tables now allow selecting and copying text directly, and each row in **Windows Problems**, **Programs that crashed or stopped responding**, and **Restart and Shutdown History** has a **COPY** button that copies a search-ready summary including the Event ID, source, or exception code.
 - User-facing error alert and toast notifications across the main window and game overlay for caught errors, failed sensor-service API requests, Tauri command failures, storage/parsing issues, and unexpected runtime errors or rejections, with deduplication and dismiss controls.
 
 ### Changed

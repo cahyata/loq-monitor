@@ -51,3 +51,22 @@ test("sortBy sorts heat, power, event and program rows ascending and descending"
   assert.deepEqual(Diag.sortBy(heat, Diag.HEAT_COLS, { key: "lasted", dir: "desc" }).map((x) => x.s), ["cpu", "gpu"]);
   assert.deepEqual(Diag.sortBy(heat, Diag.HEAT_COLS, { key: "p", dir: "asc" }).map((x) => x.s), ["cpu", "gpu"]);
 });
+
+test("copy formatters build search-ready strings for events, programs, and power rows", () => {
+  assert.equal(
+    Diag.formatEventCopy({ title: "Driver reset", detail: "nvlddmkm", id: 4101, source: "Display" }),
+    "Driver reset nvlddmkm (Event 4101, Display)",
+  );
+  assert.equal(
+    Diag.formatEventCopy({ title: "Blue screen", detail: "", id: null, source: "" }),
+    "Blue screen",
+  );
+  assert.equal(
+    Diag.formatProgramCopy({ name: "dwm.exe", module: "ucrtbase.dll", code: "0xc0000409" }),
+    "dwm.exe ucrtbase.dll Exception code 0xc0000409",
+  );
+  assert.equal(
+    Diag.formatPowerCopy({ action: "Unexpected shutdown", cause: "Power loss", detail: "Dirty boot", program: null, id: 41, source: "Kernel-Power" }),
+    "Unexpected shutdown Power loss Dirty boot (Event 41, Kernel-Power)",
+  );
+});

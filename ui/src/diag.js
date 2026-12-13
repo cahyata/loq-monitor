@@ -79,14 +79,35 @@ const Diag = (() => {
     return U.sortRows(rows, colByKey(cols, state.key), state.dir);
   }
 
-  return { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy };
+  /** Search-friendly text for a Windows problem row. */
+  function formatEventCopy(g) {
+    const parts = [g.title, g.detail].filter(Boolean);
+    const meta = [g.id != null ? "Event " + g.id : "", g.source].filter(Boolean).join(", ");
+    if (meta) parts.push("(" + meta + ")");
+    return parts.join(" ");
+  }
+
+  /** Search-friendly text for a crashed/not-responding program row. */
+  function formatProgramCopy(p) {
+    return [p.name, p.module, p.code ? "Exception code " + p.code : ""].filter(Boolean).join(" ");
+  }
+
+  /** Search-friendly text for a restart/shutdown history row. */
+  function formatPowerCopy(p) {
+    const parts = [p.action, p.cause, p.detail, p.program].filter(Boolean);
+    const meta = [p.id != null ? "Event " + p.id : "", p.source].filter(Boolean).join(", ");
+    if (meta) parts.push("(" + meta + ")");
+    return parts.join(" ");
+  }
+
+  return { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy, formatEventCopy, formatProgramCopy, formatPowerCopy };
 })();
 
 if (typeof module !== "undefined") module.exports = Diag;
 
 if (typeof document !== "undefined") (() => {
   const { el, clock, createSortHead, paintTable } = Ui;
-  const { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy } = Diag;
+  const { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy, formatEventCopy, formatProgramCopy, formatPowerCopy } = Diag;
   let lastTs = 0, drawn = null;
 
   const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -95,6 +116,28 @@ if (typeof document !== "undefined") (() => {
     const r = el("div", "sysrow " + cls); r.setAttribute("role", "row");
     cells.forEach((c) => { const x = el("span"); x.append(c); x.setAttribute("role", "cell"); r.append(x); });
     return r;
+  }
+  function copyButton(text, label) {
+    const btn = el("button", "act diag-copy", "COPY");
+    btn.type = "button";
+    btn.title = "Copy details to clipboard";
+    btn.setAttribute("aria-label", label);
+    let reset = null;
+    btn.onclick = async () => {
+      try { await navigator.clipboard.writeText(text); btn.textContent = "COPIED"; }
+      catch (e) {
+        btn.textContent = "FAILED";
+        notifyError("Could not copy to clipboard", e, { dedupeMs: 0 });
+      }
+      clearTimeout(reset);
+      reset = setTimeout(() => { btn.textContent = "COPY"; }, 2000);
+    };
+    return btn;
+  }
+  function padHead(head) {
+    const pad = el("span"); pad.setAttribute("aria-hidden", "true");
+    head.row.append(pad);
+    return head;
   }
 
   /* ---- heat history ---- */
@@ -154,9 +197,9 @@ if (typeof document !== "undefined") (() => {
   const evSort = { key: "last", dir: "desc" };
   const progSort = { key: "crashes", dir: "desc" };
   const powerSort = { key: "time", dir: "desc" };
-  const evHead = createSortHead("sysrow evrow", EVENT_COLS, evSort, () => paintEvents());
-  const progHead = createSortHead("sysrow progrow", PROG_COLS, progSort, () => paintEvents());
-  const powerHead = createSortHead("sysrow powerrow", POWER_COLS, powerSort, () => paintPower());
+  const evHead = padHead(createSortHead("sysrow evrow", EVENT_COLS, evSort, () => paintEvents()));
+  const progHead = padHead(createSortHead("sysrow progrow", PROG_COLS, progSort, () => paintEvents()));
+  const powerHead = padHead(createSortHead("sysrow powerrow", POWER_COLS, powerSort, () => paintPower()));
 
   const say = (t) => { $("diagEvMsg").textContent = t; };
   const syncPeriodControls = (busy) => {
@@ -214,7 +257,7 @@ if (typeof document !== "undefined") (() => {
     const rows = sortBy(groupEvents(events.events), EVENT_COLS, evSort).map((g) => {
       const what = el("span", "evwhat"); what.append(el("b", g.level, g.title));
       if (g.detail) what.append(el("small", null, g.detail));
-      const r = line("evrow", [what, times(g.count), when(g.last)]);
+      const r = line("evrow", [what, times(g.count), when(g.last), copyButton(formatEventCopy(g), "Copy " + g.title)]);
       r.title = "Windows event " + g.id + " from " + g.source;
       return r;
     });
@@ -223,7 +266,7 @@ if (typeof document !== "undefined") (() => {
 
     if (events.programs.length) {
       const progRows = sortBy(events.programs, PROG_COLS, progSort).slice(0, allPrograms ? Infinity : PROGRAMS_SHOWN).map((p) => {
-        const r = line("progrow", [p.name, String(p.crashes), String(p.hangs), when(p.last), p.module ?? "--"]);
+        const r = line("progrow", [p.name, String(p.crashes), String(p.hangs), when(p.last), p.module ?? "--", copyButton(formatProgramCopy(p), "Copy " + p.name)]);
         r.title = p.name + (p.code ? "\nException code " + p.code : "");
         return r;
       });
@@ -256,7 +299,7 @@ if (typeof document !== "undefined") (() => {
       cause.append(el("b", null, p.cause));
       if (p.detail) cause.append(el("small", null, p.detail));
       const by = p.program ?? p.source ?? "--";
-      const r = line("powerrow", [when(p.time), act, cause, by]);
+      const r = line("powerrow", [when(p.time), act, cause, by, copyButton(formatPowerCopy(p), "Copy " + p.action)]);
       r.title = "Windows event " + p.id + " from " + p.source;
       return r;
     });
