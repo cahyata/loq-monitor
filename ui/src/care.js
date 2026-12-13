@@ -75,7 +75,10 @@
     const b = el("button", "src", label); b.type = "button"; b.title = "Open in your browser: " + url;
     b.onclick = () => {
       if (!invoke) { open(url, "_blank", "noopener"); return; }
-      invoke("open_source", { url }).catch((e) => { $("careMsg").textContent = "Could not open the page: " + e + ". The address is " + url; });
+      invoke("open_source", { url }).catch((e) => {
+        $("careMsg").textContent = "Could not open the page: " + Ui.errorText(e) + ". The address is " + url;
+        notifyError("Could not open link", e, { dedupeMs: 0 });
+      });
     };
     return b;
   }
@@ -137,7 +140,8 @@
     };
     for (const x of Rules.batteryCare(s.battery)) out.push([x.level, ...BATTERY[x.kind](x.value), topic("BATTERY")]);
     let heat = [];
-    try { heat = JSON.parse(store.get("heatlog", "[]")); } catch { /* no history */ }
+    try { heat = JSON.parse(store.get("heatlog", "[]")); }
+    catch (e) { notifyError("Could not load heat history for care advice", e, { key: "care-heatlog", level: "warn" }); }
     const recent = Array.isArray(heat) ? heat.filter((r) => r?.e >= Date.now() - 7 * 86_400_000).length : 0;
     if (recent) out.push(["warn", `A temperature passed its limit ${recent === 1 ? "once" : recent + " times"} in the last 7 days (see Diagnosis). Check that the vents are free of dust and the laptop stands on a firm surface.`, "lenovoCool", topic("HEAT")]);
     return out;

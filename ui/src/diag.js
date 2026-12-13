@@ -102,7 +102,8 @@ if (typeof document !== "undefined") (() => {
   const MERGE_MS = 10_000;   // a dip shorter than this does not start a new entry
   const GAP_MS = 15_000;     // readings stopped (sleep, lost connection): the entry ends at the last one
   let log = (() => {
-    try { const v = JSON.parse(store.get("heatlog", "[]")); return Array.isArray(v) ? v.filter((x) => x && Number.isFinite(x.t) && Number.isFinite(x.p)) : []; } catch { return []; }
+    try { const v = JSON.parse(store.get("heatlog", "[]")); return Array.isArray(v) ? v.filter((x) => x && Number.isFinite(x.t) && Number.isFinite(x.p)) : []; }
+    catch (e) { notifyError("Could not load heat history", e, { key: "diag-heatlog", level: "warn" }); return []; }
   })();
   const heatLog = Heat.log({ entries: log, holdMs: () => CFG.hold * 1000, gapMs: GAP_MS, mergeMs: MERGE_MS, max: LOG_MAX });
   let savedAt = 0, showAll = false, heatDirty = true;
@@ -173,14 +174,20 @@ if (typeof document !== "undefined") (() => {
     if (!events || eventsFor !== asked) say("Reading the Windows Event Log...");
     try {
       events = await Link.events(asked, force); eventsFor = asked; eventsAt = Date.now();
-      say(events.failed?.length ? "Windows did not let the service read this log: " + events.failed.join(", ") + "." : "");
+      if (events.failed?.length) {
+        const failedText = "Windows did not let the service read this log: " + events.failed.join(", ") + ".";
+        say(failedText);
+        notifyError("Event Log access limited", failedText, { key: "diag-ev-failed", level: "warn" });
+      } else say("");
       paintEvents();
       paintPower();
     } catch (e) {
-      say(e.reason === "older" ? "The sensor service that is running is older than this app and cannot read the Event Log. Update LOQ Monitor, or restart the service from the new install."
+      const msg = e.reason === "older" ? "The sensor service that is running is older than this app and cannot read the Event Log. Update LOQ Monitor, or restart the service from the new install."
         : e.reason === "unreachable" ? "Could not reach the sensor service."
-        : e.reason === "http" ? "The service answered with HTTP " + e.status + "."
-        : e.message);
+        : e.reason === "http" ? "The service answered with " + Ui.errorText(e) + "."
+        : Ui.errorText(e);
+      say(msg);
+      notifyError("Could not read Windows problems", msg, { dedupeMs: 0 });
       if (eventsFor !== asked) { events = null; paintEvents(); paintPower(); }
     } finally {
       loading = false; syncPeriodControls(false);
@@ -299,9 +306,17 @@ if (typeof document !== "undefined") (() => {
         setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
         msg.textContent = "Downloaded " + name;
       }
-    } catch (e) { msg.textContent = "Could not save the file: " + e; }
+    } catch (e) {
+      msg.textContent = "Could not save the file: " + Ui.errorText(e);
+      notifyError("Could not save CSV export", e, { dedupeMs: 0 });
+    }
   };
-  $("diagReveal").onclick = () => { if (savedPath) invoke("reveal_file", { path: savedPath }).catch((e) => { $("diagCsvMsg").textContent = "Could not open the folder: " + e; }); };
+  $("diagReveal").onclick = () => {
+    if (savedPath) invoke("reveal_file", { path: savedPath }).catch((e) => {
+      $("diagCsvMsg").textContent = "Could not open the folder: " + Ui.errorText(e);
+      notifyError("Could not open export folder", e, { dedupeMs: 0 });
+    });
+  };
 
   /* ---- every snapshot ---- */
   function collect(s) {

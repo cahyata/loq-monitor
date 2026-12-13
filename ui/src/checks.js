@@ -44,7 +44,10 @@ if (typeof document !== "undefined") (() => {
     let reset = null;
     copy.onclick = async () => {
       try { await navigator.clipboard.writeText(text.textContent); copy.textContent = "COPIED"; }
-      catch { copy.textContent = "COULD NOT COPY"; }
+      catch (e) {
+        copy.textContent = "COULD NOT COPY";
+        notifyError("Could not copy check output to clipboard", e, { dedupeMs: 0 });
+      }
       clearTimeout(reset);
       reset = setTimeout(() => { copy.textContent = "COPY"; }, 2000);
     };
@@ -71,7 +74,8 @@ if (typeof document !== "undefined") (() => {
       output.box.hidden = !long;
     } catch (e) {
       status.className = "note warn";
-      status.textContent = String(e);
+      status.textContent = Ui.errorText(e);
+      notifyError(check.name + " failed", e, { dedupeMs: 0 });
     } finally {
       buttons.forEach((b) => { b.disabled = false; });
       button.textContent = "RUN";

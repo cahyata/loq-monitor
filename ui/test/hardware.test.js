@@ -75,3 +75,17 @@ test("an unknown section is ignored", () => {
   assert.equal(hw.selected, "sensors");
   assert.deepEqual(take(), []);
 });
+
+test("a failing section reports via onError without throwing", (t) => {
+  t.mock.method(console, "error", () => {});
+  const reported = [];
+  const hw = createHardware({
+    saved: "sensors",
+    paint() {},
+    save() {},
+    onError: (id, hook, err) => reported.push({ id, hook, msg: err.message }),
+  });
+  hw.add("sensors", { show: () => { throw new Error("sensor crash"); } });
+  assert.doesNotThrow(() => hw.show());
+  assert.deepEqual(reported, [{ id: "sensors", hook: "show", msg: "sensor crash" }]);
+});

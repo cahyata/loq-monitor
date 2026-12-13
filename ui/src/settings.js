@@ -91,14 +91,21 @@ const Settings = (() => {
     box.disabled = true;
     if (!autostart) return;
     try { box.checked = await autostart.isEnabled(); box.disabled = false; }
-    catch (e) { setCfgMsg("general", "Could not read the startup setting: " + e); }
+    catch (e) {
+      const m = "Could not read the startup setting: " + Ui.errorText(e);
+      setCfgMsg("general", m);
+      notifyError("Could not read startup setting", e, { key: "autostart-read" });
+    }
   }
   $("cfgStartup").onchange = async () => {
     const box = $("cfgStartup"), on = box.checked;
     box.disabled = true;
     let failed = "";
     try { await (on ? autostart.enable() : autostart.disable()); }
-    catch (e) { failed = "Could not change the startup setting: " + e; }
+    catch (e) {
+      failed = "Could not change the startup setting: " + Ui.errorText(e);
+      notifyError("Could not change startup setting", e, { dedupeMs: 0 });
+    }
     await fillStartup();
     setCfgMsg("general", failed);
   };

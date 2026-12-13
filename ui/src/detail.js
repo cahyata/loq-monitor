@@ -157,7 +157,11 @@ const Detail = (() => {
     const button = $("dreset"), tree = $("dtree");
     const label = (text, ms) => { button.textContent = text; setTimeout(() => { button.textContent = "RESET MIN/MAX"; button.disabled = false; }, ms); };
     button.disabled = true;
-    if (!Link.command("reset-minmax")) { label("NOT CONNECTED", 1500); return; }
+    if (!Link.command("reset-minmax")) {
+      label("NOT CONNECTED", 1500);
+      notifyError("Could not reset min/max", "Not connected to the sensor service", { dedupeMs: 0, level: "warn" });
+      return;
+    }
     button.textContent = "RESETTING...";
     resetting = true;
     tree.classList.remove("restored"); tree.classList.add("resetting");

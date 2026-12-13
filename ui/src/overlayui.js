@@ -21,7 +21,11 @@ const OverlayUI = (() => {
     if (el.offsetWidth > room && room > 0) el.style.zoom = String(room / el.offsetWidth);
   };
 
-  const place = () => invoke?.("overlay_configure", { corner: cfg.corner, marginX: cfg.marginX, marginY: cfg.marginY, monitor: cfg.monitor });
+  const place = () => invoke?.("overlay_configure", { corner: cfg.corner, marginX: cfg.marginX, marginY: cfg.marginY, monitor: cfg.monitor })
+    ?.catch((e) => {
+      msg("Could not position the overlay: " + Ui.errorText(e));
+      notifyError("Could not position the game overlay", e, { key: "ov-place" });
+    });
 
   /** The selected readings in display order, each with buttons that move or remove it. */
   function buildOrder() {
@@ -51,7 +55,10 @@ const OverlayUI = (() => {
       $("ovMonitor").replaceChildren(...names.map((n, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = n; return o; }));
       if (cfg.monitor >= names.length) cfg.monitor = 0;
       $("ovMonitor").value = String(cfg.monitor);
-    }).catch(() => {});
+    }).catch((e) => {
+      msg("Could not list displays: " + Ui.errorText(e));
+      notifyError("Could not list displays for the game overlay", e, { key: "ov-monitors", level: "warn" });
+    });
   }
 
   /** Saves the settings and tells the overlay window (position) and the preview (look). */
@@ -59,7 +66,7 @@ const OverlayUI = (() => {
     store.set("overlay", JSON.stringify(cfg));
     place();
     buildOrder();
-    window.__TAURI__?.event?.emit("overlay-config", cfg);
+    window.__TAURI__?.event?.emit("overlay-config", cfg)?.catch((e) => notifyError("Could not update the game overlay", e, { key: "ov-emit" }));
     $("ovCount").textContent = cfg.metrics.length + " selected";
     redraw();
   }
@@ -153,7 +160,10 @@ const OverlayUI = (() => {
   $("ovToggle").onclick = () => {
     if (!invoke) { msg("The overlay needs the desktop app."); return; }
     const want = !visible;   // read now: the event from Rust may change `visible` before the call returns
-    invoke("overlay_show", { visible: want }).then(() => setVisible(want)).catch((e) => msg("Could not change the overlay: " + e));
+    invoke("overlay_show", { visible: want }).then(() => setVisible(want)).catch((e) => {
+      msg("Could not change the overlay: " + Ui.errorText(e));
+      notifyError("Could not change the game overlay", e, { dedupeMs: 0 });
+    });
   };
 
   /* ---- hotkey capture ---- */
@@ -171,7 +181,10 @@ const OverlayUI = (() => {
     if (!(e.ctrlKey || e.altKey || e.shiftKey || e.metaKey)) { msg("Add Ctrl, Alt or Shift so the key does not clash with the game."); return; }
     const acc = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super", key].filter(Boolean).join("+");
     stopCapture();
-    applyHotkey(acc).catch((err) => msg("Could not use " + acc + ": " + err));
+    applyHotkey(acc).catch((err) => {
+      msg("Could not use " + acc + ": " + Ui.errorText(err));
+      notifyError("Could not set overlay hotkey " + acc, err, { dedupeMs: 0 });
+    });
   }
   $("ovKeyBtn").onclick = () => {
     if (window.__capturing) { stopCapture(); return; }
@@ -183,11 +196,18 @@ const OverlayUI = (() => {
   /* ---- start up ---- */
   buildMetrics(); buildOrder(); fillForm(); paintState(); loadMonitors();
   $("ovCount").textContent = cfg.metrics.length + " selected";
-  window.__TAURI__?.event?.listen("overlay-state", (e) => setVisible(e.payload));
+  window.__TAURI__?.event?.listen("overlay-state", (e) => setVisible(e.payload))
+    ?.catch((e) => notifyError("Could not listen for overlay state changes", e, { key: "ov-listen", level: "warn" }));
   if (invoke) {
-    invoke("overlay_is_visible").then(setVisible).catch(() => {});
+    invoke("overlay_is_visible").then(setVisible).catch((e) => {
+      msg("Could not check overlay visibility: " + Ui.errorText(e));
+      notifyError("Could not check game overlay status", e, { key: "ov-visible", level: "warn" });
+    });
     place();
-    applyHotkey(hotkey, true).catch((err) => msg("The hotkey " + hotkey + " is not available: " + err + " Choose another with CHANGE."));
+    applyHotkey(hotkey, true).catch((err) => {
+      msg("The hotkey " + hotkey + " is not available: " + Ui.errorText(err) + " Choose another with CHANGE.");
+      notifyError("Overlay hotkey " + hotkey + " is unavailable", err, { key: "ov-hotkey-init", level: "warn" });
+    });
   } else {
     msg("Open the desktop app to use the overlay.");
   }

@@ -15,7 +15,10 @@
   <link rel="stylesheet" href="overlay.css">
 </head>
 <body>
-  <div id="ov" class="ov" aria-hidden="true"></div>
+  <div id="ovWrap">
+    <div id="ov" class="ov" aria-hidden="true"></div>
+    <div id="ovErr" class="ov-err" role="alert" hidden></div>
+  </div>
   <script src="rules.js"></script>
   <script src="ui.js"></script>
   <script src="metrics.js"></script>

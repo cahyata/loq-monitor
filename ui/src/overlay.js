@@ -8,29 +8,81 @@
 
 const Link = createLink({ WebSocket, fetch: (url) => fetch(url), setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (id) => clearTimeout(id) });
 const invoke = window.__TAURI__?.core?.invoke;
+const wrap = document.getElementById("ovWrap");
 const box = document.getElementById("ov");
+const errEl = document.getElementById("ovErr");
+let sentW = 0, sentH = 0;
+let errTimer = null;
+const lastErrAt = new Map();
+
+function showErr(text, ttl = 10_000) {
+  errEl.textContent = "ERROR: " + text;
+  errEl.hidden = false;
+  fit();
+  clearTimeout(errTimer);
+  if (ttl > 0) errTimer = setTimeout(() => { errEl.hidden = true; fit(); }, ttl);
+}
+function clearErr() {
+  if (errEl.hidden) return;
+  clearTimeout(errTimer);
+  errEl.hidden = true;
+  fit();
+}
+function reportOverlayError(title, err, { key, dedupeMs = 15_000, ttl = 10_000 } = {}) {
+  const detail = err !== undefined ? Ui.errorText(err, "") : "";
+  const text = detail && !String(title).toLowerCase().includes(detail.toLowerCase()) ? `${title}: ${detail}` : String(title);
+  const k = key ?? text;
+  const now = Date.now();
+  if (dedupeMs > 0 && now - (lastErrAt.get(k) ?? 0) < dedupeMs) return;
+  lastErrAt.set(k, now);
+  console.error(text, err);
+  showErr(text, ttl);
+  window.__TAURI__?.event?.emit("overlay-error", text)?.catch(() => {});
+}
+
+addEventListener("error", (e) => reportOverlayError("Overlay script error", e.error ?? e.message ?? "Unknown error", { ttl: 0 }));
+addEventListener("unhandledrejection", (e) => reportOverlayError("Overlay error", e.reason, { ttl: 0 }));
+OvMetrics.setErrorHandler((title, err, opts) => reportOverlayError(title, err, opts));
+
 let cfg = OvMetrics.load();
 let last = null;
-let sentW = 0, sentH = 0;
 
 function fit() {
-  const r = box.getBoundingClientRect();
+  const r = wrap.getBoundingClientRect();
   const w = Math.ceil(r.width) + 2, h = Math.ceil(r.height) + 2;
-  if (w !== sentW || h !== sentH) { sentW = w; sentH = h; invoke?.("overlay_resize", { w, h }); }
+  if (w !== sentW || h !== sentH) {
+    sentW = w; sentH = h;
+    invoke?.("overlay_resize", { w, h })?.catch((e) => reportOverlayError("Could not resize overlay", e, { key: "ov-resize" }));
+  }
 }
 function paint() { cfg = OvMetrics.load(); OvMetrics.draw(box, last, cfg); fit(); syncFps(); }   // settings are re-read each time, so edits in the app show up at once
 
 // The app edits the settings; both windows share localStorage, and the app also sends an event.
 addEventListener("storage", (e) => { if (e.key === "overlay" || e.key?.startsWith("cfg.") || e.key === "unit") { cfg = OvMetrics.load(); paint(); } });
-window.__TAURI__?.event?.listen("overlay-config", (e) => { cfg = { ...OvMetrics.DEFAULTS, ...e.payload }; paint(); });
+window.__TAURI__?.event?.listen("overlay-config", (e) => { cfg = { ...OvMetrics.DEFAULTS, ...e.payload }; paint(); })
+  ?.catch((e) => reportOverlayError("Could not listen for overlay settings", e, { key: "ov-cfg-listen" }));
 
 /* Frame rate needs the service to run PresentMon, which only happens on request. It is needed while the
    overlay is visible and shows an FPS reading. */
-let visible = false;
+let visible = false, wasOnline = false;
 function syncFps() { Link.need("fps", visible && OvMetrics.needsFps(cfg), "overlay"); }
-window.__TAURI__?.event?.listen("overlay-state", (e) => { visible = !!e.payload; syncFps(); });
-invoke?.("overlay_is_visible").then((v) => { visible = !!v; syncFps(); }).catch(() => {});
+window.__TAURI__?.event?.listen("overlay-state", (e) => { visible = !!e.payload; syncFps(); })
+  ?.catch((e) => reportOverlayError("Could not listen for overlay visibility", e, { key: "ov-state-listen" }));
+invoke?.("overlay_is_visible")?.then((v) => { visible = !!v; syncFps(); })
+  ?.catch((e) => reportOverlayError("Could not check overlay visibility", e, { key: "ov-is-visible" }));
 
-Link.start({ onSnapshot: (s) => { last = s; paint(); } });
+Link.start({
+  onSnapshot: (s) => { last = s; clearErr(); paint(); },
+  onState: (on) => {
+    if (on) { wasOnline = true; clearErr(); }
+    else if (wasOnline) showErr("Sensor service offline, reconnecting...", 0);
+  },
+  onError: ({ kind, error }) => {
+    if (kind === "snapshot") reportOverlayError("Could not read sensor data", error, { key: "ov-ws-snapshot" });
+    else if (kind === "ws-connect") reportOverlayError("Could not connect to sensor service", error, { key: "ov-ws-connect" });
+    else if (kind === "ws-send") reportOverlayError("Could not send command to sensor service", error, { key: "ov-ws-send" });
+    else if (kind === "ws" && wasOnline) reportOverlayError("Sensor service connection error", error, { key: "ov-ws-err" });
+  },
+});
 paint();
-setInterval(() => invoke?.("overlay_raise"), 5000);   // keep the window above games that reorder windows
+setInterval(() => invoke?.("overlay_raise")?.catch((e) => reportOverlayError("Could not keep overlay on top", e, { key: "ov-raise", dedupeMs: 60_000 })), 5000);   // keep the window above games that reorder windows

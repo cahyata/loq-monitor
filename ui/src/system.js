@@ -187,7 +187,9 @@
       data = await Link.system(force); fetchedAt = Date.now();
       say(""); render();
     } catch (e) {
-      say(data ? "Could not refresh: " + e.message : "Could not read the system information. Is the sensor service running? (" + e.message + ")");
+      const msg = data ? "Could not refresh: " + Ui.errorText(e) : "Could not read the system information. Is the sensor service running? (" + Ui.errorText(e) + ")";
+      say(msg);
+      notifyError("Could not read machine facts", e, { dedupeMs: 0 });
     } finally { loading = false; }
   }
 
@@ -198,7 +200,10 @@
   $("sysRefresh").onclick = () => load(true);
   $("sysCopy").onclick = async () => {
     try { await navigator.clipboard.writeText(report()); say("Report copied" + (mask ? ", with addresses hidden." : ". It includes your host name and addresses.")); }
-    catch { say("Could not copy. Select the text on the page instead."); }
+    catch (e) {
+      say("Could not copy. Select the text on the page instead.");
+      notifyError("Could not copy system report", e, { dedupeMs: 0 });
+    }
   };
 
   Hardware.add("machine", {

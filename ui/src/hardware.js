@@ -10,12 +10,15 @@
 const HARDWARE_SECTIONS = ["sensors", "machine"];
 
 /** The life of the sections. `paint(id)` marks the chosen one on screen and `save(id)` keeps the choice. */
-function createHardware({ saved, paint, save }) {
+function createHardware({ saved, paint, save, onError }) {
   const hooks = new Map();
   let selected = HARDWARE_SECTIONS.includes(saved) ? saved : HARDWARE_SECTIONS[0], open = false, last = null;
 
   /** A section that fails must not stop the page. */
-  const call = (id, hook, arg) => { try { hooks.get(id)?.[hook]?.(arg); } catch (e) { console.error(e); } };
+  const call = (id, hook, arg) => {
+    try { hooks.get(id)?.[hook]?.(arg); }
+    catch (e) { console.error(e); onError?.(id, hook, e); }
+  };
   const draw = () => { if (open && last) call(selected, "draw", last); };
 
   return {
@@ -49,6 +52,7 @@ const Hardware = typeof document === "undefined" ? null : (() => {
   const hw = createHardware({
     saved: store.get("hwsub", HARDWARE_SECTIONS[0]),
     save: (id) => store.set("hwsub", id),
+    onError: (id, hook, e) => notifyError(`Hardware (${id}) error`, e, { key: `hw:${id}:${hook}` }),
     paint(id) {
       for (const [name, panel] of Object.entries(panels)) panel.hidden = name !== id;
       for (const b of buttons) pressed(b, b.dataset.sub === id);

@@ -10,6 +10,19 @@ const fmt = (v, d = 0) => (v == null ? "--" : Number(v).toFixed(d));
 const tempClass = (t) => Rules.temp(t, CFG);
 const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
 
+/* ---------- notifications, global crash guards ---------- */
+const Notifier = Ui.createNotifier({ host: $("errToasts"), toastEl: $("toast") });
+function toast(msg) { Notifier.info(msg); }
+function notifyError(title, err, opts) { return Notifier.error(title, err, opts); }
+
+addEventListener("error", (e) => {
+  notifyError("Unexpected error", e.error ?? e.message ?? "Script error", { sticky: true });
+});
+addEventListener("unhandledrejection", (e) => {
+  notifyError("Unexpected error", e.reason, { sticky: true });
+});
+OvMetrics.setErrorHandler(notifyError);
+
 /* ---------- preferences (theme, FX) and limits ---------- */
 /* prefs.js owns storage, the temperature unit and the Limits. These aliases keep the other page files working. */
 const prefs = createPrefs({
@@ -17,6 +30,11 @@ const prefs = createPrefs({
     getItem: (k) => localStorage.getItem(k),
     setItem: (k, v) => localStorage.setItem(k, v),
   },
+  onError: (op, _key, err) => notifyError(
+    op === "save" ? "Could not save your settings" : "Could not read saved settings",
+    err,
+    { key: "prefs:" + op, level: op === "read" ? "warn" : "error" },
+  ),
 });
 const DEFAULTS = prefs.DEFAULTS;
 const CFG = prefs.cfg;                   // shared object: prefs mutates it in place, the pages read it
@@ -67,12 +85,7 @@ function confirmTwice(button, question, action) {
 }
 
 /* a short message for actions that no longer have a visible button (keyboard shortcuts) */
-let toastTimer = null;
-function toast(msg) {
-  const t = $("toast");
-  t.textContent = msg; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 1800);
-}
+/* toast() and notifyError() are defined above via Ui.createNotifier. */
 
 function applyPrefs() {
   root.classList.toggle("light", wantsLight());
@@ -121,18 +134,23 @@ prefs.onChange((kind) => {
 function trayUpdate(s) {
   if (!invoke) return;
   const tip = `LOQ Monitor\nCPU ${tdeg(s.cpu.tempC)}   GPU ${tdeg(s.gpu.tempC)}`;
-  if (tip !== lastTip) { lastTip = tip; invoke("set_tooltip", { text: tip }).catch(() => {}); }
+  if (tip !== lastTip) {
+    lastTip = tip;
+    invoke("set_tooltip", { text: tip }).catch((e) => notifyError("Could not update tray tooltip", e, { key: "tray-tooltip", level: "warn", dedupeMs: 60_000 }));
+  }
   if (store.get("alerts", "on") !== "on") return;
   const now = Date.now(), readings = Rules.heatReadings(s, CFG);
   for (const r of alerts.update(readings, now)) {
-    invoke("notify", { title: "LOQ Monitor: " + r.label + " is hot", body: `${r.label} reached ${tdeg(r.value)}` }).catch(() => {});
+    invoke("notify", { title: "LOQ Monitor: " + r.label + " is hot", body: `${r.label} reached ${tdeg(r.value)}` })
+      .catch((e) => notifyError("Could not show desktop notification", e, { key: "desktop-notify", dedupeMs: 60_000 }));
   }
 }
 
 /* ---------- pinned sensors (favorites) ---------- */
 const Pins = (() => {
   let list = [];
-  try { const v = JSON.parse(store.get("pins", "[]")); if (Array.isArray(v)) list = v.filter((k) => typeof k === "string"); } catch { /* keep empty */ }
+  try { const v = JSON.parse(store.get("pins", "[]")); if (Array.isArray(v)) list = v.filter((k) => typeof k === "string"); }
+  catch (e) { notifyError("Could not load favorite sensors", e, { key: "pins-parse", level: "warn" }); }
   return {
     key: (h, x) => h.name + "|" + x.type + "|" + x.name,
     has: (k) => list.includes(k),
@@ -188,7 +206,12 @@ const modeLabel = (code) => Rules.powerMode(code)?.toUpperCase() ?? "--";
 /* ---------- every snapshot ---------- */
 const Link = createLink({ WebSocket, fetch: (url) => fetch(url), setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (id) => clearTimeout(id) });
 let miniOn = false, lastSnapshot = null;
-const Pages = createPages({ element: $, store, visible: () => !document.hidden && !miniOn });
+const Pages = createPages({
+  element: $,
+  store,
+  visible: () => !document.hidden && !miniOn,
+  onError: (id, hook, err) => notifyError(`The ${id} page hit an error`, err, { key: `page:${id}:${hook}` }),
+});
 
 /** What belongs to no single page: tray, alerts, the heat banner, the power mode, the status line and mini mode. */
 function drawStatus(s) {
@@ -212,7 +235,7 @@ function redraw() {
 }
 
 /* ---------- connection state, offline screen ---------- */
-let offlineTimer = null;
+let offlineTimer = null, wasOnline = false, droppedOnce = false;
 function showOffline(show) {
   const was = !$("offline").hidden;
   $("offline").hidden = !show;
@@ -225,17 +248,45 @@ function setLink(on) {
   b.textContent = on ? "ONLINE" : "OFFLINE";
   b.className = on ? "on" : "";
   $("sub").textContent = on ? "HARDWARE MONITOR" : "WAITING FOR SERVICE…";
-  if (on) { clearTimeout(offlineTimer); offlineTimer = null; showOffline(false); }
-  else if (!offlineTimer) offlineTimer = setTimeout(() => showOffline(true), 3000); // brief drops stay quiet; reconnect attempts must not restart this timer
+  if (on) {
+    if (droppedOnce) { toast("Reconnected to the sensor service"); droppedOnce = false; }
+    wasOnline = true;
+    clearTimeout(offlineTimer); offlineTimer = null; showOffline(false);
+  } else {
+    if (wasOnline && !droppedOnce) {
+      droppedOnce = true;
+      notifyError("Lost connection to the sensor service", "Reconnecting automatically", { key: "ws-drop", level: "warn" });
+    }
+    if (!offlineTimer) offlineTimer = setTimeout(() => showOffline(true), 3000); // brief drops stay quiet; reconnect attempts must not restart this timer
+  }
 }
-Link.start({ onSnapshot: receive, onState: setLink });
+Link.start({
+  onSnapshot: receive,
+  onState: setLink,
+  onError: ({ kind, error }) => {
+    if (kind === "snapshot") notifyError("Could not read sensor data from the service", error, { key: "ws-snapshot" });
+    else if (kind === "ws-connect") notifyError("Could not connect to the sensor service", error, { key: "ws-connect" });
+    else if (kind === "ws-send") notifyError("Could not send command to the sensor service", error, { key: "ws-send" });
+    else if (kind === "ws" && wasOnline) notifyError("Sensor service connection error", error, { key: "ws-error", level: "warn" });
+  },
+});
 $("btnRetry").onclick = () => { $("offlineMsg").textContent = "Trying now…"; Link.retry(); };
 $("btnStart").onclick = () => {
   if (!invoke) { $("offlineMsg").textContent = "Starting the service needs the desktop app."; return; }
   $("offlineMsg").textContent = "Starting the service…";
   invoke("start_service").then(() => { $("offlineMsg").textContent = "Service started. Reconnecting…"; setTimeout(() => $("btnRetry").click(), 2500); })
-    .catch((e) => { $("offlineMsg").textContent = "Could not start it: " + e; });
+    .catch((e) => {
+      $("offlineMsg").textContent = "Could not start it: " + Ui.errorText(e);
+      notifyError("Could not start the sensor service", e, { dedupeMs: 0 });
+    });
 };
+
+window.__TAURI__?.event?.listen("app-error", (e) => {
+  notifyError("Application error", e.payload, { dedupeMs: 5000 });
+})?.catch((e) => notifyError("Could not listen for application errors", e, { key: "listen-app-error", level: "warn" }));
+window.__TAURI__?.event?.listen("overlay-error", (e) => {
+  notifyError("Game overlay error", e.payload, { dedupeMs: 10_000 });
+})?.catch((e) => notifyError("Could not listen for overlay errors", e, { key: "listen-overlay-error", level: "warn" }));
 
 /* ---------- mini mode: small always-on-top window ---------- */
 let fullSize = null;
@@ -256,7 +307,10 @@ async function setMini(on) {
       await w.setMinSize(new LS(760, 560));
       await w.setSize(new LS(fullSize?.w ?? 1040, fullSize?.h ?? 780));
     }
-  } catch (e) { console.error(e); }
+  } catch (e) {
+    console.error(e);
+    notifyError("Could not resize window for mini mode", e, { dedupeMs: 0 });
+  }
   redraw();
 }
 $("btnMini").onclick = () => setMini(true);
@@ -266,9 +320,9 @@ $("btnFull").onclick = () => setMini(false);
 (() => {
   const w = window.__TAURI__?.window?.getCurrentWindow?.();
   if (!w) { $("titlebar").hidden = true; return; }
-  $("wMin").onclick = () => w.minimize();
-  $("wMax").onclick = () => w.toggleMaximize();
-  $("wClose").onclick = () => w.close(); // hides to tray (see lib.rs)
+  $("wMin").onclick = () => w.minimize().catch((e) => notifyError("Could not minimize window", e, { dedupeMs: 0 }));
+  $("wMax").onclick = () => w.toggleMaximize().catch((e) => notifyError("Could not resize window", e, { dedupeMs: 0 }));
+  $("wClose").onclick = () => w.close().catch((e) => notifyError("Could not close window", e, { dedupeMs: 0 })); // hides to tray (see lib.rs)
 })();
 
 /* ---------- keyboard shortcuts ---------- */

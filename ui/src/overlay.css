@@ -7,4 +7,7 @@
 html, body { margin: 0; background: transparent; overflow: hidden; -webkit-user-select: none; user-select: none; cursor: default; }
 * { box-sizing: border-box; }
 
-#ov { position: absolute; left: 0; top: 0; width: max-content; }   /* natural size, independent of the window */
+#ovWrap { position: absolute; left: 0; top: 0; width: max-content; display: flex; flex-direction: column; gap: 4px; }   /* natural size, independent of the window */
+.ov-err { max-width: 280px; padding: 4px 8px; font: 600 11px/1.35 var(--font-mono); color: var(--text-strong); background: color-mix(in srgb, var(--surface-inset) 92%, transparent);
+  border: 1px solid var(--danger); border-left: 3px solid var(--danger); border-radius: 6px; }
+.ov-err[hidden] { display: none; }

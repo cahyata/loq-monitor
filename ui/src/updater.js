@@ -34,7 +34,13 @@ const Updater = (() => {
       if (update) showBar(update);
       else if (!quiet) say("You have the latest version.");
     } catch (e) {
-      if (!quiet) say("Could not check for updates: " + e);
+      const msg = (quiet ? "Automatic update check failed: " : "Could not check for updates: ") + Ui.errorText(e);
+      say(msg);
+      notifyError(quiet ? "Automatic update check failed" : "Could not check for updates", e, {
+        key: "updater-check",
+        dedupeMs: quiet ? 60_000 : 0,
+        level: quiet ? "warn" : "error",
+      });
     } finally { busy = false; $("updCheck").disabled = false; }
   }
 
@@ -50,8 +56,9 @@ const Updater = (() => {
         else if (ev.event === "Finished") $("updText").textContent = "Installing. The app restarts when it is done.";
       });
     } catch (e) {
-      $("updText").textContent = "The update failed: " + e;
+      $("updText").textContent = "The update failed: " + Ui.errorText(e);
       $("updInstall").disabled = false; $("updInstall").textContent = "TRY AGAIN";
+      notifyError("Update installation failed", e, { dedupeMs: 0 });
     } finally { busy = false; }
   }
 
@@ -60,7 +67,8 @@ const Updater = (() => {
   $("updCheck").onclick = () => check(false);
   $("cfgAutoUpdate").checked = store.get("autoupdate", "on") === "on";
   $("cfgAutoUpdate").onchange = () => store.set("autoupdate", $("cfgAutoUpdate").checked ? "on" : "off");
-  api?.app?.getVersion?.().then((v) => { $("updVersion").textContent = "Version " + v; }).catch(() => {});
+  api?.app?.getVersion?.().then((v) => { $("updVersion").textContent = "Version " + v; })
+    .catch((e) => notifyError("Could not read app version", e, { key: "app-version", level: "warn" }));
 
   if (store.get("autoupdate", "on") === "on") setTimeout(() => check(true), 8000);
 

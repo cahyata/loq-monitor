@@ -18,7 +18,10 @@
   /* The day record and the learned rest keep the same keys and the same form as before, so earlier data still loads. */
   const ledger = Ledger.create({
     saved: {
-      day: (() => { try { return JSON.parse(store.get("insday", "null")); } catch { return null; } })(),
+      day: (() => {
+        try { return JSON.parse(store.get("insday", "null")); }
+        catch (e) { notifyError("Could not load today's energy history", e, { key: "insday-parse", level: "warn" }); return null; }
+      })(),
       rest: (() => { const v = parseFloat(store.get("insrest", "")); return Number.isFinite(v) ? v : null; })(),
     },
     now: Date.now(),
@@ -108,12 +111,20 @@
   }
 
   /* ---- power limits card ---- */
-  let modes = null, modesAsked = false, plHead = null, plModesSig = "", plCols = [];
+  let modes = null, modesAsked = false, modesError = "", plHead = null, plModesSig = "", plCols = [];
   const plSort = { key: null, dir: "desc" };
   function loadModes() {
     if (modes || modesAsked) return;
     modesAsked = true;
-    Link.system().then((d) => { modes = d.powerModes ?? []; if (last) paintLimitsCard(last); }).catch(() => { modesAsked = false; });
+    modesError = "";
+    Link.system()
+      .then((d) => { modesError = ""; modes = d.powerModes ?? []; if (last) paintLimitsCard(last); })
+      .catch((e) => {
+        modesAsked = false;
+        modesError = "Could not read power mode limits: " + Ui.errorText(e);
+        if (last) paintLimitsCard(last);
+        notifyError("Could not read power mode limits", e, { key: "ins-modes" });
+      });
   }
 
   function lbar(label, value, limit, text, kind) {
@@ -166,7 +177,7 @@
       ].map(([label, k]) => ({ label, vals: modes.map((m) => m[k] ?? null) }));
       paintTable(wrap, plHead.row, sortWith(items, plCols, plSort).map((r) =>
         plRow([r.label, ...r.vals.map((v) => (v == null ? "--" : v + " W"))])));
-    } else wrap.replaceChildren(el("p", "note", modes ? "This laptop does not list limits per mode." : "Reading..."));
+    } else wrap.replaceChildren(el("p", modesError ? "note warn" : "note", modes ? "This laptop does not list limits per mode." : modesError || "Reading..."));
 
     $("insPLNote").textContent = "Read from the firmware (CPU) and the NVIDIA driver (GPU). Change the mode with Fn+Q or Lenovo Vantage. Reaching a limit is normal under heavy load."
       + (Rules.powerMode(s.powerMode) === "Custom" ? " Custom mode uses your own values, so the table shows only the defaults of the other modes." : "");
