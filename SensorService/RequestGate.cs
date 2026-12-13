@@ -25,6 +25,9 @@ sealed class RequestGate(Func<string> latestSnapshotJson, Func<string> systemJso
 
     bool IsAllowed(string origin) => AllowedOrigins.Contains(origin);
 
+    /// <summary>Returns the CORS allow-origin header value for an allowed non-empty origin, or null.</summary>
+    public string? CorsOrigin(string origin) => IsAllowed(origin) && origin != "" ? origin : null;
+
     /// <summary>True only for an allowed origin that asks for the WebSocket stream at /ws.</summary>
     public bool AllowsWebSocket(string origin, string path, bool isWebSocket) =>
         IsAllowed(origin) && isWebSocket && path == "/ws";

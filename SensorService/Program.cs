@@ -77,12 +77,25 @@ Console.WriteLine($"SensorService listening on ws://127.0.0.1:{Port}/ws  (Ctrl+C
 _ = Task.Run(() => AcceptLoop(cts.Token));
 
 var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(IntervalMs));
+long lastLoopLog = 0;
 try
 {
     do
     {
-        fps.Tick();
-        Publish(reader.Read() with { Fps = fps.Current(), Processes = procs.Current, Network = net.Current });
+        try
+        {
+            fps.Tick();
+            Publish(reader.Read() with { Fps = fps.Current(), Processes = procs.Current, Network = net.Current });
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            var tick = Environment.TickCount64;
+            if (tick - lastLoopLog >= 30_000)
+            {
+                lastLoopLog = tick;
+                try { File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "service.log"), $"{DateTime.Now:s} sensor read failed: {e.Message}{Environment.NewLine}"); } catch { }
+            }
+        }
     }
     while (await timer.WaitForNextTickAsync(cts.Token));
 }
@@ -135,5 +148,18 @@ async Task Handle(HttpListenerContext ctx, CancellationToken ct)
             ctx.Response.Close();
         }
     }
-    catch { try { ctx.Response.Abort(); } catch { } }
+    catch (Exception e)
+    {
+        try
+        {
+            var origin = ctx.Request.Headers["Origin"] ?? "";
+            ctx.Response.StatusCode = 500;
+            if (requestGate.CorsOrigin(origin) is { } allow) ctx.Response.Headers["Access-Control-Allow-Origin"] = allow;
+            ctx.Response.ContentType = "application/json";
+            var errJson = JsonSerializer.Serialize(new { error = e.Message }, jsonOptions);
+            ctx.Response.OutputStream.Write(Encoding.UTF8.GetBytes(errJson));
+            ctx.Response.Close();
+        }
+        catch { try { ctx.Response.Abort(); } catch { } }
+    }
 }

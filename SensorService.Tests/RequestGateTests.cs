@@ -157,4 +157,14 @@ public sealed class RequestGateTests
         Assert.Equal(1, systemCalls);
         Assert.Equal(1, eventCalls);
     }
+
+    [Fact]
+    public void CorsOrigin_returns_allowed_nonempty_origins_only()
+    {
+        var gate = Gate();
+        Assert.Equal("http://localhost:1420", gate.CorsOrigin("http://localhost:1420"));
+        Assert.Equal("tauri://localhost", gate.CorsOrigin("tauri://localhost"));
+        Assert.Null(gate.CorsOrigin(""));
+        Assert.Null(gate.CorsOrigin("https://evil.example"));
+    }
 }
