@@ -4,10 +4,9 @@
 using System.Management;
 
 /// <summary>
-/// Ranks programs by CPU, memory, GPU, disk and network use. CPU, memory and GPU come from the Windows performance
-/// counters, which a single WMI query returns for every process; disk and network use come from <see cref="KernelTracer"/>.
-/// The scan costs a few hundred milliseconds, so it runs only while a client has asked for it and then every
-/// three seconds.
+/// Ranks programs by CPU, memory, GPU, disk and network use. CPU and memory come from <see cref="SystemProcesses"/>, GPU
+/// from the Windows performance counters through WMI, and disk and network use from <see cref="KernelTracer"/>.
+/// The scan runs only while a client has asked for it and then every three seconds.
 /// Instances of one program (for example the many processes of a browser) are added together.
 /// </summary>
 sealed class ProcessSampler : IOnDemand, IDisposable
@@ -106,36 +105,15 @@ sealed class ProcessSampler : IOnDemand, IDisposable
     }
 
     /// <summary>
-    /// The formatted counter classes give unreliable CPU figures when a fresh query asks for them, so this reads the
-    /// raw counters, which are running totals, and divides the change by the time between two scans. The first scan
-    /// has nothing to compare with and returns null.
+    /// CPU and GPU times are running totals, so their use is the change divided by the time between two scans. The first
+    /// scan has nothing to compare with and returns null.
     /// </summary>
     ProcessInfo? Scan()
     {
         var gpuTask = Task.Run(ReadGpuCounters);
-        var proc = ReadProcessCounters();
+        var proc = SystemProcesses.Read();
         var gpu = gpuTask.GetAwaiter().GetResult();
         return _ranking.Update(proc, gpu, ScanTraffic, ListDemand.Wanted);
-    }
-
-    static ProcessCounters[] ReadProcessCounters()
-    {
-        var rows = new List<ProcessCounters>();
-        using var s = new ManagementObjectSearcher(@"root\CIMV2",
-            "SELECT Name, IDProcess, PercentProcessorTime, WorkingSetPrivate, Timestamp_Sys100NS FROM Win32_PerfRawData_PerfProc_Process");
-        foreach (ManagementObject o in s.Get())
-        {
-            using (o)
-            {
-                rows.Add(new ProcessCounters(
-                    Convert.ToInt32(o["IDProcess"]),
-                    o["Name"]?.ToString() ?? "",
-                    Convert.ToDouble(o["PercentProcessorTime"]),
-                    Convert.ToDouble(o["Timestamp_Sys100NS"]),
-                    Convert.ToDouble(o["WorkingSetPrivate"])));
-            }
-        }
-        return rows.ToArray();
     }
 
     static GpuEngineCounters[]? ReadGpuCounters()

@@ -17,6 +17,7 @@
     <Compile Include="..\SensorService\RequestGate.cs" Link="Source\RequestGate.cs" />
     <Compile Include="..\SensorService\Snapshot.cs" Link="Source\Snapshot.cs" />
     <Compile Include="..\SensorService\SnapshotBuilder.cs" Link="Source\SnapshotBuilder.cs" />
+    <Compile Include="..\SensorService\SystemProcesses.cs" Link="Source\SystemProcesses.cs" />
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

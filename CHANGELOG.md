@@ -8,6 +8,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 - User-facing error alert and toast notifications across the main window and game overlay for caught errors, failed sensor-service API requests, Tauri command failures, storage/parsing issues, and unexpected runtime errors or rejections, with deduplication and dismiss controls.
 
+### Changed
+
+- The first numbers on the Programs page arrive sooner, mainly on a busy machine: CPU and memory are now read from Windows directly instead of through WMI.
+
 ## [0.9.1] - 2026-12-12
 
 ### Changed
