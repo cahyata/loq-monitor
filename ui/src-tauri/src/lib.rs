@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use tauri::{
   menu::{Menu, MenuItem},
   tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-  AppHandle, Manager, WindowEvent,
+  AppHandle, Emitter, Manager, WindowEvent,
 };
 use tauri_plugin_global_shortcut::ShortcutState;
 use tauri_plugin_notification::NotificationExt;
@@ -18,18 +18,23 @@ const TRAY_ID: &str = "main";
 /// Argument of the sign-in entry that "Run at startup" writes.
 const AUTOSTART_ARG: &str = "--autostart";
 
+fn report_app_error(app: &AppHandle, msg: impl std::fmt::Display) {
+  let text = msg.to_string();
+  log::warn!("{text}");
+  let _ = app.emit("app-error", text);
+}
+
 /// Updates the tray tooltip. The frontend calls this when the readings change.
 #[tauri::command]
-fn set_tooltip(app: AppHandle, text: String) {
-  if let Some(tray) = app.tray_by_id(TRAY_ID) {
-    let _ = tray.set_tooltip(Some(text));
-  }
+fn set_tooltip(app: AppHandle, text: String) -> Result<(), String> {
+  let tray = app.tray_by_id(TRAY_ID).ok_or("tray icon is not available")?;
+  tray.set_tooltip(Some(text)).map_err(|e| e.to_string())
 }
 
 /// Shows a desktop notification.
 #[tauri::command]
-fn notify(app: AppHandle, title: String, body: String) {
-  let _ = app.notification().builder().title(title).body(body).show();
+fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
+  app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
 }
 
 /// Starts the SensorService scheduled task (the user owns it, so no elevation is needed).
@@ -131,10 +136,12 @@ fn open_source(url: String) -> Result<(), String> {
 }
 
 fn show_main(app: &AppHandle) {
-  if let Some(w) = app.get_webview_window("main") {
-    let _ = w.show();
-    let _ = w.unminimize();
-    let _ = w.set_focus();
+  let Some(w) = app.get_webview_window("main") else {
+    report_app_error(app, "Main window is not available.");
+    return;
+  };
+  if let Err(e) = w.show().and_then(|()| w.unminimize()).and_then(|()| w.set_focus()) {
+    report_app_error(app, format!("Could not show the main window: {e}"));
   }
 }
 

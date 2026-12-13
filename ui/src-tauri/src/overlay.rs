@@ -36,9 +36,15 @@ pub(crate) fn new_state() -> OverlayState {
   }
 }
 
-fn overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
+fn with_state<R>(app: &AppHandle, f: impl FnOnce(&mut OverlayState) -> Result<R, String>) -> Result<R, String> {
+  let state = app.state::<Mutex<OverlayState>>();
+  let mut guard = state.lock().map_err(|_| "overlay state lock failed".to_string())?;
+  f(&mut guard)
+}
+
+fn overlay_window(app: &AppHandle) -> Result<WebviewWindow, String> {
   if let Some(w) = app.get_webview_window("overlay") {
-    return Some(w);
+    return Ok(w);
   }
   let w = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
     .title("LOQ Overlay")
@@ -52,9 +58,9 @@ fn overlay_window(app: &AppHandle) -> Option<WebviewWindow> {
     .focused(false)
     .visible(false)
     .build()
-    .ok()?;
-  let _ = w.set_ignore_cursor_events(true);
-  Some(w)
+    .map_err(|e| format!("the overlay window could not be created: {e}"))?;
+  w.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
+  Ok(w)
 }
 
 /// Where the overlay sits within a monitor, in physical pixels from its top-left corner.
@@ -79,140 +85,151 @@ fn place(corner: &str, margin: (f64, f64), size: (f64, f64), scale: f64, screen:
   (x, y)
 }
 
-fn overlay_place(app: &AppHandle) {
-  let Some(win) = app.get_webview_window("overlay") else { return };
-  let state = app.state::<Mutex<OverlayState>>();
-  let st = state.lock().unwrap();
-  let all = ordered_monitors(&win);
-  let Some(mon) = all.get(st.monitor).or_else(|| all.first()) else { return };
+fn overlay_place(app: &AppHandle) -> Result<(), String> {
+  let Some(win) = app.get_webview_window("overlay") else { return Ok(()) };
+  let (corner, margin_x, margin_y, monitor, w, h) = with_state(app, |st| {
+    Ok((st.corner.clone(), st.margin_x, st.margin_y, st.monitor, st.w, st.h))
+  })?;
+  let all = ordered_monitors(&win)?;
+  let mon = all.get(monitor).or_else(|| all.first()).ok_or("no display found")?;
   let scale = mon.scale_factor();
   let size = mon.size();
   let pos = mon.position();
   let (x, y) = place(
-    &st.corner,
-    (st.margin_x, st.margin_y),
-    (st.w, st.h),
+    &corner,
+    (margin_x, margin_y),
+    (w, h),
     scale,
     (size.width as i32, size.height as i32),
   );
-  let _ = win.set_size(LogicalSize::new(st.w, st.h));
-  let _ = win.set_position(PhysicalPosition::new(pos.x + x, pos.y + y));
+  win.set_size(LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
+  win.set_position(PhysicalPosition::new(pos.x + x, pos.y + y)).map_err(|e| e.to_string())?;
+  Ok(())
 }
 
 /// The connected displays with the primary one first, so index 0 always means "primary".
-fn ordered_monitors(win: &WebviewWindow) -> Vec<tauri::Monitor> {
-  let mut all: Vec<tauri::Monitor> = win.available_monitors().unwrap_or_default();
-  if let Some(p) = win.primary_monitor().ok().flatten() {
+fn ordered_monitors(win: &WebviewWindow) -> Result<Vec<tauri::Monitor>, String> {
+  let mut all: Vec<tauri::Monitor> = win.available_monitors().map_err(|e| e.to_string())?;
+  if let Some(p) = win.primary_monitor().map_err(|e| e.to_string())? {
     if let Some(i) = all.iter().position(|m| m.position() == p.position()) {
       let m = all.remove(i);
       all.insert(0, m);
     }
   }
-  all
+  Ok(all)
 }
 
-fn overlay_set_visible(app: &AppHandle, visible: bool) {
+fn overlay_set_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
   if visible {
-    let Some(win) = overlay_window(app) else { return };
-    let _ = win.set_ignore_cursor_events(true);
-    let _ = win.set_always_on_top(true);
-    overlay_place(app);
-    let _ = win.show();
-    let _ = win.set_always_on_top(true);
+    let win = overlay_window(app)?;
+    win.set_ignore_cursor_events(true).map_err(|e| e.to_string())?;
+    win.set_always_on_top(true).map_err(|e| e.to_string())?;
+    overlay_place(app)?;
+    win.show().map_err(|e| e.to_string())?;
+    win.set_always_on_top(true).map_err(|e| e.to_string())?;
   } else if let Some(win) = app.get_webview_window("overlay") {
-    let _ = win.hide();
+    win.hide().map_err(|e| e.to_string())?;
   }
-  app.state::<Mutex<OverlayState>>().lock().unwrap().visible = visible;
-  let _ = app.emit("overlay-state", visible);
+  with_state(app, |st| {
+    st.visible = visible;
+    Ok(())
+  })?;
+  app.emit("overlay-state", visible).map_err(|e| e.to_string())?;
+  Ok(())
 }
 
 pub(crate) fn overlay_toggle_now(app: &AppHandle) {
-  let visible = app.state::<Mutex<OverlayState>>().lock().unwrap().visible;
-  overlay_set_visible(app, !visible);
+  let res = with_state(app, |st| Ok(st.visible)).and_then(|visible| overlay_set_visible(app, !visible));
+  if let Err(e) = res {
+    log::warn!("could not toggle the overlay: {e}");
+    let _ = app.emit("app-error", format!("Could not toggle the game overlay: {e}"));
+  }
 }
 
 /// Sets where the overlay sits: a screen corner and a margin from the edges.
 #[tauri::command]
-pub fn overlay_configure(app: AppHandle, corner: String, margin_x: f64, margin_y: f64, monitor: usize) {
-  {
-    let state = app.state::<Mutex<OverlayState>>();
-    let mut st = state.lock().unwrap();
+pub fn overlay_configure(app: AppHandle, corner: String, margin_x: f64, margin_y: f64, monitor: usize) -> Result<(), String> {
+  with_state(&app, |st| {
     st.corner = corner;
     st.margin_x = margin_x.clamp(-2000.0, 2000.0);
     st.margin_y = margin_y.clamp(-2000.0, 2000.0);
     st.monitor = monitor;
-  }
-  overlay_place(&app);
+    Ok(())
+  })?;
+  overlay_place(&app)
 }
 
 /// The overlay page reports the size of its content so the window fits it exactly.
 #[tauri::command]
-pub fn overlay_resize(app: AppHandle, w: f64, h: f64) {
-  {
-    let state = app.state::<Mutex<OverlayState>>();
-    let mut st = state.lock().unwrap();
+pub fn overlay_resize(app: AppHandle, w: f64, h: f64) -> Result<(), String> {
+  with_state(&app, |st| {
     st.w = w.clamp(20.0, 2400.0);
     st.h = h.clamp(20.0, 1400.0);
-  }
-  overlay_place(&app);
+    Ok(())
+  })?;
+  overlay_place(&app)
 }
 
 /// Names of the connected displays for the Display setting, primary first.
 #[tauri::command]
-pub fn overlay_monitors(app: AppHandle) -> Vec<String> {
-  let Some(win) = app.get_webview_window("main") else { return vec![] };
-  ordered_monitors(&win)
-    .iter()
-    .enumerate()
-    .map(|(i, m)| format!("Display {}{} ({} x {})", i + 1, if i == 0 { ", primary" } else { "" }, m.size().width, m.size().height))
-    .collect()
+pub fn overlay_monitors(app: AppHandle) -> Result<Vec<String>, String> {
+  let win = app.get_webview_window("main").ok_or("main window is not available")?;
+  Ok(
+    ordered_monitors(&win)?
+      .iter()
+      .enumerate()
+      .map(|(i, m)| format!("Display {}{} ({} x {})", i + 1, if i == 0 { ", primary" } else { "" }, m.size().width, m.size().height))
+      .collect(),
+  )
 }
 
 /// Async on purpose: a synchronous command runs on the main thread, and building a window there
 /// can deadlock on Windows, so the button would do nothing.
 #[tauri::command]
 pub async fn overlay_show(app: AppHandle, visible: bool) -> Result<(), String> {
-  if visible && overlay_window(&app).is_none() {
-    return Err("the overlay window could not be created".into());
-  }
-  overlay_set_visible(&app, visible);
-  Ok(())
+  overlay_set_visible(&app, visible)
 }
 
 #[tauri::command]
-pub fn overlay_is_visible(app: AppHandle) -> bool {
-  app.state::<Mutex<OverlayState>>().lock().unwrap().visible
+pub fn overlay_is_visible(app: AppHandle) -> Result<bool, String> {
+  with_state(&app, |st| Ok(st.visible))
 }
 
 /// Some games push other windows down; asking again keeps the overlay on top.
 #[tauri::command]
-pub fn overlay_raise(app: AppHandle) {
-  let visible = app.state::<Mutex<OverlayState>>().lock().unwrap().visible;
+pub fn overlay_raise(app: AppHandle) -> Result<(), String> {
+  let visible = with_state(&app, |st| Ok(st.visible))?;
   if visible {
     if let Some(win) = app.get_webview_window("overlay") {
-      let _ = win.set_always_on_top(true);
+      win.set_always_on_top(true).map_err(|e| e.to_string())?;
     }
   }
+  Ok(())
 }
 
 /// Registers the global key that shows or hides the overlay while a game has focus.
 #[tauri::command]
 pub fn overlay_hotkey(app: AppHandle, accelerator: String) -> Result<(), String> {
   let gs = app.global_shortcut();
-  let old = app.state::<Mutex<OverlayState>>().lock().unwrap().hotkey.clone();
+  let old = with_state(&app, |st| Ok(st.hotkey.clone()))?;
   if !old.is_empty() {
     let _ = gs.unregister(old.as_str());
   }
   match gs.register(accelerator.as_str()) {
-    Ok(()) => {
-      app.state::<Mutex<OverlayState>>().lock().unwrap().hotkey = accelerator;
+    Ok(()) => with_state(&app, |st| {
+      st.hotkey = accelerator;
       Ok(())
-    }
+    }),
     Err(e) => {
-      if !old.is_empty() {
-        let _ = gs.register(old.as_str());
+      let mut msg = e.to_string();
+      if !old.is_empty() && gs.register(old.as_str()).is_err() {
+        let _ = with_state(&app, |st| {
+          st.hotkey.clear();
+          Ok(())
+        });
+        msg = format!("{msg} (previous hotkey {old} could not be restored)");
       }
-      Err(e.to_string())
+      Err(msg)
     }
   }
 }
