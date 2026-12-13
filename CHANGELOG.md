@@ -4,6 +4,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+### Added
+
+- User-facing error alert and toast notifications across the main window and game overlay for caught errors, failed sensor-service API requests, Tauri command failures, storage/parsing issues, and unexpected runtime errors or rejections, with deduplication and dismiss controls.
+
 ## [0.9.1] - 2026-12-12
 
 ### Changed
