@@ -110,12 +110,13 @@ test("the unit persists and the display helpers convert and format", () => {
   assert.equal(p.tempWithUnit(100), "100\u00B0C");
 });
 
-test("blocked storage still leaves the app on the defaults and saves in memory", () => {
+test("blocked storage still leaves the app on the defaults, saves in memory, and notifies onError", () => {
   const blocked = {
     getItem() { throw new Error("blocked"); },
     setItem() { throw new Error("blocked"); },
   };
-  const p = createPrefs({ storage: blocked });
+  const errs = [];
+  const p = createPrefs({ storage: blocked, onError: (op, key, e) => errs.push([op, key, e.message]) });
   assert.equal(p.unit(), "C");
   assert.deepEqual(p.limits(), DEFAULTS);
   assert.equal(p.store.get("unit", "C"), "C");
@@ -124,6 +125,8 @@ test("blocked storage still leaves the app on the defaults and saves in memory",
   assert.equal(p.limits().warn, 80);
   p.setUnit("F");
   assert.equal(p.tempWithUnit(80), "176\u00B0F");
+  assert.ok(errs.some(([op, key]) => op === "read" && key === "unit"));
+  assert.ok(errs.some(([op, key]) => op === "save" && key === "unit"));
 });
 
 test("only real changes notify, with the kind of change", () => {

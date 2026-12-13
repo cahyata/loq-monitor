@@ -14,11 +14,17 @@ const PREF_DEFAULTS = { ...PREF_LIMIT_DEFAULTS, hold: 10 };   // °C, °C, °C, 
 const PREF_TEMP_KEYS = ["warn", "hot", "spot"];
 const PREF_LIMIT_KEYS = Object.keys(PREF_DEFAULTS);
 
-function createPrefs({ storage }) {
+function createPrefs({ storage, onError } = {}) {
   const cfg = { ...PREF_DEFAULTS };
   const store = {
-    get(k, d) { try { const v = storage.getItem(k); return v === null ? d : v; } catch { return d; } },
-    set(k, v) { try { storage.setItem(k, v); } catch { /* ignore */ } },
+    get(k, d) {
+      try { const v = storage.getItem(k); return v === null ? d : v; }
+      catch (e) { onError?.("read", k, e); return d; }
+    },
+    set(k, v) {
+      try { storage.setItem(k, v); }
+      catch (e) { onError?.("save", k, e); }
+    },
   };
   for (const k of PREF_LIMIT_KEYS) {
     const v = parseFloat(store.get("cfg." + k, ""));

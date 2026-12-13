@@ -7,8 +7,8 @@ const assert = require("node:assert/strict");
 const { createLink } = require("../src/link.js");
 
 /** A link on a made-up WebSocket, fetch and clock. */
-function setup({ answer } = {}) {
-  const sockets = [], timers = [], urls = [], snapshots = [], states = [];
+function setup({ answer, onError, WebSocket: CustomSocket } = {}) {
+  const sockets = [], timers = [], urls = [], snapshots = [], states = [], errors = [];
   let time = 1000;
   class Socket {
     constructor(url) { this.url = url; this.readyState = 0; this.sent = []; sockets.push(this); }
@@ -18,17 +18,17 @@ function setup({ answer } = {}) {
     receive(data) { this.onmessage({ data }); }
   }
   const link = createLink({
-    WebSocket: Socket,
+    WebSocket: CustomSocket ?? Socket,
     fetch: async (url) => { urls.push(url); return (answer ?? (() => ({ ok: true, json: async () => ({ n: urls.length }) })))(url); },
     setTimeout: (run, ms) => { timers.push({ run, ms }); return timers.length; },
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].cleared = true; },
     now: () => time,
   });
-  link.start({ onSnapshot: (s) => snapshots.push(s), onState: (on) => states.push(on) });
+  link.start({ onSnapshot: (s) => snapshots.push(s), onState: (on) => states.push(on), onError: (e) => { errors.push(e); onError?.(e); } });
   const socket = () => sockets.at(-1);
   /** Runs the newest reconnect timer and returns its delay. */
   const reconnect = () => { const t = timers.at(-1); t.run(); return t.ms; };
-  return { link, sockets, socket, timers, urls, snapshots, states, reconnect, wait: (ms) => { time += ms; } };
+  return { link, sockets, socket, timers, urls, snapshots, states, errors, reconnect, wait: (ms) => { time += ms; } };
 }
 
 test("connects to the service and passes each snapshot on", () => {
@@ -40,14 +40,16 @@ test("connects to the service and passes each snapshot on", () => {
   assert.deepEqual([link.online(), states, snapshots], [true, [true], [{ ts: 1 }]]);
 });
 
-test("a broken message is logged and the next one still arrives", (t) => {
-  const errors = t.mock.method(console, "error", () => {});
-  const { socket, snapshots } = setup();
+test("a broken message is logged, reported via onError, and the next one still arrives", (t) => {
+  const errorsMock = t.mock.method(console, "error", () => {});
+  const { socket, snapshots, errors } = setup();
   socket().open();
   socket().receive("{broken");
   socket().receive('{"ts":2}');
   assert.deepEqual(snapshots, [{ ts: 2 }]);
-  assert.equal(errors.mock.callCount(), 1);
+  assert.equal(errorsMock.mock.callCount(), 1);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].kind, "snapshot");
 });
 
 test("reconnects with a growing delay, up to five seconds, and starts over after a success", () => {
@@ -173,4 +175,26 @@ test("a request that gets no answer says whether the service is there", async ()
   await assert.rejects(link.events(30), { reason: "unreachable" });
   socket().open();
   await assert.rejects(link.events(30), { reason: "older" });
+});
+
+test("HTTP error JSON detail and invalid JSON responses carry clear reasons", async () => {
+  let mode = "json-err";
+  const { link } = setup({
+    answer: () => mode === "json-err"
+      ? { ok: false, status: 500, json: async () => ({ error: "WMI failed" }) }
+      : { ok: true, json: async () => { throw new SyntaxError("Unexpected token"); } },
+  });
+  await assert.rejects(link.system(), { message: "HTTP 500: WMI failed", reason: "http", status: 500 });
+  mode = "bad-json";
+  await assert.rejects(link.events(7), { reason: "invalid" });
+});
+
+test("WebSocket construction failure reports onError and schedules reconnect", (t) => {
+  t.mock.method(console, "error", () => {});
+  class BrokenSocket { constructor() { throw new Error("blocked"); } }
+  const { errors, states, timers } = setup({ WebSocket: BrokenSocket });
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].kind, "ws-connect");
+  assert.deepEqual(states, [false]);
+  assert.equal(timers.length, 1);
 });

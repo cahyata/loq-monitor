@@ -92,16 +92,22 @@ test("a page added after data arrived is drawn at once", () => {
   assert.deepEqual(take(), ["care.show", "care.draw 5"]);
 });
 
-test("a page that fails does not stop the others", (t) => {
+test("a page that fails does not stop the others and reports via onError", (t) => {
   const errors = t.mock.method(console, "error", () => {});
-  const { pages, take } = setup({ add: [] });
+  const reported = [];
+  const pages = createPages({
+    element: (id) => ({ hidden: false, title: "", scrollTop: 0, attributes: {}, setAttribute() {}, focus() {}, classList: { toggle() {}, contains: () => false } }),
+    store: { get: (_k, d) => d, set() {} },
+    visible: () => true,
+    onError: (id, hook, err) => reported.push({ id, hook, msg: err.message }),
+  });
   pages.add("overview", { collect: () => { throw new Error("broken"); } });
   const seen = [];
   pages.add("care", { collect: () => seen.push("care") });
   pages.update({ n: 1 });
   assert.deepEqual(seen, ["care"]);
   assert.equal(errors.mock.callCount(), 1);
-  take();
+  assert.deepEqual(reported, [{ id: "overview", hook: "collect", msg: "broken" }]);
 });
 
 test("number keys follow the tab order", () => {

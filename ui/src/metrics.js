@@ -7,7 +7,12 @@
    user's unit and temperature limits straight from localStorage, which both windows share. */
 
 const OvMetrics = (() => {
-  const get = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
+  let onError = null;
+  const setErrorHandler = (fn) => { onError = typeof fn === "function" ? fn : null; };
+  const get = (k, d) => {
+    try { const v = localStorage.getItem(k); return v === null ? d : v; }
+    catch (e) { onError?.("Could not read overlay preferences", e, { key: "ov-read:" + k, level: "warn" }); return d; }
+  };
   const num = (k, d) => { const v = parseFloat(get(k, "")); return Number.isFinite(v) ? v : d; };
   const prefs = () => ({ unit: get("unit", "C") === "F" ? "F" : "C", warn: num("cfg.warn", Rules.LIMITS.warn), hot: num("cfg.hot", Rules.LIMITS.hot), spot: num("cfg.spot", Rules.LIMITS.spot) });
 
@@ -97,7 +102,10 @@ const OvMetrics = (() => {
       // Older settings had one distance for both axes.
       if (saved.margin != null) { saved.marginX ??= saved.margin; saved.marginY ??= saved.margin; }
       return { ...DEFAULTS, ...saved };
-    } catch { return { ...DEFAULTS }; }
+    } catch (e) {
+      onError?.("Saved overlay settings were unreadable and reset to defaults", e, { key: "ov-parse", level: "warn" });
+      return { ...DEFAULTS };
+    }
   }
 
   /** Draws the overlay readings into `el`. `s` is the latest snapshot, or null before data arrives. */
@@ -111,7 +119,11 @@ const OvMetrics = (() => {
     el.style.setProperty("--ov-alpha", String((cfg.opacity || 90) / 100));
     const rows = cfg.metrics.map((id) => BY_ID[id]).filter(Boolean).map((m) => {
       let v = { text: "--", state: "" };
-      try { if (s) v = m.value(s, p); } catch { /* a missing sensor shows as -- */ }
+      try { if (s) v = m.value(s, p); }
+      catch (e) {
+        console.error(e);
+        onError?.(`Could not read overlay metric (${m.label})`, e, { key: "ov-metric:" + m.id, level: "warn" });
+      }
       if (demo && DEMO[m.id]) v = { text: DEMO[m.id], state: "" };
       const row = document.createElement("div"); row.className = "m";
       const l = document.createElement("span"); l.className = "l"; l.textContent = m.short;
@@ -122,5 +134,5 @@ const OvMetrics = (() => {
     el.replaceChildren(...rows);
   }
 
-  return { LIST, BY_ID, GROUPS, DEFAULTS, PRESETS, load, draw, needsFps };
+  return { LIST, BY_ID, GROUPS, DEFAULTS, PRESETS, load, draw, needsFps, setErrorHandler };
 })();

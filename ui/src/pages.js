@@ -26,7 +26,7 @@ const PAGE_LIST = [
 
 /** `element(id)` finds an element, `store` keeps the open page, and `visible()` is false while nothing can be seen
     (the window is hidden or in mini mode). */
-function createPages({ element, store, visible }) {
+function createPages({ element, store, visible, onError }) {
   const added = new Map();
   const known = (id) => PAGE_LIST.some((p) => p.id === id);
   let current = store.get("tab", PAGE_LIST[0].id), last = null;
@@ -34,7 +34,10 @@ function createPages({ element, store, visible }) {
   if (!known(current)) current = PAGE_LIST[0].id;
 
   /** A page that fails must not stop the others or the rest of the app. */
-  const call = (id, hook, arg) => { try { added.get(id)?.[hook]?.(arg); } catch (e) { console.error(e); } };
+  const call = (id, hook, arg) => {
+    try { added.get(id)?.[hook]?.(arg); }
+    catch (e) { console.error(e); onError?.(id, hook, e); }
+  };
   const draw = () => { if (last && visible()) call(current, "draw", last); };
 
   function mark() {

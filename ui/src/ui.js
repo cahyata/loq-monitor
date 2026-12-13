@@ -108,7 +108,140 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
     if (rowEls.length) wrap.append(...rowEls);
   }
 
-  return { el, pressed, rate, speed, threadLabel, bytes, moved, noAccess, OLD_SERVICE, clock, hours, money, sortRows, toggleSort, createSortHead, paintTable };
+  /** Extracts a readable message from any thrown value or rejection reason. */
+  function errorText(err, fallback = "Unknown error") {
+    if (err == null || err === "") return fallback;
+    let text = "";
+    if (typeof err === "string") text = err;
+    else if (typeof err === "object") {
+      if (typeof err.message === "string" && err.message.trim()) text = err.message;
+      else if (typeof err.error === "string" && err.error.trim()) text = err.error;
+      else if (typeof err.reason === "string" && err.reason.trim()) text = err.reason;
+      else text = String(err);
+    } else text = String(err);
+    text = text.replace(/^Error:\s*/i, "").trim();
+    return text && text !== "[object Object]" ? text : fallback;
+  }
+
+  /** Manages short status toasts and dismissible, deduplicated error/warning alerts. */
+  function createNotifier({
+    host,
+    toastEl,
+    setTimeout: delay = globalThis.setTimeout,
+    clearTimeout: cancel = globalThis.clearTimeout,
+    now = Date.now,
+    maxErrors = 4,
+    errorMs = 9000,
+    infoMs = 1800,
+    dedupeMs = 15_000,
+  }) {
+    let infoTimer = null;
+    const active = [];
+    const lastSeen = new Map();
+
+    function syncHost() {
+      if (!host) return;
+      const show = active.length > 0;
+      if (show) {
+        host.hidden = false;
+        try { if (typeof host.showPopover === "function" && !host.matches?.(":popover-open")) host.showPopover(); } catch { /* popover unsupported */ }
+      } else {
+        try { if (typeof host.hidePopover === "function" && host.matches?.(":popover-open")) host.hidePopover(); } catch { /* popover unsupported */ }
+        host.hidden = true;
+      }
+    }
+
+    function removeItem(item) {
+      const i = active.indexOf(item);
+      if (i < 0) return;
+      cancel(item.timer);
+      item.timer = null;
+      active.splice(i, 1);
+      item.node.remove();
+      syncHost();
+    }
+
+    function armTimer(item) {
+      cancel(item.timer);
+      if (item.sticky || item.paused || !(item.ttl > 0)) return;
+      item.timer = delay(() => removeItem(item), item.ttl);
+    }
+
+    function info(msg) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.hidden = false;
+      cancel(infoTimer);
+      infoTimer = delay(() => { toastEl.hidden = true; }, infoMs);
+    }
+
+    function error(title, err, opts = {}) {
+      const base = errorText(title, "Something went wrong");
+      const detail = err !== undefined ? errorText(err, "") : "";
+      const text = detail && !base.toLowerCase().includes(detail.toLowerCase()) ? `${base}: ${detail}` : base;
+      const level = opts.level === "warn" ? "warn" : "error";
+      const key = opts.key ?? `${level}:${text}`;
+      const sticky = Boolean(opts.sticky);
+      const ttl = opts.durationMs ?? errorMs;
+      const cooldown = opts.dedupeMs ?? dedupeMs;
+      const t = now();
+
+      const existing = active.find((x) => x.key === key);
+      if (existing) {
+        existing.count += 1;
+        existing.msg.textContent = text;
+        existing.countEl.textContent = "×" + existing.count;
+        existing.countEl.hidden = false;
+        if (sticky) existing.sticky = true;
+        lastSeen.set(key, t);
+        armTimer(existing);
+        return existing;
+      }
+
+      if (cooldown > 0 && lastSeen.has(key) && t - lastSeen.get(key) < cooldown) return null;
+      lastSeen.set(key, t);
+      if (!host) return null;
+
+      while (active.length >= maxErrors) {
+        const drop = active.find((x) => !x.sticky) ?? active[0];
+        removeItem(drop);
+      }
+
+      const card = el("div", "err-toast" + (level === "warn" ? " warn" : ""));
+      card.setAttribute("role", "alert");
+      const badge = el("span", "err-badge", level === "warn" ? "WARN" : "ERROR");
+      const msg = el("span", "err-msg", text);
+      const countEl = el("span", "err-count");
+      countEl.hidden = true;
+      const close = el("button", "err-close", "\u00D7");
+      close.type = "button";
+      close.setAttribute("aria-label", "Dismiss notification");
+
+      const item = { key, count: 1, sticky, ttl, paused: false, timer: null, node: card, msg, countEl };
+      close.onclick = () => removeItem(item);
+      if (typeof card.addEventListener === "function") {
+        card.addEventListener("mouseenter", () => { item.paused = true; cancel(item.timer); });
+        card.addEventListener("mouseleave", () => { item.paused = false; armTimer(item); });
+        card.addEventListener("focusin", () => { item.paused = true; cancel(item.timer); });
+        card.addEventListener("focusout", () => { item.paused = false; armTimer(item); });
+      }
+
+      card.append(badge, msg, countEl, close);
+      host.append(card);
+      active.push(item);
+      syncHost();
+      armTimer(item);
+      return item;
+    }
+
+    function clear() {
+      for (const item of [...active]) removeItem(item);
+    }
+
+    return { info, error, clear, activeCount: () => active.length };
+  }
+
+  return { el, pressed, rate, speed, threadLabel, bytes, moved, noAccess, OLD_SERVICE, clock, hours, money, sortRows, toggleSort, createSortHead, paintTable, errorText, createNotifier };
 })();
 
 if (typeof module !== "undefined") module.exports = Ui;   // for the tests, which run in Node

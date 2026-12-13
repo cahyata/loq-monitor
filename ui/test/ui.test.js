@@ -153,3 +153,91 @@ test("moved writes data written or read as MB, GB or TB at the same boundaries",
   ];
   for (const [mb, text] of cases) assert.equal(Ui.moved(mb), text, "MB " + mb);
 });
+
+test("errorText extracts readable messages without [object Object]", () => {
+  assert.equal(Ui.errorText(new Error("boom")), "boom");
+  assert.equal(Ui.errorText("Error: timed out"), "timed out");
+  assert.equal(Ui.errorText({ error: "service busy" }), "service busy");
+  assert.equal(Ui.errorText({ reason: "unreachable" }), "unreachable");
+  assert.equal(Ui.errorText({}), "Unknown error");
+  assert.equal(Ui.errorText(null, "Fallback"), "Fallback");
+});
+
+test("createNotifier shows info toasts and deduplicated, dismissible error alerts", () => {
+  const prevDoc = global.document;
+  const makeNode = (tag) => {
+    const node = {
+      tagName: tag,
+      children: [],
+      attributes: {},
+      hidden: false,
+      textContent: "",
+      className: "",
+      setAttribute(k, v) { this.attributes[k] = v; },
+      append(...items) { for (const x of items) { x.parent = this; this.children.push(x); } },
+      remove() {
+        if (!this.parent) return;
+        const i = this.parent.children.indexOf(this);
+        if (i >= 0) this.parent.children.splice(i, 1);
+      },
+    };
+    return node;
+  };
+  global.document = { createElement: makeNode };
+  try {
+    let clock = 1000;
+    const timers = [];
+    let popOpen = false;
+    const host = makeNode("div");
+    host.hidden = true;
+    host.matches = (sel) => sel === ":popover-open" && popOpen;
+    host.showPopover = () => { popOpen = true; };
+    host.hidePopover = () => { popOpen = false; };
+    const toastEl = makeNode("div");
+    toastEl.hidden = true;
+
+    const notifier = Ui.createNotifier({
+      host,
+      toastEl,
+      setTimeout: (fn, ms) => { const entry = { fn, ms, cleared: false }; timers.push(entry); return entry; },
+      clearTimeout: (entry) => { if (entry) entry.cleared = true; },
+      now: () => clock,
+      maxErrors: 2,
+      dedupeMs: 10_000,
+    });
+
+    notifier.info("Theme: DARK");
+    assert.equal(toastEl.hidden, false);
+    assert.equal(toastEl.textContent, "Theme: DARK");
+    timers.at(-1).fn();
+    assert.equal(toastEl.hidden, true);
+
+    const first = notifier.error("Save failed", new Error("Disk full"));
+    assert.equal(notifier.activeCount(), 1);
+    assert.equal(host.hidden, false);
+    assert.equal(popOpen, true);
+    assert.equal(first.msg.textContent, "Save failed: Disk full");
+    assert.equal(first.countEl.hidden, true);
+
+    // Repeating the same error bumps the count instead of stacking a second card.
+    notifier.error("Save failed", new Error("Disk full"));
+    assert.equal(notifier.activeCount(), 1);
+    assert.equal(first.countEl.hidden, false);
+    assert.equal(first.countEl.textContent, "×2");
+
+    // Dismissing hides host once empty and respects dedupe cooldown until expired.
+    first.node.children[3].onclick();
+    assert.equal(notifier.activeCount(), 0);
+    assert.equal(host.hidden, true);
+    assert.equal(popOpen, false);
+    assert.equal(notifier.error("Save failed", new Error("Disk full")), null);
+
+    clock += 10_000;
+    assert.notEqual(notifier.error("Save failed", new Error("Disk full")), null);
+    notifier.error("Network error", "HTTP 500");
+    notifier.error("Third error", "Crash", { sticky: true });
+    assert.equal(notifier.activeCount(), 2);
+  } finally {
+    global.document = prevDoc;
+  }
+});

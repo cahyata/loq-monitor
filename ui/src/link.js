@@ -19,14 +19,23 @@ function createLink({ WebSocket, fetch, setTimeout, clearTimeout, now = Date.now
   const online = () => socket?.readyState === 1;
   function send(text) {
     if (!online()) return false;
-    try { socket.send(text); return true; } catch { return false; /* the connection is closing */ }
+    try { socket.send(text); return true; }
+    catch (err) { listen.onError?.({ kind: "ws-send", command: text, error: err }); return false; /* the connection is closing */ }
   }
   function ask(kind) { if (send(kind + "-on")) askedAt.set(kind, now()); }
 
   function connect() {
     clearTimeout(timer);
     askedAt.clear();                 // a new connection starts with nothing asked
-    const mine = new WebSocket(`ws://${SERVICE_HOST}/ws`);
+    let mine;
+    try { mine = new WebSocket(`ws://${SERVICE_HOST}/ws`); }
+    catch (err) {
+      console.error(err);
+      listen.onError?.({ kind: "ws-connect", error: err });
+      listen.onState?.(false);
+      timer = setTimeout(connect, Math.min(5000, 1000 + attempts++ * 500));
+      return;
+    }
     socket = mine;
     mine.onopen = () => {
       if (mine !== socket) return;
@@ -36,7 +45,8 @@ function createLink({ WebSocket, fetch, setTimeout, clearTimeout, now = Date.now
     };
     mine.onmessage = (e) => {
       if (mine !== socket) return;
-      try { listen.onSnapshot?.(JSON.parse(e.data)); } catch (err) { console.error(err); }
+      try { listen.onSnapshot?.(JSON.parse(e.data)); }
+      catch (err) { console.error(err); listen.onError?.({ kind: "snapshot", error: err }); }
     };
     mine.onclose = () => {
       if (mine !== socket) return;
@@ -44,19 +54,33 @@ function createLink({ WebSocket, fetch, setTimeout, clearTimeout, now = Date.now
       listen.onState?.(false);
       timer = setTimeout(connect, Math.min(5000, 1000 + attempts++ * 500));
     };
-    mine.onerror = () => mine.close();
+    mine.onerror = (err) => {
+      if (mine !== socket) return;
+      listen.onError?.({ kind: "ws", error: err });
+      mine.close();
+    };
   }
 
-  /** One request over HTTP. A failure carries `reason`: "http" (with `status`), "older" when the connection is
-      fine but the service will not answer, which is what an older service does for an address it does not know,
-      or "unreachable". */
+  /** One request over HTTP. A failure carries `reason`: "http" (with `status`), "invalid" when the answer is not valid JSON,
+      "older" when the connection is fine but the service will not answer, which is what an older service does for an
+      address it does not know, or "unreachable". */
   async function get(path, refresh) {
     const url = `http://${SERVICE_HOST}${path}` + (refresh ? (path.includes("?") ? "&" : "?") + "refresh=1" : "");
     let res;
     try { res = await fetch(url); }
     catch (e) { throw Object.assign(new Error(e.message), { reason: online() ? "older" : "unreachable" }); }
-    if (!res.ok) throw Object.assign(new Error("HTTP " + res.status), { reason: "http", status: res.status });
-    return res.json();
+    if (!res.ok) {
+      let detail = "";
+      try {
+        if (typeof res.json === "function") {
+          const body = await res.json();
+          if (typeof body?.error === "string" && body.error.trim()) detail = body.error.trim();
+        }
+      } catch { /* non-JSON error body */ }
+      throw Object.assign(new Error(detail ? `HTTP ${res.status}: ${detail}` : "HTTP " + res.status), { reason: "http", status: res.status });
+    }
+    try { return await res.json(); }
+    catch (e) { throw Object.assign(new Error("Invalid response from sensor service: " + e.message), { reason: "invalid" }); }
   }
 
   return {
