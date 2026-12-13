@@ -81,7 +81,11 @@ const Programs = (() => {
   const FOOT_TOP = "Only the top 10 programs of each column are measured, so a '-' means the program is lower than that. A program's processes are added together. Measured only while this page is open.";
 
   /** Decides what the programs page should show for one snapshot's processes and the current filter/sort state. */
-  function view(processes, { filterText, sortKey, sortDir, overdue }) {
+  function view(processes, { filterText, sortKey, sortDir, overdue, kept = null }) {
+    // The service drops its lists when the page is left, so show the last one until the new one arrives.
+    if (!processes && kept && !overdue) {
+      return { ...view(kept, { filterText, sortKey, sortDir, overdue }), note: "Last reading, updating..." };
+    }
     const note = processes ? "Updates every 3 s" : "";
     if (!processes) {
       // An older sensor service ignores the request, so say so instead of waiting for ever.
@@ -90,7 +94,7 @@ const Programs = (() => {
         showTable: false,
         messages: [overdue
           ? "No data. The sensor service that is running is older than this app and cannot rank programs. Update LOQ Monitor, or restart the service from the new install."
-          : "Measuring... the first numbers appear in a few seconds."],
+          : "Measuring... the first numbers appear in a moment."],
         rows: [],
         complete: false,
         foot: "",
@@ -116,7 +120,7 @@ const Programs = (() => {
 if (typeof module !== "undefined") module.exports = Programs;   // for the tests, which run in Node
 
 if (typeof document !== "undefined") (() => {
-  let active = false, last = null;
+  let active = false, last = null, kept = null;
   const { FORMATS, view } = Programs;
 
   // Sorting starts on CPU, highest first, and the choice is remembered.
@@ -193,7 +197,7 @@ if (typeof document !== "undefined") (() => {
     if (!s) { paintHead(); return; }
     last = s;
     paintHead();
-    const v = view(s.processes, { filterText, sortKey, sortDir, overdue: Link.overdue("procs") });
+    const v = view(s.processes, { filterText, sortKey, sortDir, overdue: Link.overdue("procs"), kept });
     $("progNote").textContent = v.note;
     table.hidden = !v.showTable;
     showMessages(v.messages);
@@ -216,7 +220,7 @@ if (typeof document !== "undefined") (() => {
   Pages.add("programs", {
     show() { active = true; syncRequests(); paint(); },
     hide() { active = false; syncRequests(); },
-    collect(s) { last = s; },
+    collect(s) { last = s; if (s.processes) kept = s.processes; },
     draw: paint,
   });
 })();

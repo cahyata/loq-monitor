@@ -10,6 +10,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Changed
 
+- The Programs page shows the last list at once when you return to it, while the new numbers are measured.
 - The first numbers on the Programs page arrive sooner, mainly on a busy machine: CPU and memory are now read from Windows directly instead of through WMI.
 
 ## [0.9.1] - 2026-12-12

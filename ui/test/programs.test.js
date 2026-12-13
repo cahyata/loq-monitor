@@ -96,7 +96,7 @@ test("view hides the table and asks to wait when there are no processes yet", ()
   assert.deepEqual(v, {
     note: "",
     showTable: false,
-    messages: ["Measuring... the first numbers appear in a few seconds."],
+    messages: ["Measuring... the first numbers appear in a moment."],
     rows: [],
     complete: false,
     foot: "",
@@ -173,4 +173,13 @@ test("view puts traffic notes before the no-match filter message with trimmed te
 test("view applies the requested sort order", () => {
   const v = view(sample, { filterText: "", sortKey: "memMB", sortDir: "asc", overdue: false });
   assert.deepEqual(v.rows.map((r) => r.name), ["editor", "browser", "game"]);
+});
+
+test("view shows the last list at once while the service measures again", () => {
+  const state = { filterText: "", sortKey: "cpu", sortDir: "desc", overdue: false, kept: sample };
+  const v = view(null, state);
+  assert.equal(v.showTable, true);
+  assert.equal(v.note, "Last reading, updating...");
+  assert.equal(v.rows[0].name, "game");
+  assert.match(view(null, { ...state, overdue: true }).messages[0], /^No data/);
 });
