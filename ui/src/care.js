@@ -5,10 +5,10 @@
 /* The CARE tab: advice that makes the hardware last, and the advice that applies to this laptop right now.
    Every tip is written in our own words from the page it links to; the sources were read on the date in CHECKED.
    When you change a tip, read its source again. A link opens only when its host is in the list in lib.rs.
-   Uses App: $, store, tdeg, invoke, notifyError, Pages. rules.js judges the drives. */
+   Uses App: $, store, tdeg, commands, notifyError, Pages. rules.js judges the drives. */
 
 (() => {
-  const { $, store, tdeg, invoke, notifyError, Pages } = App;
+  const { $, store, tdeg, commands, notifyError, Pages } = App;
   const { el, pressed } = Ui;
   const CHECKED = "26 November 2026";
   const SOURCES = {
@@ -75,8 +75,8 @@
     const [label, url] = SOURCES[key];
     const b = el("button", "src", label); b.type = "button"; b.title = "Open in your browser: " + url;
     b.onclick = () => {
-      if (!invoke) { open(url, "_blank", "noopener"); return; }
-      invoke("open_source", { url }).catch((e) => {
+      if (!commands.available) { open(url, "_blank", "noopener"); return; }
+      commands.openSource(url).catch((e) => {
         $("careMsg").textContent = "Could not open the page: " + Ui.errorText(e) + ". The address is " + url;
         notifyError("Could not open link", e, { dedupeMs: 0 });
       });

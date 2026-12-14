@@ -3,10 +3,10 @@
 // Copyright (c) 2026 cahyata
 "use strict";
 /* The Overlay tab: turns the game overlay on or off, picks what it shows and how it looks, and
-   previews it live. Uses App: $, store, invoke, notifyError, Pages. The catalog comes from metrics.js. */
+   previews it live. Uses App: $, store, commands, notifyError, Pages. The catalog comes from metrics.js. */
 
 const OverlayUI = (() => {
-  const { $, store, invoke, notifyError, Pages } = App;
+  const { $, store, commands, notifyError, Pages } = App;
   const DEFAULT_KEY = "Ctrl+Shift+O";
   let cfg = OvMetrics.load();
   let visible = false, active = false, last = null, hotkey = store.get("overlay.hotkey", DEFAULT_KEY);
@@ -22,7 +22,7 @@ const OverlayUI = (() => {
     if (el.offsetWidth > room && room > 0) el.style.zoom = String(room / el.offsetWidth);
   };
 
-  const place = () => invoke?.("overlay_configure", { corner: cfg.corner, marginX: cfg.marginX, marginY: cfg.marginY, monitor: cfg.monitor })
+  const place = () => commands.overlayConfigure({ corner: cfg.corner, marginX: cfg.marginX, marginY: cfg.marginY, monitor: cfg.monitor })
     ?.catch((e) => {
       msg("Could not position the overlay: " + Ui.errorText(e));
       notifyError("Could not position the game overlay", e, { key: "ov-place" });
@@ -50,8 +50,8 @@ const OverlayUI = (() => {
 
   /** Fills the Display list with the connected screens. */
   function loadMonitors() {
-    if (!invoke) return;
-    invoke("overlay_monitors").then((names) => {
+    if (!commands.available) return;
+    commands.overlayMonitors().then((names) => {
       if (!names.length) return;
       $("ovMonitor").replaceChildren(...names.map((n, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = n; return o; }));
       if (cfg.monitor >= names.length) cfg.monitor = 0;
@@ -67,7 +67,7 @@ const OverlayUI = (() => {
     store.set("overlay", JSON.stringify(cfg));
     place();
     buildOrder();
-    window.__TAURI__?.event?.emit("overlay-config", cfg)?.catch((e) => notifyError("Could not update the game overlay", e, { key: "ov-emit" }));
+    commands.emit.overlayConfig(cfg)?.catch((e) => notifyError("Could not update the game overlay", e, { key: "ov-emit" }));
     $("ovCount").textContent = cfg.metrics.length + " selected";
     redraw();
   }
@@ -159,9 +159,9 @@ const OverlayUI = (() => {
   };
 
   $("ovToggle").onclick = () => {
-    if (!invoke) { msg("The overlay needs the desktop app."); return; }
+    if (!commands.available) { msg("The overlay needs the desktop app."); return; }
     const want = !visible;   // read now: the event from Rust may change `visible` before the call returns
-    invoke("overlay_show", { visible: want }).then(() => setVisible(want)).catch((e) => {
+    commands.overlayShow(want).then(() => setVisible(want)).catch((e) => {
       msg("Could not change the overlay: " + Ui.errorText(e));
       notifyError("Could not change the game overlay", e, { dedupeMs: 0 });
     });
@@ -169,8 +169,8 @@ const OverlayUI = (() => {
 
   /* ---- hotkey capture ---- */
   function applyHotkey(acc, quiet = false) {
-    if (!invoke) return Promise.resolve();
-    return invoke("overlay_hotkey", { accelerator: acc }).then(() => { hotkey = acc; store.set("overlay.hotkey", acc); $("ovKey").textContent = acc; if (!quiet) msg("Hotkey set to " + acc + "."); });
+    if (!commands.available) return Promise.resolve();
+    return commands.overlayHotkey(acc).then(() => { hotkey = acc; store.set("overlay.hotkey", acc); $("ovKey").textContent = acc; if (!quiet) msg("Hotkey set to " + acc + "."); });
   }
   function stopCapture() { window.__capturing = false; $("ovKeyBtn").textContent = "CHANGE"; removeEventListener("keydown", onKey, true); }
   function onKey(e) {
@@ -197,10 +197,10 @@ const OverlayUI = (() => {
   /* ---- start up ---- */
   buildMetrics(); buildOrder(); fillForm(); paintState(); loadMonitors();
   $("ovCount").textContent = cfg.metrics.length + " selected";
-  window.__TAURI__?.event?.listen("overlay-state", (e) => setVisible(e.payload))
+  commands.on.overlayState((e) => setVisible(e.payload))
     ?.catch((e) => notifyError("Could not listen for overlay state changes", e, { key: "ov-listen", level: "warn" }));
-  if (invoke) {
-    invoke("overlay_is_visible").then(setVisible).catch((e) => {
+  if (commands.available) {
+    commands.overlayIsVisible().then(setVisible).catch((e) => {
       msg("Could not check overlay visibility: " + Ui.errorText(e));
       notifyError("Could not check game overlay status", e, { key: "ov-visible", level: "warn" });
     });
