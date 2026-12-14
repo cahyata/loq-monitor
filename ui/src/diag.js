@@ -353,27 +353,25 @@ if (typeof document !== "undefined") (() => {
   $("diagCsv").onclick = async () => {
     const count = chosen();
     if (!count) return;
-    const name = "loq-monitor-" + Recording.stamp(Date.now()).replace(/[-:]/g, "").replace(" ", "-") + ".csv";
+    const name = SavedFile.name("loq-monitor", "csv", Date.now());
     const msg = $("diagCsvMsg");
     $("diagReveal").hidden = true; savedPath = null;
+    const saver = SavedFile.create({ invoke, document, URL, Blob, setTimeout });
     try {
       const content = csv();
-      if (invoke) {
-        savedPath = await invoke("save_csv", { name, content });
+      const saved = await saver.save(name, content, "text/csv");
+      if (saved.path) {
+        savedPath = saved.path;
         msg.textContent = "Saved " + count.toLocaleString("en-US") + " rows to " + savedPath;
         $("diagReveal").hidden = false;
-      } else {
-        const a = el("a"); a.href = URL.createObjectURL(new Blob([content], { type: "text/csv" })); a.download = name; a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-        msg.textContent = "Downloaded " + name;
-      }
+      } else msg.textContent = "Downloaded " + saved.downloaded;
     } catch (e) {
       msg.textContent = "Could not save the file: " + Ui.errorText(e);
       notifyError("Could not save CSV export", e, { dedupeMs: 0 });
     }
   };
   $("diagReveal").onclick = () => {
-    if (savedPath) invoke("reveal_file", { path: savedPath }).catch((e) => {
+    if (savedPath) SavedFile.create({ invoke }).reveal(savedPath).catch((e) => {
       $("diagCsvMsg").textContent = "Could not open the folder: " + Ui.errorText(e);
       notifyError("Could not open export folder", e, { dedupeMs: 0 });
     });

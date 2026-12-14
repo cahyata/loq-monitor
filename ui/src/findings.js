@@ -425,25 +425,23 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
     if (!latest) return;
     const msg = $("findReportMsg");
     $("findReveal").hidden = true; savedPath = null;
+    const saver = SavedFile.create({ invoke, document, URL, Blob, setTimeout });
     try {
       const content = await report();
-      const name = "loq-monitor-report-" + Recording.stamp(Date.now()).replace(/[-:]/g, "").replace(" ", "-") + ".txt";
-      if (invoke) {
-        savedPath = await invoke("save_csv", { name, content });
+      const name = SavedFile.name("loq-monitor-report", "txt", Date.now());
+      const saved = await saver.save(name, content, "text/plain");
+      if (saved.path) {
+        savedPath = saved.path;
         msg.textContent = "Saved to " + savedPath + ". Read it before you share it: it lists program and service names.";
         $("findReveal").hidden = false;
-      } else {
-        const a = el("a"); a.href = URL.createObjectURL(new Blob([content], { type: "text/plain" })); a.download = name; a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-        msg.textContent = "Downloaded " + name;
-      }
+      } else msg.textContent = "Downloaded " + saved.downloaded;
     } catch (e) {
       msg.textContent = "Could not save the report: " + Ui.errorText(e);
       notifyError("Could not save the diagnosis report", e, { dedupeMs: 0 });
     }
   };
   $("findReveal").onclick = () => {
-    if (savedPath) invoke("reveal_file", { path: savedPath }).catch((e) => {
+    if (savedPath) SavedFile.create({ invoke }).reveal(savedPath).catch((e) => {
       $("findReportMsg").textContent = "Could not open the folder: " + Ui.errorText(e);
       notifyError("Could not open the report folder", e, { dedupeMs: 0 });
     });
