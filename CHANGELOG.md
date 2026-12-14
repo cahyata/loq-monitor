@@ -4,6 +4,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+### Changed
+
+- The temperature charts and the network chart show only readings from the chosen time, so "last 10 min" no longer includes readings from before the laptop slept.
+
 ### Fixed
 
 - The System log on Overview no longer says all sensors are normal while the GPU is slowed by its heat limit.

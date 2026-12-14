@@ -10,7 +10,7 @@
 const { $, store, CFG, conv, fmt, tf, tdeg, tempClass, css, Pins, Pages } = App;
 const { el, hours, pressed, createSortHead, sortRows, paintTable, threadLabel } = Ui;
 const HISTORY = 3600;               // samples kept per series (one per second)
-const hist = { cpu: [], gpu: [] };
+const hist = { cpu: Samples.create({ max: HISTORY }), gpu: Samples.create({ max: HISTORY }) };
 let range = 600;                    // seconds shown in the charts
 { const r = parseInt(store.get("range", "600"), 10); if ([60, 600, 3600].includes(r)) range = r; }
 let batAvg = null, lastSnap = null; // battery power in watts, averaged; latest snapshot for re-sorting
@@ -55,7 +55,7 @@ function setChip(el, state, labels) {
 }
 function setDd(id, text, cls = "") { const e = $(id); e.textContent = text; e.className = cls; }
 
-function drawChart(canvas, series, color) {
+function drawChart(canvas, data, color) {
   const dpr = devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
@@ -64,8 +64,7 @@ function drawChart(canvas, series, color) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
-  const n = Math.min(series.length, range);
-  const data = series.slice(series.length - n);
+  const n = data.length;
   // The scale follows the data but always includes both limits, rounded to tidy 5 degree steps.
   let lo = CFG.warn - 5, hi = CFG.hot + 5;
   for (const v of data) { if (v - 4 < lo) lo = v - 4; if (v + 4 > hi) hi = v + 4; }
@@ -107,19 +106,20 @@ function drawChart(canvas, series, color) {
   ctx.fillStyle = g; ctx.fill();
 }
 const RANGE_NAMES = { 60: "1 min", 600: "10 min", 3600: "1 hour" };
-function caption(el, series, canvas, name) {
-  const n = Math.min(series.length, range);
+function caption(el, { values, full }, canvas, name) {
+  const n = values.length;
   if (!n) { el.textContent = ""; return; }
   let lo = Infinity, hi = -Infinity, sum = 0;
-  for (let i = series.length - n; i < series.length; i++) { const v = series[i]; if (v < lo) lo = v; if (v > hi) hi = v; sum += v; }
-  const span = n < range ? (n < 60 ? n + " s" : Math.floor(n / 60) + " min") : RANGE_NAMES[range];
+  for (const v of values) { if (v < lo) lo = v; if (v > hi) hi = v; sum += v; }
+  const span = full ? RANGE_NAMES[range] : n < 60 ? n + " s" : Math.floor(n / 60) + " min";
   el.textContent = `last ${span} · min ${tf(lo)}\u00B0 · avg ${tf(sum / n)}\u00B0 · max ${tf(hi)}\u00B0`;
   canvas.setAttribute("aria-label", `${name} temperature history, ${el.textContent.replace(/\u00B0/g, " degrees")}`);
 }
 function drawAll() {
-  drawChart($("cpuChart"), hist.cpu, css("--accent-secondary"));
-  drawChart($("gpuChart"), hist.gpu, css("--accent-secondary"));
-  caption($("cpuCap"), hist.cpu, $("cpuChart"), "CPU"); caption($("gpuCap"), hist.gpu, $("gpuChart"), "GPU");
+  const cpu = hist.cpu.within(range * 1000), gpu = hist.gpu.within(range * 1000);
+  drawChart($("cpuChart"), cpu.values, css("--accent-secondary"));
+  drawChart($("gpuChart"), gpu.values, css("--accent-secondary"));
+  caption($("cpuCap"), cpu, $("cpuChart"), "CPU"); caption($("gpuCap"), gpu, $("gpuChart"), "GPU");
 }
 document.querySelectorAll("#rangeSeg button").forEach((b) => {
   pressed(b, +b.dataset.r === range);
@@ -129,11 +129,6 @@ document.querySelectorAll("#rangeSeg button").forEach((b) => {
     drawAll();
   };
 });
-function push(series, v) {
-  if (v == null) return;
-  series.push(v);
-  if (series.length > HISTORY) series.shift();
-}
 
 function logLines(s) {
   const out = Rules.logLines(s, CFG, { temp: tdeg, pct: fmt });
@@ -143,7 +138,8 @@ function logLines(s) {
 
 /** Every snapshot: the chart history and the battery average, also while another page or the tray is showing. */
 function collect(s) {
-  push(hist.cpu, s.cpu.tempC); push(hist.gpu, s.gpu.tempC);
+  const now = Date.now();
+  hist.cpu.push(now, s.cpu.tempC); hist.gpu.push(now, s.gpu.tempC);
   if (!s.battery) return;
   // The reading jumps with the load, so the time left uses a running average that restarts when the charger changes.
   const r = s.battery.rateW ?? 0;

@@ -11,6 +11,7 @@
 
 const Ledger = (() => {
   const R = typeof Rules !== "undefined" ? Rules : require("./rules.js");
+  const S = typeof Samples !== "undefined" ? Samples : require("./samples.js");
 
   const NET_KEEP = 300;       // snapshots of network speed kept, about five minutes
   const DT_CAP_S = 5;         // a gap longer than this is one snapshot missing, not five seconds of use
@@ -42,7 +43,7 @@ const Ledger = (() => {
       : newDay(now != null ? dayKey(now) : "");
     if (now != null && day.date !== dayKey(now)) day = newDay(dayKey(now));
     let rest = saved?.rest != null && Number.isFinite(saved.rest) ? saved.rest : null;
-    const netHist = [];
+    const netHist = S.create({ max: NET_KEEP });
 
     /* Only the battery measures the whole laptop, and only while it drains. The rest (screen, drives, fans,
        board) is learned from those moments as the difference to CPU plus GPU. */
@@ -88,7 +89,7 @@ const Ledger = (() => {
         }
       }
       markDrives(s);
-      netHist.push(R.netRates(s ?? {})); if (netHist.length > NET_KEEP) netHist.shift();
+      netHist.push(now, R.netRates(s ?? {}));
       const st = sess.stats;
       addValue(st.cpuTemp, s?.cpu?.tempC); addValue(st.gpuTemp, s?.gpu?.tempC);
       addValue(st.cpuLoad, s?.cpu?.load); addValue(st.gpuLoad, s?.gpu?.load);
@@ -106,7 +107,7 @@ const Ledger = (() => {
         sessionLimitSec: sess.limitSec, dayLimitSec: day.limitSec,
         stats: sess.stats, sessionStart: sess.start,
         sessionDisk: sess.disk, dayDisk: day.disk,
-        netHist, netKeep: NET_KEEP,
+        netHist: netHist.within(NET_KEEP * 1000).values, netKeep: NET_KEEP,
       };
     }
 
