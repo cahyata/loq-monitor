@@ -13,12 +13,12 @@ test("the file name is the prefix, a compact stamp and the extension", () => {
   assert.equal(SavedFile.name("loq-monitor-report", "txt", noon), "loq-monitor-report-20261214-124741.txt");
 });
 
-test("save through Tauri returns the path and calls save_csv with the name and content", async () => {
+test("save through Tauri returns the path and calls save_file with the name and content", async () => {
   const calls = [];
   const invoke = async (command, args) => { calls.push({ command, args }); return "C:\\Downloads\\loq-monitor.csv"; };
   const saved = await SavedFile.create({ invoke }).save("loq-monitor.csv", "a,b\r\n1,2\r\n", "text/csv");
   assert.deepEqual(saved, { path: "C:\\Downloads\\loq-monitor.csv" });
-  assert.deepEqual(calls, [{ command: "save_csv", args: { name: "loq-monitor.csv", content: "a,b\r\n1,2\r\n" } }]);
+  assert.deepEqual(calls, [{ command: "save_file", args: { name: "loq-monitor.csv", content: "a,b\r\n1,2\r\n" } }]);
 });
 
 test("save in a browser downloads the file and revokes its URL after ten seconds", async () => {
