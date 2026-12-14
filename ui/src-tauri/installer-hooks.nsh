@@ -53,3 +53,10 @@
   nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\service\uninstall-service.ps1"'
   Pop $0
 !macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ; The flight records are kept next to the service. Remove them and the folders left behind.
+  RMDir /r "$INSTDIR\service\flight"
+  RMDir "$INSTDIR\service"
+  RMDir "$INSTDIR"
+!macroend

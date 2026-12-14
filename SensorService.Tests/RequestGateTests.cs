@@ -6,7 +6,7 @@ using Xunit;
 
 public sealed class RequestGateTests
 {
-    static readonly string[] Paths = ["/", "/ws", "/system", "/events", "/snapshot", "/unknown"];
+    static readonly string[] Paths = ["/", "/ws", "/system", "/events", "/flight", "/snapshot", "/unknown"];
 
     static NameValueCollection Query(params string[] pairs)
     {
@@ -15,8 +15,8 @@ public sealed class RequestGateTests
         return query;
     }
 
-    static RequestGate Gate(string snapshot = "{}", Func<string>? system = null, Func<int, string>? events = null) =>
-        new(() => snapshot, system ?? (() => "system"), events ?? (_ => "events"));
+    static RequestGate Gate(string snapshot = "{}", Func<string>? system = null, Func<int, string>? events = null, Func<string>? flight = null) =>
+        new(() => snapshot, system ?? (() => "system"), events ?? (_ => "events"), flight ?? (() => "flight"));
 
     [Fact]
     public void Foreign_origin_is_refused_on_every_path_including_the_websocket()
@@ -80,6 +80,18 @@ public sealed class RequestGateTests
         Assert.Equal(200, answer.Status);
         Assert.Equal("{\"cpu\":42}", answer.Json);
         Assert.Null(answer.AllowOrigin);
+    }
+
+    [Fact]
+    public void Flight_returns_the_injected_json_with_the_events_cors_rule()
+    {
+        var gate = Gate(flight: () => "{\"records\":[]}");
+        var answer = gate.Answer("tauri://localhost", "/flight", Query(), 0);
+        Assert.Equal(200, answer.Status);
+        Assert.Equal("{\"records\":[]}", answer.Json);
+        Assert.Equal("tauri://localhost", answer.AllowOrigin);   // same rule as /system and /events
+        Assert.Equal(200, gate.Answer("", "/flight", Query(), 0).Status);
+        Assert.Null(gate.Answer("", "/flight", Query(), 0).AllowOrigin);
     }
 
     [Fact]

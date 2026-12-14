@@ -11,7 +11,7 @@ readonly record struct GateAnswer(int Status, string? Json, string? AllowOrigin)
 /// tick count. Owns the origin allowlist and the /system and /events caches with their locking.
 /// The data sources are injected, so the decisions can be tested without hardware or a listener.
 /// </summary>
-sealed class RequestGate(Func<string> latestSnapshotJson, Func<string> systemJson, Func<int, string> eventsJson)
+sealed class RequestGate(Func<string> latestSnapshotJson, Func<string> systemJson, Func<int, string> eventsJson, Func<string> flightJson)
 {
     // Tauri production and dev server, plus the empty origin of non-browser clients. Case-insensitive.
     static readonly HashSet<string> AllowedOrigins = new(StringComparer.OrdinalIgnoreCase)
@@ -61,6 +61,11 @@ sealed class RequestGate(Func<string> latestSnapshotJson, Func<string> systemJso
                     if (!fresh) _eventCache[days] = (nowMs, json);
                 }
                 return new(200, json, origin != "" ? origin : null);
+            }
+            case "/flight":
+            {
+                string json = flightJson();
+                return new(200, json, origin != "" ? origin : null);   // same CORS rule as /events
             }
             case "/snapshot":
                 return new(200, latestSnapshotJson(), null);

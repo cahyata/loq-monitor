@@ -22,6 +22,13 @@ var jsonOptions = new JsonSerializerOptions
 using var singleInstance = new Mutex(true, @"Global\LOQMonitor.SensorService", out var firstInstance);
 if (!firstInstance) return;
 
+// Keeps the readings from just before a crash, even while the app is closed. Its log goes to service.log
+// like the sensor loop's; the recorder throttles a repeated failure to one message every 30 seconds.
+using var flight = new FlightRecorder(Path.Combine(AppContext.BaseDirectory, "flight"), message =>
+{
+    try { File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "service.log"), $"{DateTime.Now:s} {message}{Environment.NewLine}"); } catch { }
+});
+
 using var cts = new CancellationTokenSource();
 try { Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); }; } catch { /* no console (windowless run) */ }
 
@@ -61,7 +68,8 @@ procs.Ready += () =>
 var requestGate = new RequestGate(
     () => latestJson,
     () => JsonSerializer.Serialize(SystemInfo.Collect(), jsonOptions),
-    days => JsonSerializer.Serialize(EventHistory.Collect(days), jsonOptions));
+    days => JsonSerializer.Serialize(EventHistory.Collect(days), jsonOptions),
+    () => flight.Json());
 
 var listener = new HttpListener();
 listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
@@ -85,7 +93,9 @@ try
         try
         {
             fps.Tick();
-            Publish(reader.Read() with { Fps = fps.Current(), Processes = procs.Current, Network = net.Current });
+            var snap = reader.Read() with { Fps = fps.Current(), Processes = procs.Current, Network = net.Current };
+            flight.Add(FlightSample.From(snap));   // the 1 Hz reading only, not the procs.Ready republish
+            Publish(snap);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
