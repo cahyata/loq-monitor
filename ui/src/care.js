@@ -5,7 +5,7 @@
 /* The CARE tab: advice that makes the hardware last, and the advice that applies to this laptop right now.
    Every tip is written in our own words from the page it links to; the sources were read on the date in CHECKED.
    When you change a tip, read its source again. A link opens only when its host is in the list in lib.rs.
-   Uses App: $, store, tdeg, commands, notifyError, Pages. rules.js judges the drives. */
+   Uses App: $, store, tdeg, commands, heatHistory, notifyError, Pages. rules.js judges the drives. */
 
 (() => {
   const { $, store, tdeg, commands, notifyError, Pages } = App;
@@ -140,7 +140,7 @@
       degraded: (v) => [`The battery now holds ${Math.round(100 - v)} % of its design capacity. This wear is permanent; replace the battery when the running time no longer suits you.`, null],
     };
     for (const x of Rules.batteryCare(s.battery)) out.push([x.level, ...BATTERY[x.kind](x.value), topic("BATTERY")]);
-    const recent = HeatHistory.recent(7).length;
+    const recent = App.heatHistory.recent(7).length;
     if (recent) out.push(["warn", `A temperature passed its limit ${recent === 1 ? "once" : recent + " times"} in the last 7 days (see Diagnosis). Check that the vents are free of dust and the laptop stands on a firm surface.`, "lenovoCool", topic("HEAT")]);
     return out;
   }

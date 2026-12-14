@@ -137,7 +137,7 @@ prefs.onChange((kind) => {
 });
 
 function trayUpdate(s) {
-  if (!invoke) return;
+  if (!commands.available) return;
   const tip = `LOQ Monitor\nCPU ${tdeg(s.cpu.tempC)}   GPU ${tdeg(s.gpu.tempC)}`;
   if (tip !== lastTip) {
     lastTip = tip;
@@ -153,6 +153,8 @@ function trayUpdate(s) {
 
 /* ---------- pinned sensors (favorites) ---------- */
 const Pins = Favorites.createFavorites({ store, notifyError });
+/* The heat history: one instance, written by Diagnosis and read by Care. */
+const heatHistory = HeatHistoryModule.createHeatHistory({ store, notifyError, holdMs: () => CFG.hold * 1000, now: Date.now });
 /* ---------- sustained-heat banner ---------- */
 const HEAT_AFTER_MS = 30_000, SNOOZE_MS = 1_800_000;
 const banner = Heat.banner({ afterMs: HEAT_AFTER_MS, snoozeMs: SNOOZE_MS });
@@ -228,14 +230,12 @@ function showOffline(show) {
   if (show && !was) $("btnStart").focus();
   if (!show && was) $("btnSettings").focus({ preventScroll: true });
 }
-let wasOnline = false;   // the error handler below stays quiet until the first connection
 const Conn = Connection.createConnection({
   setTimeout: (run, ms) => setTimeout(run, ms),
   clearTimeout: (id) => clearTimeout(id),
   onShowOffline: showOffline,
   onToast: toast,
   onLost: () => notifyError("Lost connection to the sensor service", "Reconnecting automatically", { key: "ws-drop", level: "warn" }),
-  onOnlineChange: (on) => { wasOnline = on; },
 });
 function setLink(on) {
   const b = $("link");
@@ -251,12 +251,12 @@ Link.start({
     if (kind === "snapshot") notifyError("Could not read sensor data from the service", error, { key: "ws-snapshot" });
     else if (kind === "ws-connect") notifyError("Could not connect to the sensor service", error, { key: "ws-connect" });
     else if (kind === "ws-send") notifyError("Could not send command to the sensor service", error, { key: "ws-send" });
-    else if (kind === "ws" && wasOnline) notifyError("Sensor service connection error", error, { key: "ws-error", level: "warn" });
+    else if (kind === "ws" && Conn.wasOnline) notifyError("Sensor service connection error", error, { key: "ws-error", level: "warn" });
   },
 });
 $("btnRetry").onclick = () => { $("offlineMsg").textContent = "Trying now…"; Link.retry(); };
 $("btnStart").onclick = () => {
-  if (!invoke) { $("offlineMsg").textContent = "Starting the service needs the desktop app."; return; }
+  if (!commands.available) { $("offlineMsg").textContent = "Starting the service needs the desktop app."; return; }
   $("offlineMsg").textContent = "Starting the service…";
   commands.startService().then(() => { $("offlineMsg").textContent = "Service started. Reconnecting…"; setTimeout(() => $("btnRetry").click(), 2500); })
     .catch((e) => {
@@ -351,7 +351,7 @@ addEventListener("contextmenu", (e) => { if (!e.target.closest?.('input[type="te
 const App = Object.freeze({
   $, CFG, store, conv, unconv, deg, tf, tdeg,
   get unit() { return unit; },
-  invoke, commands, notifyError, toast, Link, Pages, modeLabel, confirmTwice,
+  commands, heatHistory, notifyError, toast, Link, Pages, modeLabel, confirmTwice,
   get openSettings() { return openSettings; },
   fmt, tempClass, css, prefs, setUnit, applyUnit, showTheme, cycleTheme, themePref, applyPrefs,
   getKeysOn, setKeysOn, Pins, Conn, redraw,

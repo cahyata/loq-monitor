@@ -63,13 +63,4 @@ const HeatHistoryModule = (() => {
   return { createHeatHistory, KEY, LOG_MAX, GAP_MS, MERGE_MS, SAVE_MS, DAY_MS };
 })();
 
-var HeatHistory = typeof document !== "undefined" && typeof App !== "undefined"
-  ? HeatHistoryModule.createHeatHistory({
-    store: App.store,
-    notifyError: App.notifyError,
-    holdMs: () => App.CFG.hold * 1000,
-    now: Date.now,
-  })
-  : null;   // the Node tests create their own instances
-
 if (typeof module !== "undefined") module.exports = HeatHistoryModule;
