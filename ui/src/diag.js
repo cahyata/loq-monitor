@@ -145,31 +145,25 @@ if (typeof document !== "undefined") (() => {
   }
 
   /* ---- heat history ---- */
-  const LOG_MAX = 500, SHOWN = 15;
-  const MERGE_MS = 10_000;   // a dip shorter than this does not start a new entry
-  const GAP_MS = 15_000;     // readings stopped (sleep, lost connection): the entry ends at the last one
-  let log = (() => {
-    try { const v = JSON.parse(store.get("heatlog", "[]")); return Array.isArray(v) ? v.filter((x) => x && Number.isFinite(x.t) && Number.isFinite(x.p)) : []; }
-    catch (e) { notifyError("Could not load heat history", e, { key: "diag-heatlog", level: "warn" }); return []; }
-  })();
-  const heatLog = Heat.log({ entries: log, holdMs: () => CFG.hold * 1000, gapMs: GAP_MS, mergeMs: MERGE_MS, max: LOG_MAX });
-  let savedAt = 0, showAll = false, heatDirty = true;
-  const save = () => { savedAt = Date.now(); log = heatLog.entries(); store.set("heatlog", JSON.stringify(log)); };
+  const SHOWN = 15;
+  const history = HeatHistory;   // one instance, loaded before this page, shared with Care
+  let log = history.entries();
+  let showAll = false, heatDirty = true;
+  const save = () => history.save();
   const heatSort = { key: "t", dir: "desc" };
   const heatHead = createSortHead("sysrow heatrow", HEAT_COLS, heatSort, () => paintHeat());
 
   function track(s, now) {
     const readings = Rules.heatReadings(s, CFG);
-    const d = heatLog.update(readings, now, s.powerMode ?? null);
-    log = heatLog.entries();
+    const d = history.update(readings, now, s.powerMode ?? null);
+    log = history.entries();
     if (d.changed) heatDirty = true;
-    if (d.save || (d.running && Date.now() - savedAt > 10_000)) save();
   }
 
   function paintHeat() {
     heatDirty = false;
-    const wrap = $("diagHeat"), week = Date.now() - 7 * 86_400_000;
-    const recent = log.filter((r) => r.e >= week);
+    const wrap = $("diagHeat");
+    const recent = history.recent(7);
     const state = $("diagHeatState");
     state.textContent = log.length ? log.length + (log.length === 1 ? " entry" : " entries") : "";
     const by = Rules.HEAT_SENSORS.map(({ key, label }) => [label, recent.filter((r) => r.s === key).length]).filter(([, n]) => n);
@@ -180,8 +174,8 @@ if (typeof document !== "undefined") (() => {
     $("diagHeatMore").textContent = showAll ? "SHOW NEWEST ONLY" : "SHOW ALL";
     $("diagHeatClear").hidden = !log.length;
     if (!log.length) { wrap.replaceChildren(); return; }
-    const running = new Set(heatLog.running());
-    const rows = sortBy(log, HEAT_COLS, heatSort).slice(0, showAll ? LOG_MAX : SHOWN).map((r) => {
+    const running = new Set(history.running());
+    const rows = sortBy(log, HEAT_COLS, heatSort).slice(0, showAll ? history.max : SHOWN).map((r) => {
       const name = el("span", null, SENSOR_NAMES[r.s] ?? r.s);
       const peak = el("span", "hot", tdeg(r.p));
       const length = running.has(r) ? el("span", "hot", clock((r.e - r.t) / 1000) + ", now") : clock((r.e - r.t) / 1000);
@@ -190,7 +184,7 @@ if (typeof document !== "undefined") (() => {
     paintTable(wrap, heatHead.row, rows);
   }
 
-  confirmTwice($("diagHeatClear"), "CLICK AGAIN TO CLEAR", () => { heatLog.clear(); log = heatLog.entries(); showAll = false; save(); paintHeat(); paintFindings(); });
+  confirmTwice($("diagHeatClear"), "CLICK AGAIN TO CLEAR", () => { history.clear(); log = history.entries(); showAll = false; paintHeat(); paintFindings(); });
   $("diagHeatMore").onclick = () => { showAll = !showAll; paintHeat(); };
 
   /* ---- Windows problems & restart/shutdown history ---- */
