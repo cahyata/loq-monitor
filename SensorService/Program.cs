@@ -38,8 +38,8 @@ var fps = new FpsMeter();
 var procs = new ProcessSampler();
 var net = new NetProbe();
 var clients = new ConcurrentDictionary<ClientSession, byte>();
-// What a client can ask for with "<name>-on" and release with "<name>-off".
-var onDemand = new Dictionary<string, IOnDemand> { ["fps"] = fps, ["procs"] = procs, ["programs"] = procs.ListDemand, ["net"] = net, ["limits"] = reader.LimitsDemand };
+// What a client can ask for with "<name>-on" and release with "<name>-off", and the fields those readings add.
+var readings = OnDemandReadings.ForService(fps, procs, net, reader);
 var sendLimit = TimeSpan.FromSeconds(10);
 string latestJson = "{}";
 var publishGate = new object();
@@ -62,7 +62,7 @@ procs.Ready += () =>
     Snapshot? snap;
     lock (publishGate) snap = lastSnap;
     if (snap is null || procs.Current is not { } current) return;
-    Publish(snap with { Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Processes = current });
+    Publish(readings.WithProcesses(snap, current) with { Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
 };
 // RequestGate owns the allowlist and the caches; the service only copies its answers onto the response.
 var requestGate = new RequestGate(
@@ -92,8 +92,8 @@ try
     {
         try
         {
-            fps.Tick();
-            var snap = reader.Read() with { Fps = fps.Current(), Processes = procs.Current, Network = net.Current };
+            readings.Tick();
+            var snap = readings.Apply(reader.Read());
             flight.Add(FlightSample.From(snap));   // the 1 Hz reading only, not the procs.Ready republish
             Publish(snap);
         }
@@ -112,10 +112,7 @@ try
 catch (OperationCanceledException) { }
 
 listener.Stop();
-reader.Dispose();
-fps.Dispose();
-procs.Dispose();
-net.Dispose();
+readings.Dispose();
 return;
 
 async Task AcceptLoop(CancellationToken ct)
@@ -139,7 +136,7 @@ async Task Handle(HttpListenerContext ctx, CancellationToken ct)
         {
             var wsCtx = await ctx.AcceptWebSocketAsync(null);
             using var ws = wsCtx.WebSocket;
-            var session = new ClientSession(ws, onDemand, reader.RequestMinMaxReset, sendLimit);
+            var session = new ClientSession(ws, readings, reader.RequestMinMaxReset, sendLimit);
             session.Post(Encoding.UTF8.GetBytes(latestJson));          // the latest snapshot on connect
             clients[session] = 0;
             try { await session.Run(ct); }

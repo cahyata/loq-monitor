@@ -14,6 +14,8 @@
     <Compile Include="..\SensorService\ClientSession.cs" Link="Source\ClientSession.cs" />
     <Compile Include="..\SensorService\EventHistory.cs" Link="Source\EventHistory.cs" />
     <Compile Include="..\SensorService\FlightRecorder.cs" Link="Source\FlightRecorder.cs" />
+    <Compile Include="..\SensorService\OnDemand.cs" Link="Source\OnDemand.cs" />
+    <Compile Include="..\SensorService\OnDemandReadings.cs" Link="Source\OnDemandReadings.cs" />
     <Compile Include="..\SensorService\PowerHistory.cs" Link="Source\PowerHistory.cs" />
     <Compile Include="..\SensorService\ProgramRanking.cs" Link="Source\ProgramRanking.cs" />
     <Compile Include="..\SensorService\ProgramTraffic.cs" Link="Source\ProgramTraffic.cs" />

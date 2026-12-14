@@ -129,7 +129,7 @@ sealed class SensorReader : IDisposable
     const int CpuShortTermW = 0x0101FF00, CpuLongTermW = 0x0102FF00, CpuPeakW = 0x0103FF00, CpuTempLimitC = 0x0104FF00;
     readonly Throttled<PowerLimits?> _limits;
     /// <summary>The limits are read only while a client shows them.</summary>
-    public DemandCount LimitsDemand { get; } = new();
+    public CountedDemand LimitsDemand { get; } = new();
 
     PowerLimits? ReadLimits()
     {

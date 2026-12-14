@@ -66,7 +66,9 @@ public sealed class ClientSessionTests
         public readonly CancellationTokenSource Service = new();
         public readonly ClientSession Session;
         public Setup(TimeSpan? sendLimit = null) =>
-            Session = new ClientSession(Socket, new Dictionary<string, IOnDemand> { ["fps"] = Fps, ["net"] = Net }, () => Resets++, sendLimit ?? Long);
+            Session = new ClientSession(Socket,
+                new OnDemandReadings(new[] { new OnDemandReading("fps", Fps), new OnDemandReading("net", Net) }),
+                () => Resets++, sendLimit ?? Long);
     }
 
     static byte[] Bytes(string s) => Encoding.UTF8.GetBytes(s);
