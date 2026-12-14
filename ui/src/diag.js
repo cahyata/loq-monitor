@@ -194,17 +194,14 @@ if (typeof document !== "undefined") (() => {
 
   /* ---- Windows problems & restart/shutdown history ---- */
   let days = [7, 30, 90].includes(+store.get("evdays", "30")) ? +store.get("evdays", "30") : 30;
-  let events = null, eventsFor = 0, eventsAt = 0, loading = false;
-  let records = null;   // the service's flight records; false when the service is too old to keep any
+  // Mirrors of the source's state, for the painters; records is false when the service is too old to keep any.
+  let events = null, records = null, loading = false;
 
   const paintFindings = () => {
     FindingsPanel.paint({ events, heat: log, snapshot: drawn, records, loading });
     TimelinePanel.paint({ events, heat: log });
   };
   document.addEventListener("checkdone", paintFindings);
-  const readRecords = () => Link.flight().then(
-    (answer) => (Array.isArray(answer?.records) ? answer.records : false),
-    (e) => (e.reason === "older" || e.status === 404 ? false : null));
 
   const evSort = { key: "last", dir: "desc" };
   const progSort = { key: "crashes", dir: "desc" };
@@ -221,38 +218,24 @@ if (typeof document !== "undefined") (() => {
     $("diagPowerRefresh").disabled = busy;
   };
 
-  async function load(force) {
-    if (loading) return;
-    loading = true;
-    const asked = days;
-    syncPeriodControls(true);
-    if (!events || eventsFor !== asked) say("Reading the Windows Event Log...");
-    paintFindings();
-    try {
-      const flight = readRecords();
-      events = await Link.events(asked, force); eventsFor = asked; eventsAt = Date.now();
-      records = await flight;
-      if (events.failed?.length) {
-        const failedText = "Windows did not let the service read this log: " + events.failed.join(", ") + ".";
-        say(failedText);
-        notifyError("Event Log access limited", failedText, { key: "diag-ev-failed", level: "warn" });
-      } else say("");
+  let lastFailed = null;
+  const source = createDiagSource({
+    link: Link,
+    now: Date.now,
+    onChange: (s, error) => {
+      events = s.events;
+      records = s.records;
+      loading = s.loading;
+      say(s.message);
+      if (s.failed && s.failed !== lastFailed) notifyError("Event Log access limited", s.message, { key: "diag-ev-failed", level: "warn" });
+      lastFailed = s.failed;
+      if (error) notifyError("Could not read Windows problems", s.message, { dedupeMs: 0 });
+      syncPeriodControls(s.loading);
+      paintFindings();
       paintEvents();
       paintPower();
-    } catch (e) {
-      const msg = e.reason === "older" ? "The sensor service that is running is older than this app and cannot read the Event Log. Update LOQ Monitor, or restart the service from the new install."
-        : e.reason === "unreachable" ? "Could not reach the sensor service."
-        : e.reason === "http" ? "The service answered with " + Ui.errorText(e) + "."
-        : Ui.errorText(e);
-      say(msg);
-      notifyError("Could not read Windows problems", msg, { dedupeMs: 0 });
-      if (eventsFor !== asked) { events = null; paintEvents(); paintPower(); }
-    } finally {
-      loading = false; syncPeriodControls(false);
-      paintFindings();
-      if (days !== asked) load(false);       // the period changed while this one was being read
-    }
-  }
+    },
+  });
 
   const PROGRAMS_SHOWN = 8, POWER_SHOWN = 15;
   let allPrograms = false, allPower = false;
@@ -321,14 +304,14 @@ if (typeof document !== "undefined") (() => {
     paintTable(wrap, powerHead.row, rows);
   }
 
-  const changeDays = (next) => { days = +next; store.set("evdays", String(days)); syncPeriodControls(loading); load(false); };
+  const changeDays = (next) => { days = +next; store.set("evdays", String(days)); source.want(days, { force: false }); };
   $("diagProgMore").onclick = () => { allPrograms = !allPrograms; paintEvents(); };
   $("diagPowerMore").onclick = () => { allPower = !allPower; paintPower(); };
   syncPeriodControls(false);
   $("diagEvDays").onchange = () => changeDays($("diagEvDays").value);
   $("diagPowerDays").onchange = () => changeDays($("diagPowerDays").value);
-  $("diagEvRefresh").onclick = () => load(true);
-  $("diagPowerRefresh").onclick = () => load(true);
+  $("diagEvRefresh").onclick = () => source.want(days, { force: true });
+  $("diagPowerRefresh").onclick = () => source.want(days, { force: true });
 
   /* ---- CSV export ---- */
   const rec = Recording.create();
@@ -396,7 +379,7 @@ if (typeof document !== "undefined") (() => {
     draw,
     show() {
       paintHeat(); paintExport(); paintFindings();
-      if (!events || eventsFor !== days || Date.now() - eventsAt > 60_000) load(false);
+      if (source.stale(60_000)) source.want(days, { force: false });
     },
   });
 })();
