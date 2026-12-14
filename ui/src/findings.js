@@ -313,9 +313,8 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
   let drawn = "", symptom = "all", latest = null, savedPath = null;
   const saver = SavedFile.create({ commands, document, URL, Blob, setTimeout });
 
-  // checks.js loads after diag.js, which may paint while the page is still loading.
-  const checkList = () => (typeof Checks === "undefined" ? [] : Checks.LIST);
-  const checkResults = () => (typeof Checks === "undefined" || !Checks.results ? {} : Checks.results());
+  const checkList = () => Checks.LIST;
+  const checkResults = () => Checks.results?.() ?? {};
 
   const { when } = Ui;
   const orDash = (v, text) => (v == null ? "--" : text(v));

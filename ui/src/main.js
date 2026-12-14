@@ -297,13 +297,13 @@ addEventListener("contextmenu", (e) => { if (!e.target.closest?.('input[type="te
 
 /* ---------- shared context for the page scripts ---------- */
 /* main.js is a classic script, so its top-level names are still reachable as globals. The page scripts read
-   them only through App, and each one lists the names it uses in its header, so its dependencies are explicit. `unit` and `openSettings` are getters:
-   the first changes with the temperature preference, the second is declared later by settings.js. */
+   them only through App, and each one lists the names it uses in its header, so its dependencies are explicit. `unit` is a getter
+   because it changes with the temperature preference; `openSettings` reaches the dialog that settings.js makes later. */
 const App = Object.freeze({
   $, CFG, store, conv, unconv, deg, tf, tdeg,
   get unit() { return unit; },
   commands, heatHistory, notifyError, toast, Link, Pages, modeLabel, confirmTwice,
-  get openSettings() { return openSettings; },
+  openSettings: (tab, focusId) => Settings.open(tab, focusId),
   fmt, tempClass, css, prefs, setUnit, applyUnit, showTheme, cycleTheme, themePref, applyPrefs,
   notifications, Pins, Conn, redraw,
 });

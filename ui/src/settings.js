@@ -6,7 +6,7 @@
 /* The Settings dialog. It reads the preferences, theme and single-key state that main.js owns.
    Uses App: $, store, CFG, tdeg, App.unit, prefs, themePref, notifyError, showTheme, setUnit, applyPrefs,
    redraw, confirmTwice. Its interface is the global Settings object with open()
-   and paintThermal(); it defines the openSettings() global that the Stats page and App use. */
+   and paintThermal(); other pages open it through App.openSettings. */
 const Settings = (() => {
   const { $, store, CFG, tdeg, prefs, themePref, notifyError, showTheme, setUnit, applyPrefs, redraw, confirmTwice } = App;
   /* ---------- settings dialog ---------- */
@@ -210,6 +210,3 @@ const Settings = (() => {
 
   return { open: openSettings, paintThermal };
 })();
-
-/* The electricity-price button on Stats opens Settings through this name. */
-function openSettings(tab = "general", focusId) { Settings.open(tab, focusId); }
