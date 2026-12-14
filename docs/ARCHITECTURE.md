@@ -39,7 +39,7 @@ The overlay is a second Tauri window (`overlay`, page `overlay.html`). Its state
 
 ### Speed test
 
-The speed test runs in the desktop app (`ui/src-tauri/src/speedtest.rs`), not in the service or the page, so the page keeps its loopback-only CSP. The `run_speedtest` command measures latency, download and upload against `speed.cloudflare.com` over six connections and reports through `speedtest-progress` events; `cancel_speedtest` stops it. A run happens only when the user starts it. Cloudflare limits an address that downloads a lot, so the caps are kept low.
+The speed test runs in the desktop app (`ui/src-tauri/src/speedtest.rs`), not in the service or the page, so the page keeps its loopback-only CSP. The `run_speedtest` command measures latency, download and upload against `speed.cloudflare.com` over six connections and reports through `speedtest-progress` events; `cancel_speedtest` stops it. A run happens only when the user starts it. Cloudflare limits an address that downloads a lot, so the caps are kept low. `ui/src/speedtest.js` keeps the session state for the Stats page: it starts a run, follows the progress events, cancels and ends on a result or a failure, while the page only draws what it returns.
 
 ### Startup
 

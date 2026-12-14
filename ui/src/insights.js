@@ -329,15 +329,18 @@
 
   /* ---- speed test card ---- */
   /* The measurement runs in the desktop app, so it keeps going while another section, tab or the tray is showing.
-     The last progress or result is kept here, and drawn again when the section or page comes back. */
-  const SPEED_PHASES = { ping: "Measuring latency...", download: "Testing download...", upload: "Testing upload..." };
+     The session (start, progress, cancel, result) lives in speedtest.js; this page only draws what it returns,
+     including the last progress or result when the section or page comes back. */
+  const speedTest = SpeedTest.create({
+    invoke,
+    listen: (event, handler) => window.__TAURI__?.event?.listen(event, handler),
+    onChange: () => paintSpeed(),
+    onError: notifyError,
+  });
   const speedButtons = [...$("insSpeedUnit").querySelectorAll("button")];
-  let speedRunning = false, speedLatest = {}, speedLast = null;
 
   const speedNumber = (v) => (v == null || !Number.isFinite(v) ? "--" : v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2));
   const speedMs = (v) => (v == null || !Number.isFinite(v) ? "--" : v.toFixed(Number.isInteger(v) ? 0 : 1));
-  /** Local time when the last test finished, in 24-hour form. */
-  const speedTime = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 
   /** The address under the button; it follows the hide toggle. */
   const speedMeta = (result) => (result?.publicIp ? "Your IP: " + hideIf(result.publicIp) : "");
@@ -345,6 +348,7 @@
   /** Draws the four readings in the chosen unit: one Mbps is an eighth of a MB/s.
       A tile with no reading yet keeps the last result, dimmed, until this run's value arrives. */
   function paintSpeedNumbers() {
+    const s = speedTest.state();
     const factor = speedUnit === "mbs" ? 0.125 : 1;
     const show = (v) => speedNumber(v == null ? null : v * factor);
     const tiles = [
@@ -354,8 +358,8 @@
       ["insSpeedJitter", "insSpeedJitterTile", "jitterMs", speedMs],
     ];
     for (const [id, tileId, key, format] of tiles) {
-      const waiting = speedRunning && speedLatest[key] == null && speedLast && speedLast[key] != null;
-      $(id).textContent = format(waiting ? speedLast[key] : speedLatest[key] ?? null);
+      const waiting = s.running && s.latest[key] == null && s.last && s.last[key] != null;
+      $(id).textContent = format(waiting ? s.last[key] : s.latest[key] ?? null);
       $(tileId).classList.toggle("dim", !!waiting);
     }
     $("insSpeedDownUnit").textContent = speedUnit === "mbs" ? "MB/s" : "Mbps";
@@ -364,45 +368,22 @@
   }
 
   function paintSpeed() {
+    const s = speedTest.state();
     paintSpeedNumbers();
-    $("insSpeedBtn").textContent = speedRunning ? "CANCEL SPEED TEST" : "RUN SPEED TEST";
-    if (!speedRunning) $("insSpeedMeta").textContent = speedMeta(speedLast);
+    $("insSpeedBtn").textContent = s.running ? "CANCEL SPEED TEST" : "RUN SPEED TEST";
+    // Written only on a change: a screen reader reads the status line out each time it is set.
+    const state = $("insSpeedState");
+    if (state.textContent !== s.status) state.textContent = s.status;
+    $("insSpeedMeta").textContent = s.meta != null ? s.meta : speedMeta(s.last);
+    const bar = $("insSpeedBar");
+    bar.hidden = !s.running;
+    if (s.running) $("insSpeedFill").style.transform =
+      `scaleX(${Math.max(0, Math.min(1, (Number(s.progress) || 0) / 100))})`;
     const mask = $("insSpeedMask");
-    mask.hidden = speedRunning || !speedLast?.publicIp;
+    mask.hidden = s.running || !s.last?.publicIp;
     mask.textContent = netMask ? "SHOW IP" : "HIDE IP";
     mask.title = (netMask ? "Show" : "Hide") + " network name and addresses";
   }
-
-  function speedBar(pct) {
-    $("insSpeedBar").hidden = false;
-    $("insSpeedFill").style.transform = `scaleX(${Math.max(0, Math.min(1, (Number(pct) || 0) / 100))})`;
-  }
-
-  /** Keeps each reading it is given; progress events repeat the earlier ones on every phase. */
-  function speedApply(p) {
-    if (p.pingMs != null) speedLatest.pingMs = p.pingMs;
-    if (p.jitterMs != null) speedLatest.jitterMs = p.jitterMs;
-    if (p.downloadMbps != null) speedLatest.downloadMbps = p.downloadMbps;
-    if (p.uploadMbps != null) speedLatest.uploadMbps = p.uploadMbps;
-    if (p.progressPct != null) { speedBar(p.progressPct); $("insSpeedMeta").textContent = p.progressPct + " %"; }
-    // Written only on a change: a screen reader reads the line out each time it is set.
-    const phase = SPEED_PHASES[p.phase], state = $("insSpeedState");
-    if (phase && state.textContent !== phase) state.textContent = phase;
-    paintSpeedNumbers();
-  }
-
-  /** The run is over: show the last completed result everywhere, or blanks when there is none. */
-  function speedFinish() {
-    speedRunning = false;
-    $("insSpeedBar").hidden = true;
-    speedLatest = speedLast ? {
-      downloadMbps: speedLast.downloadMbps, uploadMbps: speedLast.uploadMbps,
-      pingMs: speedLast.pingMs, jitterMs: speedLast.jitterMs,
-    } : {};
-    paintSpeed();
-  }
-
-  window.__TAURI__?.event?.listen("speedtest-progress", (e) => speedApply(e.payload ?? {}));
 
   for (const b of speedButtons) b.onclick = () => {
     speedUnit = b.dataset.unit === "mbs" ? "mbs" : "mbps";
@@ -411,37 +392,7 @@
     if (last) paintNetwork(last);
   };
 
-  $("insSpeedBtn").onclick = () => {
-    if (typeof invoke !== "function") { $("insSpeedState").textContent = "Speed test requires the desktop app."; return; }
-    if (speedRunning) {
-      $("insSpeedState").textContent = "Cancelling...";
-      invoke("cancel_speedtest").catch((e) => notifyError("Could not cancel the speed test", e, { key: "speedtest-cancel", level: "warn" }));
-      return;
-    }
-    speedRunning = true;
-    speedLatest = {};
-    $("insSpeedState").textContent = "Starting...";
-    $("insSpeedMeta").textContent = "";
-    speedBar(0);
-    paintSpeed();
-    invoke("run_speedtest").then((r) => {
-      const result = r ?? {};
-      speedLast = {
-        downloadMbps: result.downloadMbps, uploadMbps: result.uploadMbps,
-        pingMs: result.pingMs, jitterMs: result.jitterMs,
-        publicIp: result.publicIp ?? null,
-        at: new Date(),
-      };
-      speedFinish();
-      $("insSpeedState").textContent = "Tested " + speedTime(speedLast.at);
-    }).catch((e) => {
-      const cancelled = /cancel/i.test(Ui.errorText(e));
-      const showing = speedLast ? " \u00B7 showing " + speedTime(speedLast.at) + " result" : "";
-      speedFinish();
-      $("insSpeedState").textContent = (cancelled ? "Cancelled" : "Failed") + showing;
-      if (!cancelled) notifyError("Speed test failed", e, { key: "speedtest" });
-    });
-  };
+  $("insSpeedBtn").onclick = () => speedTest.toggle();
   paintSpeed();
 
   /* ---- storage card ---- */
