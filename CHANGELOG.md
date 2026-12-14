@@ -4,6 +4,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-14
+
 ### Added
 
 - The Diagnosis page now reads more of the Windows Event Log: Windows running low on memory (with the programs using most), Windows services that stop unexpectedly, the firmware limiting the processor speed and updates that failed to install.
