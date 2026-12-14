@@ -9,6 +9,7 @@
 
 const Findings = (() => {
   const R = typeof Rules !== "undefined" ? Rules : require("./rules.js");
+  const U = typeof Ui !== "undefined" ? Ui : require("./ui.js");
 
   const DAY = 86_400_000, WEEK = 7 * DAY;
   const PEAK_WINDOW = 60_000, RECORD_WINDOW = 120_000, BRAKE = 0x80;
@@ -16,7 +17,7 @@ const Findings = (() => {
   const SUSPECT = (c) => c?.kind === "driver" || /driver|^\d{4}-\d{2} (security|preview|cumulative) update/i.test(String(c?.title ?? ""));
   const OFFSETS = [600, 300, 120, 60, 30, 10, 5, 0];   // seconds before the end of a record
 
-  const times = (n) => n + (n === 1 ? " time" : " times");
+  const { times } = U;
   const number = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const bigger = (a, b) => { const n = number(b); return n == null ? a : (a == null || n > a ? n : a); };
   const newest = (rows) => rows.reduce((a, b) => ((number(b.time) ?? -Infinity) > (number(a.time) ?? -Infinity) ? b : a), rows[0]);
@@ -318,7 +319,7 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
   const checkList = () => (typeof Checks === "undefined" ? [] : Checks.LIST);
   const checkResults = () => (typeof Checks === "undefined" || !Checks.results ? {} : Checks.results());
 
-  const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  const { when } = Ui;
   const orDash = (v, text) => (v == null ? "--" : text(v));
   const pct = (v) => orDash(v, (n) => Math.round(n) + "%");
   const watt = (v) => orDash(v, (n) => Math.round(n) + " W");

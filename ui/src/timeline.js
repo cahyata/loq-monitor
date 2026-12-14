@@ -87,7 +87,7 @@ const TimelinePanel = typeof document === "undefined" ? null : (() => {
   const TYPES = { problem: "Problem", change: "Change", heat: "Heat" };
   let all = false, latest = null, drawn = "";
 
-  const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  const { when } = Ui;
   const head = el("div", "sysrow timerow head"); head.setAttribute("role", "row");
   for (const name of ["LAST", "KIND", "WHAT", "DETAIL"]) { const c = el("span", null, name); c.setAttribute("role", "columnheader"); head.append(c); }
 

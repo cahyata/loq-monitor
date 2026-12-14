@@ -44,7 +44,7 @@ if (typeof document !== "undefined") (() => {
   const { $, store, invoke, notifyError } = App;
   const buttons = [];
   const time = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  const { when } = Ui;
 
   /* ---- the last verdict of each check ---- */
   let saved = {};

@@ -147,26 +147,7 @@ function trayUpdate(s) {
 }
 
 /* ---------- pinned sensors (favorites) ---------- */
-const Pins = (() => {
-  let list = [];
-  try { const v = JSON.parse(store.get("pins", "[]")); if (Array.isArray(v)) list = v.filter((k) => typeof k === "string"); }
-  catch (e) { notifyError("Could not load favorite sensors", e, { key: "pins-parse", level: "warn" }); }
-  return {
-    key: (h, x) => h.name + "|" + x.type + "|" + x.name,
-    has: (k) => list.includes(k),
-    toggle(k) { list = list.includes(k) ? list.filter((x) => x !== k) : [...list, k]; store.set("pins", JSON.stringify(list)); },
-    resolve(s) {
-      const out = [];
-      for (const k of list) {
-        const [hn, type, ...rest] = k.split("|"), name = rest.join("|");
-        const h = (s.hardware ?? []).find((z) => z.name === hn);
-        const x = h?.sensors.find((z) => z.type === type && z.name === name);
-        if (x) out.push({ key: k, hw: h.name, source: h, x });
-      }
-      return out;
-    },
-  };
-})();
+const Pins = Favorites.createFavorites({ store, notifyError });
 /* ---------- sustained-heat banner ---------- */
 const HEAT_AFTER_MS = 30_000, SNOOZE_MS = 1_800_000;
 const banner = Heat.banner({ afterMs: HEAT_AFTER_MS, snoozeMs: SNOOZE_MS });
@@ -235,7 +216,6 @@ function redraw() {
 }
 
 /* ---------- connection state, offline screen ---------- */
-let offlineTimer = null, wasOnline = false, droppedOnce = false;
 function showOffline(show) {
   const was = !$("offline").hidden;
   $("offline").hidden = !show;
@@ -243,22 +223,21 @@ function showOffline(show) {
   if (show && !was) $("btnStart").focus();
   if (!show && was) $("btnSettings").focus({ preventScroll: true });
 }
+let wasOnline = false;   // the error handler below stays quiet until the first connection
+const Conn = Connection.createConnection({
+  setTimeout: (run, ms) => setTimeout(run, ms),
+  clearTimeout: (id) => clearTimeout(id),
+  onShowOffline: showOffline,
+  onToast: toast,
+  onLost: () => notifyError("Lost connection to the sensor service", "Reconnecting automatically", { key: "ws-drop", level: "warn" }),
+  onOnlineChange: (on) => { wasOnline = on; },
+});
 function setLink(on) {
   const b = $("link");
   b.textContent = on ? "ONLINE" : "OFFLINE";
   b.className = on ? "on" : "";
   $("sub").textContent = on ? "HARDWARE MONITOR" : "WAITING FOR SERVICE…";
-  if (on) {
-    if (droppedOnce) { toast("Reconnected to the sensor service"); droppedOnce = false; }
-    wasOnline = true;
-    clearTimeout(offlineTimer); offlineTimer = null; showOffline(false);
-  } else {
-    if (wasOnline && !droppedOnce) {
-      droppedOnce = true;
-      notifyError("Lost connection to the sensor service", "Reconnecting automatically", { key: "ws-drop", level: "warn" });
-    }
-    if (!offlineTimer) offlineTimer = setTimeout(() => showOffline(true), 3000); // brief drops stay quiet; reconnect attempts must not restart this timer
-  }
+  Conn.set(on);
 }
 Link.start({
   onSnapshot: receive,
@@ -370,5 +349,5 @@ const App = Object.freeze({
   invoke, notifyError, toast, Link, Pages, modeLabel, confirmTwice,
   get openSettings() { return openSettings; },
   fmt, tempClass, css, prefs, setUnit, applyUnit, showTheme, cycleTheme, themePref, applyPrefs,
-  getKeysOn, setKeysOn, Pins, redraw,
+  getKeysOn, setKeysOn, Pins, Conn, redraw,
 });

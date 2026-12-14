@@ -114,8 +114,7 @@ if (typeof document !== "undefined") (() => {
   const { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy, formatEventCopy, formatProgramCopy, formatPowerCopy } = Diag;
   let lastTs = 0, drawn = null;
 
-  const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-  const times = (n) => n + (n === 1 ? " time" : " times");
+  const { when, times } = Ui;
   function line(cls, cells) {
     const r = el("div", "sysrow " + cls); r.setAttribute("role", "row");
     cells.forEach((c) => { const x = el("span"); x.append(c); x.setAttribute("role", "cell"); r.append(x); });
