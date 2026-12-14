@@ -12,7 +12,7 @@ const HeatHistoryModule = (() => {
   const H = typeof Heat !== "undefined" ? Heat : require("./heat.js");
   const KEY = "heatlog";
   const LOG_MAX = 500;       // newest entries kept
-  const GAP_MS = 15_000;     // readings stopped (sleep, lost connection): the entry ends at the last one
+  const GAP_MS = H.GAP_MS;   // readings stopped (sleep, lost connection): the entry ends at the last one
   const MERGE_MS = 10_000;   // a dip shorter than this does not start a new entry
   const SAVE_MS = 10_000;    // write a growing entry at least this often
   const DAY_MS = 86_400_000;

@@ -11,6 +11,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 ### Fixed
 
 - The System log on Overview no longer says all sensors are normal while the GPU is slowed by its heat limit.
+- A heat alert and the heat banner wait their full delay again after the laptop sleeps or the sensor service disconnects, instead of counting the gap as hot time.
+- Changing the unit or theme while the sensor service is stopped can no longer raise a heat alert from old readings.
+- Turning notifications off and on again no longer leaves a heat alert stuck or fires it at once.
 - Battery health shows `--` instead of 100 % when the laptop does not report it.
 
 ## [0.10.0] - 2026-12-14

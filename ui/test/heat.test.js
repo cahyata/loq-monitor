@@ -220,3 +220,35 @@ test("heat log keeps at most max entries, and clear forgets entries and running 
   const initial = [{ s: "cpu", t: 1, e: 2, p: 95, l: 90, m: 1 }];
   assert.deepEqual(log({ entries: initial }).entries(), initial);
 });
+
+test("a gap in the readings ends the stretch of heat", () => {
+  const t = Heat.createTracker();
+  t.update(hot, 0);
+  t.update(hot, Heat.GAP_MS);
+  assert.equal(t.since("cpu"), 0);
+  t.update(hot, 2 * Heat.GAP_MS + 1);
+  assert.equal(t.since("cpu"), 2 * Heat.GAP_MS + 1);
+});
+
+test("alerts that are off do not use up the one notification of a stretch", () => {
+  const a = Heat.alerts({ holdMs: 1000, cooldownMs: 5000, rearmDelta: 5 });
+  a.update(hot, 0, false);
+  assert.deepEqual(a.update(hot, 6000, false), []);
+  assert.deepEqual(a.update(hot, 7000, true), hot);
+});
+
+test("the watch counts neither a gap nor the time before it, and paints what it last took", () => {
+  const w = Heat.watch({ holdMs: 1000, cooldownMs: 5000, rearmDelta: 5, afterMs: 2000, snoozeMs: 60_000 });
+  w.take(hot, 0, true);
+  const back = w.take(hot, 3_600_000, true);
+  assert.deepEqual(back.alerts, []);
+  assert.equal(w.shown().show, false);
+  w.take(hot, 3_601_000, true);
+  w.take(hot, 3_602_000, true);
+  assert.equal(w.shown().show, true);
+  assert.equal(w.shown().at - w.shown().hot[0].since, 2000);
+  w.dismiss();
+  assert.equal(w.shown().show, false);
+  w.take(hot, 3_603_000, true);
+  assert.equal(w.shown().show, false);
+});

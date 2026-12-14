@@ -123,13 +123,14 @@ const commands = createCommands({
 });
 const ALERT_COOLDOWN_MS = 600_000;   // minimum gap between two notifications for one sensor
 const ALERT_REARM_DELTA = 5;         // °C below the limit before the sensor can alert again
-const alerts = Heat.alerts({ holdMs: () => CFG.hold * 1000, cooldownMs: ALERT_COOLDOWN_MS, rearmDelta: ALERT_REARM_DELTA });
+const HEAT_AFTER_MS = 30_000, SNOOZE_MS = 1_800_000;   // the sustained-heat banner
+const heat = Heat.watch({ holdMs: () => CFG.hold * 1000, cooldownMs: ALERT_COOLDOWN_MS, rearmDelta: ALERT_REARM_DELTA, afterMs: HEAT_AFTER_MS, snoozeMs: SNOOZE_MS });
 const notifications = createNotifications({ commands, enabled: () => prefs.isOn("alerts"), onError: notifyError });
 let lastTip = "";
 /* A change of unit or Limits redraws the latest snapshot; new Limits also let the alerts arm again. */
 prefs.onChange((kind) => {
   if (kind === "limits") {
-    alerts.reset();
+    heat.rearm();
     Settings.paintThermal();
   }
   unit = prefs.unit();
@@ -144,32 +145,30 @@ function trayUpdate(s) {
     lastTip = tip;
     commands.setTooltip(tip).catch((e) => notifyError("Could not update tray tooltip", e, { key: "tray-tooltip", level: "warn", dedupeMs: 60_000 }));
   }
-  if (!notifications.active()) return;
-  const now = Date.now(), readings = Rules.heatReadings(s, CFG);
-  for (const r of alerts.update(readings, now)) {
-    notifications.send("LOQ Monitor: " + r.label + " is hot", `${r.label} reached ${tdeg(r.value)}`);
-  }
 }
 
 /* ---------- pinned sensors (favorites) ---------- */
 const Pins = Favorites.createFavorites({ store, notifyError });
 /* The heat history: one instance, written by Diagnosis and read by Care. */
 const heatHistory = HeatHistoryModule.createHeatHistory({ store, notifyError, holdMs: () => CFG.hold * 1000, now: Date.now });
-/* ---------- sustained-heat banner ---------- */
-const HEAT_AFTER_MS = 30_000, SNOOZE_MS = 1_800_000;
-const banner = Heat.banner({ afterMs: HEAT_AFTER_MS, snoozeMs: SNOOZE_MS });
+/* ---------- sustained heat: alerts and the banner ---------- */
 const duration = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? Math.floor(ms / 1000) + " s" : m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min"; };
-function heatUpdate(s) {
-  const now = Date.now(), readings = Rules.heatReadings(s, CFG);
-  const d = banner.update(readings, now);
-  $("heat").hidden = !d.show;
-  if (d.show) $("heatMsg").textContent = "Running hot: " + d.hot.map((h) => `${h.label} ${tdeg(h.value)} for ${duration(now - h.since)}`).join(", ") + ". Check airflow, power mode and dust.";
+/** Called once for each new snapshot, also while the window is hidden in the tray. */
+function watchHeat(s) {
+  const { alerts, announce } = heat.take(Rules.heatReadings(s, CFG), Date.now(), notifications.active());
+  for (const r of alerts) notifications.send("LOQ Monitor: " + r.label + " is hot", `${r.label} reached ${tdeg(r.value)}`);
   // The banner text changes every second, so it is not a live region. A screen reader hears it only
   // when the banner appears or the set of hot sensors changes.
-  if (d.announce) $("announce").textContent = d.show ? "Running hot: " + d.hot.map((h) => `${h.label} ${tdeg(h.value)}`).join(", ") + "." : "";
+  const d = heat.shown();
+  if (announce) $("announce").textContent = d.show ? "Running hot: " + d.hot.map((h) => `${h.label} ${tdeg(h.value)}`).join(", ") + "." : "";
 }
-$("heatDismiss").onclick = () => { banner.dismiss(); $("heat").hidden = true; };
-$("heatSnooze").onclick = () => { banner.snooze(Date.now()); $("heat").hidden = true; };
+function paintHeatBanner() {
+  const d = heat.shown();
+  $("heat").hidden = !d.show;
+  if (d.show) $("heatMsg").textContent = "Running hot: " + d.hot.map((h) => `${h.label} ${tdeg(h.value)} for ${duration(d.at - h.since)}`).join(", ") + ". Check airflow, power mode and dust.";
+}
+$("heatDismiss").onclick = () => { heat.dismiss(); paintHeatBanner(); };
+$("heatSnooze").onclick = () => { heat.snooze(Date.now()); paintHeatBanner(); };
 
 /* ---------- helper render ---------- */
 function updateMini(s) {
@@ -204,7 +203,7 @@ const Pages = createPages({
 /** What belongs to no single page: tray, alerts, the heat banner, the power mode, the status line and mini mode. */
 function drawStatus(s) {
   trayUpdate(s); // runs while the window is hidden in the tray
-  heatUpdate(s);
+  paintHeatBanner();
   if (document.hidden) return;
   $("mode").textContent = modeLabel(s.powerMode);
   if (miniOn) updateMini(s); else renderSummary(s);
@@ -213,6 +212,7 @@ function receive(s) {
   lastSnapshot = s;
   onBattery = s.battery?.acOnline === false;
   Pages.update(s);
+  watchHeat(s);
   drawStatus(s);
 }
 /** Draws the latest snapshot again, after a change of settings, theme or window mode. */
