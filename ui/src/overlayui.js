@@ -9,7 +9,7 @@ const OverlayUI = (() => {
   const { $, store, commands, notifyError, Pages } = App;
   const DEFAULT_KEY = "Ctrl+Shift+O";
   let cfg = OvMetrics.load();
-  let visible = false, active = false, last = null, hotkey = store.get("overlay.hotkey", DEFAULT_KEY);
+  let visible = false, active = false, capturing = false, last = null, hotkey = store.get("overlay.hotkey", DEFAULT_KEY);
 
   const msg = (t) => { $("ovMsg").textContent = t; };
   const redraw = () => {
@@ -172,7 +172,7 @@ const OverlayUI = (() => {
     if (!commands.available) return Promise.resolve();
     return commands.overlayHotkey(acc).then(() => { hotkey = acc; store.set("overlay.hotkey", acc); $("ovKey").textContent = acc; if (!quiet) msg("Hotkey set to " + acc + "."); });
   }
-  function stopCapture() { window.__capturing = false; $("ovKeyBtn").textContent = "CHANGE"; removeEventListener("keydown", onKey, true); }
+  function stopCapture() { capturing = false; $("ovKeyBtn").textContent = "CHANGE"; removeEventListener("keydown", onKey, true); }
   function onKey(e) {
     if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;       // wait for the real key
     e.preventDefault(); e.stopPropagation();
@@ -188,8 +188,8 @@ const OverlayUI = (() => {
     });
   }
   $("ovKeyBtn").onclick = () => {
-    if (window.__capturing) { stopCapture(); return; }
-    window.__capturing = true; $("ovKeyBtn").textContent = "CANCEL";
+    if (capturing) { stopCapture(); return; }
+    capturing = true; $("ovKeyBtn").textContent = "CANCEL";
     msg("Press the new key combination now, or Esc to cancel.");
     addEventListener("keydown", onKey, true);
   };
@@ -219,5 +219,5 @@ const OverlayUI = (() => {
     draw(s) { last = s; redraw(); },
   });
 
-  return { toggle() { $("ovToggle").click(); } };
+  return { toggle() { $("ovToggle").click(); }, capturing: () => capturing };   // while capturing, a key press is the new hotkey
 })();

@@ -45,33 +45,6 @@ let unit = prefs.unit();                 // kept in sync from prefs.onChange bel
 function setUnit(u) { prefs.setUnit(u); }
 function applyUnit() { document.querySelectorAll(".u-deg").forEach((e) => { e.textContent = deg(); }); }
 
-/* theme: "system" follows the operating system, otherwise dark or light */
-const THEME_LABEL = { system: "AUTO", dark: "DARK", light: "LIGHT" };
-const themePref = () => { const t = store.get("theme", "system"); return t in THEME_LABEL ? t : "system"; };
-const systemLight = matchMedia("(prefers-color-scheme: light)");
-const wantsLight = () => { const t = themePref(); return t === "light" || (t === "system" && systemLight.matches); };
-/* A new theme grows as a circle from the clicked button, or from the middle of the window when there is none (the T key, a change in
-   Windows). It switches at once with visual effects off, when the system asks for less motion, or when the colours stay the same. */
-function showTheme(button) {
-  const apply = () => { applyPrefs(); redraw(); };
-  if (!document.startViewTransition || calm.matches || root.classList.contains("nofx") || wantsLight() === root.classList.contains("light")) {
-    apply(); return;
-  }
-  const box = button?.getBoundingClientRect();
-  const x = box ? box.left + box.width / 2 : innerWidth / 2, y = box ? box.top + box.height / 2 : innerHeight / 2;
-  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));   // reaches the farthest corner
-  document.startViewTransition(apply).ready.then(() => {
-    root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-      { duration: 500, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" });
-  }, () => {});   // the browser skipped the animation, for example in a hidden window; the theme still changes
-}
-function cycleTheme() {
-  const order = ["system", "dark", "light"];
-  store.set("theme", order[(order.indexOf(themePref()) + 1) % 3]);
-  showTheme();
-  toast("Theme: " + THEME_LABEL[themePref()]);
-}
-
 /** A button that throws something away acts on the second click. The first one asks, for four seconds. */
 function confirmTwice(button, question, action) {
   const label = button.textContent;
@@ -87,12 +60,10 @@ function confirmTwice(button, question, action) {
 /* a short message for actions that no longer have a visible button (keyboard shortcuts) */
 /* toast() and notifyError() are defined above via Ui.createNotifier. */
 
-function applyPrefs() {
-  root.classList.toggle("light", wantsLight());
-  root.classList.toggle("nofx", !prefs.isOn("fx"));
-  $("alertsOff").hidden = prefs.isOn("alerts");     // the bar says so when notifications are off
-}
-systemLight.addEventListener("change", () => { if (themePref() === "system") showTheme(); });
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const windowSize = () => ({ width: innerWidth, height: innerHeight });
+const Theme = createTheme({ prefs, document, systemLight: matchMedia("(prefers-color-scheme: light)"), calm, size: windowSize, redraw: () => redraw(), toast });
+const applyPrefs = Theme.apply, showTheme = Theme.show, cycleTheme = Theme.cycle, themePref = prefs.theme;
 applyPrefs(); applyUnit();
 addEventListener("load", () => scrollTo(0, 0));
 
@@ -104,7 +75,7 @@ addEventListener("focus", syncIdle); addEventListener("blur", syncIdle); syncIdl
 setInterval(() => { if (!document.hidden) root.classList.toggle("blink-off"); }, 600);
 /* The moving grid is stepped from a timer. About ten frames a second cost an eighth of a 60 Hz CSS animation. It stands still while the
    window has no focus or is hidden, on battery power, with visual effects off, or when the system asks for less motion. */
-const gridEl = $("grid"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+const gridEl = $("grid");
 let gridStep = 0, onBattery = false;
 setInterval(() => {
   if (document.hidden || onBattery || calm.matches || root.classList.contains("nofx") || root.classList.contains("idle")) return;
@@ -192,11 +163,15 @@ const modeLabel = (code) => Rules.powerMode(code)?.toUpperCase() ?? "--";
 
 /* ---------- every snapshot ---------- */
 const Link = createLink({ WebSocket, fetch: (url) => fetch(url), setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (id) => clearTimeout(id) });
-let miniOn = false, lastSnapshot = null;
+let lastSnapshot = null;
+const Mini = createMiniMode({
+  root, tauri: window.__TAURI__, size: windowSize, changed: () => redraw(),
+  onError: (e) => { console.error(e); notifyError("Could not resize window for mini mode", e, { dedupeMs: 0 }); },
+});
 const Pages = createPages({
   element: $,
   store,
-  visible: () => !document.hidden && !miniOn,
+  visible: () => !document.hidden && !Mini.on(),
   onError: (id, hook, err) => notifyError(`The ${id} page hit an error`, err, { key: `page:${id}:${hook}` }),
 });
 
@@ -206,7 +181,7 @@ function drawStatus(s) {
   paintHeatBanner();
   if (document.hidden) return;
   $("mode").textContent = modeLabel(s.powerMode);
-  if (miniOn) updateMini(s); else renderSummary(s);
+  if (Mini.on()) updateMini(s); else renderSummary(s);
 }
 function receive(s) {
   lastSnapshot = s;
@@ -272,33 +247,8 @@ commands.on.overlayError((e) => {
   notifyError("Game overlay error", e.payload, { dedupeMs: 10_000 });
 })?.catch((e) => notifyError("Could not listen for overlay errors", e, { key: "listen-overlay-error", level: "warn" }));
 
-/* ---------- mini mode: small always-on-top window ---------- */
-let fullSize = null;
-async function setMini(on) {
-  const T = window.__TAURI__, w = T?.window?.getCurrentWindow?.();
-  miniOn = on; root.classList.toggle("mini", on);
-  if (!w) return;
-  const LS = T.dpi?.LogicalSize ?? T.window?.LogicalSize;
-  try {
-    if (on) {
-      fullSize = { w: innerWidth, h: innerHeight };
-      await w.unmaximize();
-      await w.setMinSize(new LS(220, 150));
-      await w.setSize(new LS(280, 190));
-      await w.setAlwaysOnTop(true);
-    } else {
-      await w.setAlwaysOnTop(false);
-      await w.setMinSize(new LS(760, 560));
-      await w.setSize(new LS(fullSize?.w ?? 1040, fullSize?.h ?? 780));
-    }
-  } catch (e) {
-    console.error(e);
-    notifyError("Could not resize window for mini mode", e, { dedupeMs: 0 });
-  }
-  redraw();
-}
-$("btnMini").onclick = () => setMini(true);
-$("btnFull").onclick = () => setMini(false);
+$("btnMini").onclick = () => Mini.set(true);
+$("btnFull").onclick = () => Mini.set(false);
 
 /* ---------- custom title bar (window has no native frame) ---------- */
 (() => {
@@ -310,21 +260,25 @@ $("btnFull").onclick = () => setMini(false);
 })();
 
 /* ---------- keyboard shortcuts ---------- */
-const typing = (t) => t && (t.isContentEditable || ["INPUT", "SELECT", "OPTION", "TEXTAREA"].includes(t.tagName));   // an open drop-down focuses its options
+/* shortcuts.js says what a key asks for; this is what each action does. */
+const ACTIONS = {
+  page: ({ page }) => Pages.show(page),
+  mini: () => Mini.set(!Mini.on()),
+  overlay: () => OverlayUI.toggle(),
+  search: (_, e) => { Pages.show("hardware"); Hardware.select("sensors"); $("dfilter").focus(); e.preventDefault(); },
+  theme: () => cycleTheme(),
+  unit: () => { setUnit(unit === "C" ? "F" : "C"); toast("Unit: \u00B0" + unit); },
+  settings: () => $("btnSettings").click(),
+  help: () => $("help").showModal(),
+};
 addEventListener("keydown", (e) => {
-  if (!prefs.isOn("keys") || window.__capturing || e.ctrlKey || e.altKey || e.metaKey || typing(e.target) || document.querySelector("dialog[open]")) return;
-  const k = e.key.toLowerCase();
-  if (k === "escape" && miniOn) { setMini(false); return; }
-  if (k === "m") { setMini(!miniOn); return; }
-  if (miniOn) return;
-  const page = Pages.byKey(k);
-  if (page) Pages.show(page);
-  else if (k === "o") OverlayUI.toggle();
-  else if (k === "/" || k === "f") { Pages.show("hardware"); Hardware.select("sensors"); $("dfilter").focus(); e.preventDefault(); }
-  else if (k === "t") cycleTheme();
-  else if (k === "u") { setUnit(unit === "C" ? "F" : "C"); toast("Unit: \u00B0" + unit); }
-  else if (k === "s") $("btnSettings").click();
-  else if (k === "?" || k === "h") $("help").showModal();
+  const hit = Shortcuts.actionFor(e, {
+    enabled: prefs.isOn("keys"),
+    blocked: OverlayUI.capturing() || !!document.querySelector("dialog[open]"),
+    mini: Mini.on(),
+    pageFor: Pages.byKey,
+  });
+  if (hit) ACTIONS[hit.action](hit, e);
 });
 $("helpClose").onclick = () => $("help").close();
 
