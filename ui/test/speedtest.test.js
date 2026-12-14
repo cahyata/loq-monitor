@@ -5,6 +5,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const SpeedTest = require("../src/speedtest.js");
+const { createCommands } = require("../src/commands.js");
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -29,8 +30,10 @@ function setup({ answers = {}, invoke, now = new Date(2026, 0, 2, 9, 5) } = {}) 
     return Promise.resolve(answer);
   };
   const api = SpeedTest.create({
-    invoke: invoke === null ? undefined : (invoke ?? scripted),
-    listen: (event, fn) => { listened.push(event); handler = fn; },
+    commands: createCommands({
+      invoke: invoke === null ? undefined : (invoke ?? scripted),
+      listen: (event, fn) => { listened.push(event); handler = fn; },
+    }),
     now: () => clock,
     onChange: (s) => changes.push(s),
     onError: (title, err, opts) => errors.push({ title, err, opts }),

@@ -3,7 +3,7 @@
 // Copyright (c) 2026 cahyata
 "use strict";
 /* The session behind the STATS page's speed test: starting a run, following the progress events, cancelling,
-   and ending on a result or a failure. The page passes invoke, listen, a clock, and the change and error
+   and ending on a result or a failure. The page passes the commands (commands.js), a clock, and the change and error
    callbacks in, and only draws what `state()` returns, so the rules run in Node tests.
    Tests: ui/test/speedtest.test.js. */
 
@@ -25,7 +25,7 @@ const SpeedTest = (() => {
     return text && text !== "[object Object]" ? text : fallback;
   }
 
-  function create({ invoke, listen, now = Date.now, onChange, onError, errorText = defaultErrorText } = {}) {
+  function create({ commands, now = Date.now, onChange, onError, errorText = defaultErrorText } = {}) {
     let running = false, latest = {}, progress = null, phase = "", phaseKey = null, last = null;
     let status = "", meta = null;
 
@@ -82,7 +82,7 @@ const SpeedTest = (() => {
     }
 
     function toggle() {
-      if (typeof invoke !== "function") {
+      if (!commands?.available) {
         status = "Speed test requires the desktop app.";
         emit();
         return;
@@ -90,7 +90,7 @@ const SpeedTest = (() => {
       if (running) {
         status = "Cancelling...";
         emit();
-        Promise.resolve(invoke("cancel_speedtest")).catch((e) =>
+        Promise.resolve(commands.cancelSpeedtest()).catch((e) =>
           onError?.("Could not cancel the speed test", e, { key: "speedtest-cancel", level: "warn" }));
         return;
       }
@@ -102,7 +102,7 @@ const SpeedTest = (() => {
       meta = "";
       status = "Starting...";
       emit();
-      Promise.resolve(invoke("run_speedtest")).then((r) => {
+      Promise.resolve(commands.runSpeedtest()).then((r) => {
         last = resultOf(r);
         finish();
         status = "Tested " + clock(last.at);
@@ -110,7 +110,7 @@ const SpeedTest = (() => {
       }).catch(failed);
     }
 
-    if (typeof listen === "function") listen("speedtest-progress", (e) => apply(e?.payload ?? {}));
+    commands?.on?.speedtestProgress((e) => apply(e?.payload ?? {}));
 
     return { toggle, state };
   }

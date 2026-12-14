@@ -5,7 +5,7 @@
 /* The FINDINGS panel of the DIAGNOSIS tab. `Findings` is the pure part: which problems to show, what the readings
    just before a crash say, and what could not be checked. Thresholds and judgements of readings stay in rules.js.
    Tests: ui/test/findings.test.js. `FindingsPanel` draws the result for diag.js, filtered by Symptoms, and saves the
-   report that Report builds. Uses App: $, CFG, unit, tdeg, modeLabel, invoke, Link and notifyError; and Checks. */
+   report that Report builds. Uses App: $, CFG, unit, tdeg, modeLabel, commands, Link and notifyError; and Checks. */
 
 const Findings = (() => {
   const R = typeof Rules !== "undefined" ? Rules : require("./rules.js");
@@ -310,10 +310,10 @@ if (typeof module !== "undefined") module.exports = Findings;   // for the tests
 
 const FindingsPanel = typeof document === "undefined" ? null : (() => {
   const { el } = Ui;
-  const { $, CFG, tdeg, modeLabel, invoke, Link, notifyError } = App;
+  const { $, CFG, tdeg, modeLabel, commands, Link, notifyError } = App;
   const open = new Set();     // keys of the findings whose readings are showing
   let drawn = "", symptom = "all", latest = null, savedPath = null;
-  const saver = SavedFile.create({ invoke, document, URL, Blob, setTimeout });
+  const saver = SavedFile.create({ commands, document, URL, Blob, setTimeout });
 
   // checks.js loads after diag.js, which may paint while the page is still loading.
   const checkList = () => (typeof Checks === "undefined" ? [] : Checks.LIST);

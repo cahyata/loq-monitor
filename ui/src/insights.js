@@ -7,11 +7,11 @@
    the energy total are collected from every snapshot, also while another tab or the tray is showing,
    so they are right when the tab is opened. The accounting is pure in ledger.js; this page keeps the storage,
    hands each snapshot with its time to the ledger and draws what the ledger's view returns. The program ranking
-   has its own page. Uses App: $, store, Link, tf, deg, invoke, notifyError, confirmTwice, openSettings, Pages.
+   has its own page. Uses App: $, store, Link, tf, deg, commands, notifyError, confirmTwice, openSettings, Pages.
    rules.js judges the readings. */
 
 (() => {
-  const { $, store, Link, tf, deg, invoke, notifyError, confirmTwice, openSettings, Pages } = App;
+  const { $, store, Link, tf, deg, commands, notifyError, confirmTwice, openSettings, Pages } = App;
   const { el, pressed, rate, bitRate, speed, bytes, moved, noAccess, OLD_SERVICE, clock, sortRows, createSortHead, paintTable } = Ui;
   let active = false, last = null;
   const PROGRAMS_SHOWN = 5;   // each program list starts this short; its button shows the rest
@@ -332,8 +332,7 @@
      The session (start, progress, cancel, result) lives in speedtest.js; this page only draws what it returns,
      including the last progress or result when the section or page comes back. */
   const speedTest = SpeedTest.create({
-    invoke,
-    listen: (event, handler) => window.__TAURI__?.event?.listen(event, handler),
+    commands,
     onChange: () => paintSpeed(),
     onError: notifyError,
   });

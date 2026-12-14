@@ -5,6 +5,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const SavedFile = require("../src/savedfile.js");
+const { createCommands } = require("../src/commands.js");
 
 const noon = new Date(2026, 11, 14, 12, 47, 41).getTime();
 
@@ -16,7 +17,7 @@ test("the file name is the prefix, a compact stamp and the extension", () => {
 test("save through Tauri returns the path and calls save_file with the name and content", async () => {
   const calls = [];
   const invoke = async (command, args) => { calls.push({ command, args }); return "C:\\Downloads\\loq-monitor.csv"; };
-  const saved = await SavedFile.create({ invoke }).save("loq-monitor.csv", "a,b\r\n1,2\r\n", "text/csv");
+  const saved = await SavedFile.create({ commands: createCommands({ invoke }) }).save("loq-monitor.csv", "a,b\r\n1,2\r\n", "text/csv");
   assert.deepEqual(saved, { path: "C:\\Downloads\\loq-monitor.csv" });
   assert.deepEqual(calls, [{ command: "save_file", args: { name: "loq-monitor.csv", content: "a,b\r\n1,2\r\n" } }]);
 });
@@ -49,7 +50,7 @@ test("save in a browser downloads the file and revokes its URL after ten seconds
 test("reveal calls reveal_file and passes a failure back to the caller", async () => {
   const calls = [];
   const invoke = async (command, args) => { calls.push({ command, args }); if (args.path === "missing") throw new Error("gone"); };
-  const saver = SavedFile.create({ invoke });
+  const saver = SavedFile.create({ commands: createCommands({ invoke }) });
   const path = "C:\\Downloads\\loq-monitor.csv";
   await saver.reveal(path);
   assert.deepEqual(calls, [{ command: "reveal_file", args: { path } }]);

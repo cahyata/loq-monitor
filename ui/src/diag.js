@@ -7,7 +7,7 @@
    sensor readings to a CSV file.
    The history and the readings are collected from every snapshot, also while another tab or the tray
    is showing. The Event Log is read by the service only when this tab asks for it.
-   Uses App: $, store, CFG, tdeg, unit, modeLabel, Link, invoke, notifyError, confirmTwice and Pages.
+   Uses App: $, store, CFG, tdeg, unit, modeLabel, Link, commands, heatHistory, notifyError, confirmTwice and Pages.
    Recording builds the CSV export, SavedFile saves it, DiagSource reads the Event Log, FindingsPanel (findings.js)
    draws the summary at the top and TimelinePanel (timeline.js) the timeline, both from one DiagnosisView. */
 
@@ -110,7 +110,7 @@ if (typeof module !== "undefined") module.exports = Diag;
 
 if (typeof document !== "undefined") (() => {
   const { el, clock, createSortHead, paintTable } = Ui;
-  const { $, store, CFG, tdeg, modeLabel, Link, invoke, notifyError, confirmTwice, Pages } = App;
+  const { $, store, CFG, tdeg, modeLabel, Link, commands, notifyError, confirmTwice, Pages } = App;
   const { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy, formatEventCopy, formatProgramCopy, formatPowerCopy } = Diag;
   let lastTs = 0, drawn = null;
 
@@ -145,7 +145,7 @@ if (typeof document !== "undefined") (() => {
 
   /* ---- heat history ---- */
   const SHOWN = 15;
-  const history = HeatHistory;   // one instance, loaded before this page, shared with Care
+  const history = App.heatHistory;   // one instance, made in main.js and shared with Care
   let log = history.entries();
   let showAll = false, heatDirty = true;
   const save = () => history.save();
@@ -314,7 +314,7 @@ if (typeof document !== "undefined") (() => {
   const chosen = () => { const sec = range(); return sec ? Math.min(sec, rec.size()) : rec.size(); };
   const csv = () => rec.text(range(), { format, unit: App.unit });
   let savedPath = null;
-  const saver = SavedFile.create({ invoke, document, URL, Blob, setTimeout });
+  const saver = SavedFile.create({ commands, document, URL, Blob, setTimeout });
   function paintExport() {
     $("diagKept").textContent = rec.size() ? clock(rec.size()) + " of readings" : "";
     $("diagCsv").disabled = !rec.size();
