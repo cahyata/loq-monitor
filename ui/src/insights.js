@@ -504,7 +504,7 @@
   $("insNetMask").onclick = toggleMask;
   $("insSpeedMask").onclick = toggleMask;
   confirmTwice($("insReset"), "CLICK AGAIN TO RESET", () => { ledger.reset(Date.now()); if (last) paint(); });
-  $("insTariff").onclick = () => openSettings("power", "cfgTariff");
+  $("insTariff").onclick = () => openSettings("general", "cfgTariff");
   addEventListener("beforeunload", saveDay);
 
   Pages.add("insights", {

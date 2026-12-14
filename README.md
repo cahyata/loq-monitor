@@ -91,7 +91,7 @@ To remove the app, use **Add or remove programs**. This also removes the service
 
 ### Update
 
-The app checks for a newer version a few seconds after it starts. Click **INSTALL AND RESTART** on the banner. To check by hand or to turn the check off, open **SETTINGS > Power & Updates**. An update keeps your sign-in choice for the service.
+The app checks for a newer version a few seconds after it starts. Click **INSTALL AND RESTART** on the banner. To check by hand or to turn the check off, open **SETTINGS > About**. An update keeps your sign-in choice for the service.
 
 ## Game overlay
 

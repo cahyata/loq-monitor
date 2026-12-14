@@ -63,13 +63,18 @@ const SOURCE_HOSTS: [&str; 8] = [
   "www.crucial.com",
 ];
 
-/// Whether an address is a source page: HTTPS, a listed host and only plain ASCII characters.
+/// The project on GitHub. SETTINGS > About links to it, and only pages below it open on that host.
+const PROJECT_URL: &str = "https://github.com/cahyata/loq-monitor";
+
+/// Whether an address may open: a project page, or a source page with HTTPS, a listed host and only plain ASCII
+/// characters.
 fn listed_source(url: &str) -> bool {
   let host = url.strip_prefix("https://").and_then(|rest| rest.split('/').next()).unwrap_or("");
-  SOURCE_HOSTS.contains(&host) && url.chars().all(|c| c.is_ascii_graphic() && c != '"')
+  let project = url.strip_prefix(PROJECT_URL).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
+  (project || SOURCE_HOSTS.contains(&host)) && url.chars().all(|c| c.is_ascii_graphic() && c != '"')
 }
 
-/// Opens a source page of the Care tab in the default browser. Only an HTTPS address on a listed host is accepted.
+/// Opens a source page of the Care tab, or a project page, in the default browser. Other addresses are refused.
 #[tauri::command]
 fn open_source(url: String) -> Result<(), String> {
   if !listed_source(&url) {
@@ -215,5 +220,14 @@ mod tests {
     assert!(!listed_source("https://support.lenovo.com@evil.com/"));
     assert!(!listed_source("https://support.lenovo.com/a b"));
     assert!(!listed_source("https://support.lenovo.com/a\"b"));
+  }
+
+  #[test]
+  fn only_this_project_opens_on_github() {
+    assert!(listed_source("https://github.com/cahyata/loq-monitor"));
+    assert!(listed_source("https://github.com/cahyata/loq-monitor/issues/new/choose"));
+    assert!(!listed_source("https://github.com/"));
+    assert!(!listed_source("https://github.com/cahyata/loq-monitor-evil"));
+    assert!(!listed_source("https://github.com/someone/else"));
   }
 }

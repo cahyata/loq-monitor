@@ -15,11 +15,11 @@ const Settings = (() => {
   const dlg = $("settings");
   const cfgIds = { warn: "cfgWarn", hot: "cfgHot", spot: "cfgSpot", hold: "cfgHold" };
   // A message belongs to the tab that shows the control it is about, so switching tabs hides and shows it again.
-  const cfgMsgs = { general: "", alerts: "", power: "" };
-  const cfgTabs = ["general", "alerts", "power", "keys"];
+  const cfgMsgs = { general: "", alerts: "", tariff: "" };   // the price is on General, under its own key
+  const cfgTabs = ["general", "alerts", "keys", "about"];
   const cfgFieldIds = [...Object.values(cfgIds), "cfgTariff"];
   let cfgTabNow = "general";
-  const paintCfgErr = () => { $("cfgErr").textContent = cfgMsgs[cfgTabNow] ?? ""; };
+  const paintCfgErr = () => { $("cfgErr").textContent = (cfgTabNow === "general" && cfgMsgs.tariff) || (cfgMsgs[cfgTabNow] ?? ""); };
   function setCfgMsg(tab, msg) { cfgMsgs[tab] = msg; paintCfgErr(); }
   /** Marks one field as the cause of an error, or clears its mark. */
   function markCfgField(id, on) {
@@ -146,10 +146,10 @@ const Settings = (() => {
     const e = $("cfgTariff"), tariff = e.value.trim();
     if (e.validity.badInput || (tariff !== "" && !(parseFloat(tariff) >= 0))) {
       markCfgField("cfgTariff", true);
-      setCfgMsg("power", "The electricity price must be a number, or empty."); return;
+      setCfgMsg("tariff", "The electricity price must be a number, or empty."); return;
     }
     markCfgField("cfgTariff", false);
-    setCfgMsg("power", ""); store.set("tariff", tariff); redraw();
+    setCfgMsg("tariff", ""); store.set("tariff", tariff); redraw();
   };
   /** The stored currency is a code from the list, or any other text, which shows in the symbol field. */
   function fillCurrency() {
@@ -206,6 +206,15 @@ const Settings = (() => {
     showCfgTab(next);
     cfgPart(next, "cfgTab").focus();
   };
+  /* ---------- About: the project pages ---------- */
+  const REPO = "https://github.com/cahyata/loq-monitor";
+  function openProject(url) {
+    if (!App.commands.available) { open(url, "_blank", "noopener"); return; }
+    App.commands.openSource(url).catch((e) => notifyError("Could not open " + url, e, { dedupeMs: 0 }));
+  }
+  $("aboutRepo").onclick = () => openProject(REPO);
+  $("aboutIssue").onclick = () => openProject(REPO + "/issues/new/choose");
+
   $("btnSettings").onclick = () => openSettings("general");
 
   return { open: openSettings, paintThermal };
