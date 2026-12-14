@@ -586,6 +586,8 @@ button.act.diag-copy:hover, button.act.diag-copy:focus-visible { color: var(--pa
 .finds .sysrow { min-width: 760px; }
 .finds .findacts button { min-height: 24px; }
 #diagTab .finds b, #diagTab .finds small, #diagTab .finds p, #diagTab .finds [role="cell"] { -webkit-user-select: text; user-select: text; cursor: text; }
+.sysrow.timerow { grid-template-columns: minmax(0, 1fr) minmax(0, .6fr) minmax(0, 2fr) minmax(0, 2.6fr); }
+.sysrow.timerow span { white-space: normal; overflow-wrap: anywhere; }
 .checks li .verdict { grid-column: 1 / -1; margin: 4px 0 0; }
 .checks li .verdict.ok { color: var(--success); }
 .checks li .verdict.warn { color: var(--highlight); }

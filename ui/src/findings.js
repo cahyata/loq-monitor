@@ -4,14 +4,17 @@
 "use strict";
 /* The FINDINGS panel of the DIAGNOSIS tab. `Findings` is the pure part: which problems to show, what the readings
    just before a crash say, and what could not be checked. Thresholds and judgements of readings stay in rules.js.
-   Tests: ui/test/findings.test.js. `FindingsPanel` draws the result for diag.js and shares $, Ui, CFG, unit, tdeg,
-   modeLabel and Checks with the other scripts of the main window. */
+   Tests: ui/test/findings.test.js. `FindingsPanel` draws the result for diag.js, filtered by Symptoms, and saves the
+   report that Report builds. It shares $, Ui, CFG, unit, tdeg, modeLabel, invoke, Link, Checks and notifyError with
+   the other scripts of the main window. */
 
 const Findings = (() => {
   const R = typeof Rules !== "undefined" ? Rules : require("./rules.js");
 
   const DAY = 86_400_000, WEEK = 7 * DAY;
   const PEAK_WINDOW = 60_000, RECORD_WINDOW = 120_000, BRAKE = 0x80;
+  // App updates arrive every few days, so nearly every problem follows one. Only drivers and Windows itself count.
+  const SUSPECT = (c) => c?.kind === "driver" || /driver|^\d{4}-\d{2} (security|preview|cumulative) update/i.test(String(c?.title ?? ""));
   const OFFSETS = [600, 300, 120, 60, 30, 10, 5, 0];   // seconds before the end of a record
 
   const times = (n) => n + (n === 1 ? " time" : " times");
@@ -19,6 +22,8 @@ const Findings = (() => {
   const bigger = (a, b) => { const n = number(b); return n == null ? a : (a == null || n > a ? n : a); };
   const newest = (rows) => rows.reduce((a, b) => ((number(b.time) ?? -Infinity) > (number(a.time) ?? -Infinity) ? b : a), rows[0]);
   const lastOf = (rows) => rows.reduce((m, x) => bigger(m, x?.time) ?? m, 0);
+  const firstOf = (rows) => rows.reduce((m, x) => { const n = number(x?.time); return n == null ? m : (m == null || n < m ? n : m); }, null);
+  const detailOf = (row) => { const d = row?.detail; return typeof d === "string" && d.trim() ? d.trim() : null; };
 
   /** The record with the latest end before a crash, unless Windows recorded a restart or shutdown that breaks
       the link between the two. `records` may be null (not read) or false (no such endpoint). */
@@ -88,7 +93,7 @@ const Findings = (() => {
   }
 
   /** Build the ordered items, the notes about what was not checked, and whether every source was read. */
-  function build({ events = null, heat = [], snapshot = null, limits = R.LIMITS, records = null, now = 0, format = {} } = {}) {
+  function build({ events = null, heat = [], snapshot = null, limits = R.LIMITS, records = null, now = 0, format = {}, results = null } = {}) {
     const fmtTemp = typeof format.temp === "function" ? format.temp : (c) => Math.round(c) + "\u00B0C";
     const fmtTime = typeof format.time === "function" ? format.time : (t) => String(t);
     const deg = (v) => { const n = number(v); return n == null ? "--" : fmtTemp(n); };
@@ -98,6 +103,12 @@ const Findings = (() => {
     const power = Array.isArray(events?.powerEvents) ? events.powerEvents : [];
     const failed = Array.isArray(events?.failed) ? events.failed : [];
     const levelOf = (rows) => (rows.some((x) => x?.level === "hot") ? "hot" : "warn");
+    const changes = Array.isArray(events?.changes) ? events.changes : [];
+    // The log may not reach back over the whole period, so its oldest restart or shutdown bounds what is known.
+    const logStart = firstOf(power);
+    const start = Math.max(now - days * DAY, logStart ?? -Infinity);
+    const firstByItem = new Map();
+    const remember = (item, rows) => { firstByItem.set(item, firstOf(rows)); return item; };
 
     // Crashes: one item per title, with the record of the newest one of them.
     const crashes = new Map();
@@ -116,10 +127,10 @@ const Findings = (() => {
         const p = peaks(record);
         evidence += ` Last reading ${fmtTime(record.end)}. Highest in the last minute: CPU ${deg(p.cpu)}, GPU ${deg(p.gpu)}, hotspot ${deg(p.spot)}.`;
       }
-      items.push({
+      items.push(remember({
         key: "crash:" + title, level: levelOf(group), title, evidence,
         next: Array.isArray(records) ? crashNext(record, limits) : "No readings are available from before it.", last, check: null, record,
-      });
+      }, group));
     }
 
     // Windows problem groups: each keeps the shape count, last time and newest title.
@@ -127,11 +138,11 @@ const Findings = (() => {
       const rows = list.filter((e) => e?.kind === kind);
       if (!rows.length) return;
       const last = lastOf(rows);
-      items.push({
+      items.push(remember({
         key, level: levelOf(rows), title,
         evidence: `${times(rows.length)} in ${days} days, last ${fmtTime(last)}. Newest: ${newest(rows).title ?? ""}.`,
         next, last, check, record: null,
-      });
+      }, rows));
     };
     group("hardware", "hardware", "Hardware errors", "Run Memory test. If the errors repeat, back up your files.", "memory");
     group("graphics", "graphics", "Graphics driver errors", "Update the NVIDIA driver.", "drivers");
@@ -165,6 +176,92 @@ const Findings = (() => {
         evidence: `${times(hot.length)} in the last 7 days. Highest ${deg(peak)}.`,
         next: "Check the vents and fans.", last, check: null, record: null,
       });
+    }
+
+    // Low memory: the newest event says which programs were using most of it.
+    const memory = list.filter((e) => e?.kind === "memory");
+    if (memory.length) {
+      const last = lastOf(memory), detail = detailOf(newest(memory));
+      items.push(remember({
+        key: "memory", level: levelOf(memory), title: "Windows ran low on memory",
+        evidence: `${times(memory.length)} in ${days} days, last ${fmtTime(last)}.${detail ? " " + detail + "." : ""}`,
+        next: "Close heavy programs before they pile up, or let Windows manage a larger page file.",
+        last, check: "startup", record: null,
+      }, memory));
+    }
+
+    // The firmware held the processor back.
+    const cpu = list.filter((e) => e?.kind === "cpulimit");
+    if (cpu.length) {
+      const last = lastOf(cpu);
+      items.push(remember({
+        key: "cpulimit", level: levelOf(cpu), title: "Firmware limited the processor speed",
+        evidence: `${times(cpu.length)} in ${days} days, last ${fmtTime(last)}.`,
+        next: "Check the charger and the vents.", last, check: null, record: null,
+      }, cpu));
+    }
+
+    // A Windows service that kept stopping: one item per service, worst three first.
+    const services = new Map();
+    for (const e of list) {
+      if (e?.kind !== "service") continue;
+      const name = detailOf(e);
+      if (!name) continue;
+      const rows = services.get(name) ?? [];
+      rows.push(e);
+      services.set(name, rows);
+    }
+    const worst = [...services].filter(([, rows]) => rows.length >= R.PROGRAM_REPEAT)
+      .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, 3);
+    for (const [name, rows] of worst) {
+      const last = lastOf(rows);
+      items.push(remember({
+        key: "service:" + name, level: levelOf(rows), title: `${name} keeps stopping`,
+        evidence: `${times(rows.length)} in ${days} days, last ${fmtTime(last)}.`,
+        next: "Update the program it belongs to. If it is part of Windows, check the Windows files.",
+        last, check: "sfc", record: null,
+      }, rows));
+    }
+
+    // Failed updates, naming the newest one (its title is the detail of the event).
+    const updates = list.filter((e) => e?.kind === "update");
+    if (updates.length) {
+      const last = lastOf(updates), latest = newest(updates);
+      items.push({
+        key: "update", level: levelOf(updates), title: "Windows updates failed to install",
+        evidence: `${times(updates.length)} in ${days} days, last ${fmtTime(last)}. Newest: ${detailOf(latest) ?? latest.title ?? ""}.`,
+        next: "Retry in Windows Update. If it keeps failing, check the Windows image.",
+        last, check: "dism", record: null,
+      });
+    }
+
+    // The last result of each check that found a problem, in the last 30 days.
+    for (const [id, r] of Object.entries(results && typeof results === "object" ? results : {})) {
+      const at = number(r?.at);
+      if ((r?.level !== "warn" && r?.level !== "hot") || at == null || at < now - 30 * DAY) continue;
+      const text = typeof r.text === "string" ? r.text.trim() : "";
+      items.push({
+        key: "check:" + id, level: r.level, title: `${r.name ?? id} found a problem`,
+        evidence: `${text ? text + " " : ""}Checked ${fmtTime(at)}.`,
+        next: "Run the check again after fixing it.", last: at, check: id, record: null,
+      });
+    }
+
+    // A problem first seen just after a change says what came before it. Timing only, never a cause.
+    for (const item of items) {
+      const first = firstByItem.get(item);
+      if (first == null || !changes.length) continue;
+      let change = null;
+      for (const c of changes) {
+        const t = number(c?.time);
+        if (t == null || t >= first || !SUSPECT(c)) continue;
+        if (!change || t > number(change.time)) change = c;
+      }
+      if (!change) continue;
+      const at = number(change.time);
+      if (first - at > 3 * DAY || at - start < 7 * DAY) continue;
+      const detail = detailOf(change);
+      item.evidence += ` First seen ${fmtTime(first)}, after: ${detail ? `${change.title} (${detail})` : change.title}. This shows timing, not cause.`;
     }
 
     // Everything the current snapshot says needs attention.

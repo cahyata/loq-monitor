@@ -295,3 +295,121 @@ test("recordFor leaves a record to the earlier crash that followed it", () => {
   assert.equal(Findings.recordFor(1_100_000, records, power), records[0]);
   assert.equal(Findings.recordFor(2_000_000, records, power), null);
 });
+
+test("low-memory events make one finding with the newest program list", () => {
+  const list = [
+    ev(NOW - 20_000, "memory", "warn", "Windows ran low on memory", { detail: "Using most: python.exe (12.0 GB)" }),
+    ev(NOW - 5_000, "memory", "warn", "Windows ran low on memory", { detail: "Using most: brave.exe (1.5 GB)" }),
+  ];
+  const item = items({ events: windows({ events: list }) }).find((x) => x.key === "memory");
+  assert.deepEqual(
+    [item.level, item.title, item.evidence, item.next, item.check, item.last, item.record],
+    ["warn", "Windows ran low on memory", `2 times in 30 days, last ${FORMAT.time(NOW - 5_000)}. Using most: brave.exe (1.5 GB).`,
+      "Close heavy programs before they pile up, or let Windows manage a larger page file.", "startup", NOW - 5_000, null],
+  );
+});
+
+test("a low-memory event with no program slots leaves the detail out", () => {
+  const item = items({ events: windows({ events: [ev(NOW, "memory", "warn", "Windows ran low on memory")] }) })
+    .find((x) => x.key === "memory");
+  assert.equal(item.evidence, `1 time in 30 days, last ${FORMAT.time(NOW)}.`);
+});
+
+test("firmware processor limits make one finding with no check", () => {
+  const item = items({ events: windows({ events: [ev(NOW, "cpulimit", "warn", "Firmware limited the processor speed")] }) })
+    .find((x) => x.key === "cpulimit");
+  assert.deepEqual(
+    [item.level, item.title, item.evidence, item.next, item.check],
+    ["warn", "Firmware limited the processor speed", `1 time in 30 days, last ${FORMAT.time(NOW)}.`,
+      "Check the charger and the vents.", null],
+  );
+});
+
+test("a service needs three stops and the worst three are shown", () => {
+  const stops = (detail, n, last) => Array.from({ length: n }, (_, i) =>
+    ev(last - i * 1_000, "service", "warn", "A Windows service stopped unexpectedly", { detail }));
+  const list = [
+    ...stops("Clipboard User Service", 5, NOW),
+    ...stops("Windows Camera Frame Server", 4, NOW - 10_000),
+    ...stops("Print Spooler", 3, NOW - 20_000),
+    ...stops("SysMain", 3, NOW - 30_000),
+    ev(NOW - 50_000, "service", "warn", "A Windows service stopped unexpectedly", { detail: "One-off Service" }),
+  ];
+  const out = items({ events: windows({ events: list }) }).filter((x) => x.key.startsWith("service:"));
+  assert.deepEqual(out.map((x) => x.key),
+    ["service:Clipboard User Service", "service:Windows Camera Frame Server", "service:Print Spooler"]);
+  assert.deepEqual(
+    [out[0].level, out[0].title, out[0].evidence, out[0].next, out[0].check, out[0].last],
+    ["warn", "Clipboard User Service keeps stopping", `5 times in 30 days, last ${FORMAT.time(NOW)}.`,
+      "Update the program it belongs to. If it is part of Windows, check the Windows files.", "sfc", NOW],
+  );
+});
+
+test("failed updates make one finding with the newest title and a dism check", () => {
+  const list = [
+    ev(NOW - 20_000, "update", "warn", "A Windows update failed to install", { detail: "2026-12 Security Update (KB5143579)" }),
+    ev(NOW - 5_000, "update", "warn", "A Windows update failed to install", { detail: "Cumulative Update (KB123)" }),
+  ];
+  const item = items({ events: windows({ events: list }) }).find((x) => x.key === "update");
+  assert.deepEqual(
+    [item.level, item.title, item.evidence, item.next, item.check, item.last],
+    ["warn", "Windows updates failed to install", `2 times in 30 days, last ${FORMAT.time(NOW - 5_000)}. Newest: Cumulative Update (KB123).`,
+      "Retry in Windows Update. If it keeps failing, check the Windows image.", "dism", NOW - 5_000],
+  );
+});
+
+test("recent check results with a problem make a finding each, old and ok ones do not", () => {
+  const results = {
+    drives: { at: NOW - 1_000, level: "hot", text: "Windows reports a drive as unhealthy.", name: "Drives" },
+    internet: { at: NOW - 2_000, level: "warn", text: "The internet check failed.", name: "Internet" },
+    processor: { at: NOW - 500, level: "ok", text: "Everything is fine.", name: "Processor" },
+    battery: { at: NOW - 40 * DAY, level: "hot", text: "Battery is worn.", name: "Battery" },
+  };
+  const out = items({ results }).filter((x) => x.key.startsWith("check:"));
+  assert.deepEqual(out.map((x) => x.key), ["check:drives", "check:internet"]);
+  assert.deepEqual(
+    [out[0].level, out[0].title, out[0].evidence, out[0].next, out[0].check, out[0].last],
+    ["hot", "Drives found a problem", `Windows reports a drive as unhealthy. Checked ${FORMAT.time(NOW - 1_000)}.`,
+      "Run the check again after fixing it.", "drives", NOW - 1_000],
+  );
+  assert.equal(out[1].check, "internet");
+  assert.deepEqual(items({ results: null }).filter((x) => x.key.startsWith("check:")), []);
+});
+
+test("a problem first seen just after a change says what changed first", () => {
+  const first = NOW - 10 * DAY;
+  const change = { time: first - DAY, kind: "driver", title: "Graphics driver installed", detail: "NVIDIA, version 32.0.15.9649" };
+  const list = [ev(first, "crash", "hot", "Blue screen"), ev(NOW - 1_000, "crash", "hot", "Blue screen")];
+  const item = items({ events: windows({ events: list, changes: [change] }) }).find((x) => x.key === "crash:Blue screen");
+  assert.equal(item.evidence, `2 times in 30 days, last ${FORMAT.time(NOW - 1_000)}. First seen ${FORMAT.time(first)}, after: Graphics driver installed (NVIDIA, version 32.0.15.9649). This shows timing, not cause.`);
+});
+
+test("the change sentence leaves out a change with no detail", () => {
+  const first = NOW - 10 * DAY;
+  const change = { time: first - DAY, kind: "update", title: "2026-12 Security Update (KB5143579)", detail: null };
+  const item = items({ events: windows({ events: [ev(first, "crash", "warn", "Blue screen")], changes: [change] }) })
+    .find((x) => x.key === "crash:Blue screen");
+  assert.equal(item.evidence, `1 time in 30 days, last ${FORMAT.time(first)}. First seen ${FORMAT.time(first)}, after: 2026-12 Security Update (KB5143579). This shows timing, not cause.`);
+});
+
+test("the change sentence is left out when the change is too old, too early, or after the problem", () => {
+  const one = (time, changes) => items({ events: windows({ events: [ev(time, "crash", "warn", "Blue screen")], changes }) })
+    .find((x) => x.key === "crash:Blue screen").evidence;
+  const at = (time) => ({ time, kind: "driver", title: "Graphics driver installed", detail: "NVIDIA" });
+  const first = NOW - 10 * DAY;
+  const base = `1 time in 30 days, last ${FORMAT.time(first)}.`;
+  assert.equal(one(first, [at(first - 4 * DAY)]), base);   // more than three days before the problem
+  assert.equal(one(first, [at(first + DAY)]), base);       // the change came after the problem
+  assert.equal(one(first, null), base);                    // an older answer with no changes
+  const nearFirst = NOW - 22 * DAY;                         // eight days after the start of the period
+  assert.equal(one(nearFirst, [at(NOW - 24 * DAY)]), `1 time in 30 days, last ${FORMAT.time(nearFirst)}.`);  // only six quiet days
+});
+
+test("an app update is not named as what came before a problem", () => {
+  const first = NOW - 10 * DAY;
+  const changes = [{ time: first - DAY, kind: "update", title: "Windows Subsystem for Linux 3.0.5.0 (x64)", detail: null },
+    { time: first - DAY, kind: "update", title: "2026-12 .NET Framework Security Update (KB5137299)", detail: null }];
+  const item = items({ events: windows({ events: [ev(first, "crash", "warn", "Blue screen")], changes }) })
+    .find((x) => x.key === "crash:Blue screen");
+  assert.ok(!item.evidence.includes("First seen"));
+});

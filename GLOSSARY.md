@@ -40,6 +40,10 @@ _Avoid_: State, status, severity
 A **Reading**, a condition or a recorded problem whose **Level** is Warning or Critical.
 _Avoid_: Alert, issue
 
+**Change**:
+A Windows update or graphics driver install, listed next to problems to show timing.
+_Avoid_: Cause, modification
+
 **Flight record**:
 The **Readings** of the last 10 minutes of one past run of the sensor service, kept on disk.
 _Avoid_: Black box, crash dump

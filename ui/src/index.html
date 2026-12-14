@@ -262,6 +262,15 @@
           <p class="foot">These run tools that come with Windows. They only look and repair nothing. ADMIN means Windows asks for your permission first.</p>
         </section>
         <section class="panel mini wide">
+          <div class="ph"><h2 class="ptit">TIMELINE</h2><span class="dim" id="timeState"></span></div>
+          <div class="diagbar">
+            <label>Show <select id="timeType"><option value="all">Everything</option><option value="problem">Problems</option><option value="change">Changes</option><option value="heat">Heat</option></select></label>
+          </div>
+          <div class="systable" id="timeRows" role="table"></div>
+          <p class="more"><button type="button" id="timeMore" class="act" hidden></button></p>
+          <p class="foot">Problems, Windows updates, graphics driver installs and heat history of the period chosen under Windows Problems, newest first. A change shortly before a problem shows timing, not cause.</p>
+        </section>
+        <section class="panel mini wide">
           <div class="ph"><h2 class="ptit">HEAT HISTORY</h2><span class="dim" id="diagHeatState"></span></div>
           <p class="note lead" id="diagHeatSum"></p>
           <div class="systable" id="diagHeat" role="table"></div>
@@ -533,6 +542,7 @@
   <script src="insights.js"></script>
   <script src="recording.js"></script>
   <script src="checkresults.js"></script>
+  <script src="timeline.js"></script>
   <script src="findings.js"></script>
   <script src="diag.js"></script>
   <script src="checks.js"></script>

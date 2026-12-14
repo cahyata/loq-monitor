@@ -8,7 +8,8 @@
    The history and the readings are collected from every snapshot, also while another tab or the tray
    is showing. The Event Log is read by the service only when this tab asks for it.
    Shares $, store, CFG, tf, tdeg, deg, unit, modeLabel, Link and invoke with main.js; Recording builds the CSV export
-   and FindingsPanel (findings.js) draws the summary at the top. */
+   FindingsPanel (findings.js) draws the summary at the top
+   and TimelinePanel (timeline.js) the timeline. */
 
 /** Pure grouping, summary and sorting helpers for the Diagnosis tables. Tested in ui/test/diag.test.js. */
 const Diag = (() => {
@@ -49,7 +50,8 @@ const Diag = (() => {
   function groupEvents(list) {
     const groups = new Map();
     for (const x of list) {
-      const key = x.kind === "crash" ? String(x.time) + x.title : [x.kind, x.title, x.detail, x.id].join("|");
+      // The programs named by a low-memory entry differ each time, so those group by title alone and show the newest.
+      const key = x.kind === "crash" ? String(x.time) + x.title : x.kind === "memory" ? x.kind + "|" + x.title : [x.kind, x.title, x.detail, x.id].join("|");
       const g = groups.get(key) ?? { ...x, count: 0, last: 0 };
       g.count++;
       g.last = Math.max(g.last, x.time);
@@ -191,12 +193,17 @@ if (typeof document !== "undefined") (() => {
   $("diagHeatMore").onclick = () => { showAll = !showAll; paintHeat(); };
 
   /* ---- Windows problems & restart/shutdown history ---- */
-  const KINDS = [["hardware", "Hardware errors"], ["crash", "Blue screens and sudden shutdowns"], ["graphics", "Graphics driver errors"], ["drive", "Drive errors"]];
+  const KINDS = [["hardware", "Hardware errors"], ["crash", "Blue screens and sudden shutdowns"], ["graphics", "Graphics driver errors"], ["drive", "Drive errors"],
+    ["memory", "Low memory"], ["service", "Service failures"], ["cpulimit", "Processor limited"], ["update", "Failed updates"]];
   let days = [7, 30, 90].includes(+store.get("evdays", "30")) ? +store.get("evdays", "30") : 30;
   let events = null, eventsFor = 0, eventsAt = 0, loading = false;
   let records = null;   // the service's flight records; false when the service is too old to keep any
 
-  const paintFindings = () => FindingsPanel.paint({ events, heat: log, snapshot: drawn, records, loading });
+  const paintFindings = () => {
+    FindingsPanel.paint({ events, heat: log, snapshot: drawn, records, loading });
+    TimelinePanel.paint({ events, heat: log });
+  };
+  document.addEventListener("checkdone", paintFindings);
   const readRecords = () => Link.flight().then(
     (answer) => (Array.isArray(answer?.records) ? answer.records : false),
     (e) => (e.reason === "older" || e.status === 404 ? false : null));
