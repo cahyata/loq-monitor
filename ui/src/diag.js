@@ -193,8 +193,6 @@ if (typeof document !== "undefined") (() => {
   $("diagHeatMore").onclick = () => { showAll = !showAll; paintHeat(); };
 
   /* ---- Windows problems & restart/shutdown history ---- */
-  const KINDS = [["hardware", "Hardware errors"], ["crash", "Blue screens and sudden shutdowns"], ["graphics", "Graphics driver errors"], ["drive", "Drive errors"],
-    ["memory", "Low memory"], ["service", "Service failures"], ["cpulimit", "Processor limited"], ["update", "Failed updates"]];
   let days = [7, 30, 90].includes(+store.get("evdays", "30")) ? +store.get("evdays", "30") : 30;
   let events = null, eventsFor = 0, eventsAt = 0, loading = false;
   let records = null;   // the service's flight records; false when the service is too old to keep any
@@ -266,10 +264,9 @@ if (typeof document !== "undefined") (() => {
     more.textContent = allPrograms ? "SHOW FEWER PROGRAMS" : events ? "SHOW ALL " + events.programs.length + " PROGRAMS" : "";
     if (!events) { tiles.replaceChildren(); list.replaceChildren(); progs.replaceChildren(); $("diagEvState").textContent = ""; return; }
     $("diagEvState").textContent = "Read at " + new Date(events.collectedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    tiles.replaceChildren(...KINDS.map(([kind, label]) => {
-      const mine = events.events.filter((x) => x.kind === kind);
-      const level = mine.some((x) => x.level === "hot") ? "hot" : mine.length ? "warn" : "ok";
-      const t = el("div", "tile"); t.append(el("b", "bignum " + level, String(mine.length)), el("span", null, label)); return t;
+    const diagView = DiagnosisView.view({ events, heat: log, now: Date.now(), format: { temp: tdeg } });
+    tiles.replaceChildren(...diagView.tiles.map(({ label, count, level }) => {
+      const t = el("div", "tile"); t.append(el("b", "bignum " + level, String(count)), el("span", null, label)); return t;
     }));
 
     const rows = sortBy(groupEvents(events.events), EVENT_COLS, evSort).map((g) => {
