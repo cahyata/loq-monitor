@@ -7,9 +7,9 @@
    sensor readings to a CSV file.
    The history and the readings are collected from every snapshot, also while another tab or the tray
    is showing. The Event Log is read by the service only when this tab asks for it.
-   Shares $, store, CFG, tf, tdeg, deg, unit, modeLabel, Link and invoke with main.js; Recording builds the CSV export
-   FindingsPanel (findings.js) draws the summary at the top
-   and TimelinePanel (timeline.js) the timeline. */
+   Uses App: $, store, CFG, tdeg, unit, modeLabel, Link, invoke, notifyError, confirmTwice and Pages.
+   Recording builds the CSV export, SavedFile saves it, DiagSource reads the Event Log, FindingsPanel (findings.js)
+   draws the summary at the top and TimelinePanel (timeline.js) the timeline, both from one DiagnosisView. */
 
 /** Pure grouping, summary and sorting helpers for the Diagnosis tables. Tested in ui/test/diag.test.js. */
 const Diag = (() => {
@@ -110,6 +110,7 @@ if (typeof module !== "undefined") module.exports = Diag;
 
 if (typeof document !== "undefined") (() => {
   const { el, clock, createSortHead, paintTable } = Ui;
+  const { $, store, CFG, tdeg, modeLabel, Link, invoke, notifyError, confirmTwice, Pages } = App;
   const { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy, formatEventCopy, formatProgramCopy, formatPowerCopy } = Diag;
   let lastTs = 0, drawn = null;
 
@@ -198,8 +199,8 @@ if (typeof document !== "undefined") (() => {
   let events = null, records = null, loading = false;
 
   const paintFindings = () => {
-    FindingsPanel.paint({ events, heat: log, snapshot: drawn, records, loading });
-    TimelinePanel.paint({ events, heat: log });
+    const view = FindingsPanel.paint({ events, heat: log, snapshot: drawn, records, loading });
+    TimelinePanel.paint({ events, timeline: view.timeline });
   };
   document.addEventListener("checkdone", paintFindings);
 
@@ -247,8 +248,7 @@ if (typeof document !== "undefined") (() => {
     more.textContent = allPrograms ? "SHOW FEWER PROGRAMS" : events ? "SHOW ALL " + events.programs.length + " PROGRAMS" : "";
     if (!events) { tiles.replaceChildren(); list.replaceChildren(); progs.replaceChildren(); $("diagEvState").textContent = ""; return; }
     $("diagEvState").textContent = "Read at " + new Date(events.collectedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    const diagView = DiagnosisView.view({ events, heat: log, now: Date.now(), format: { temp: tdeg } });
-    tiles.replaceChildren(...diagView.tiles.map(({ label, count, level }) => {
+    tiles.replaceChildren(...DiagnosisView.tiles(events).map(({ label, count, level }) => {
       const t = el("div", "tile"); t.append(el("b", "bignum " + level, String(count)), el("span", null, label)); return t;
     }));
 
@@ -319,8 +319,9 @@ if (typeof document !== "undefined") (() => {
   let format = store.get("csvfmt", "") || ((1.5).toLocaleString().includes(",") ? "semi" : "comma");
   const range = () => +$("diagRange").value || 0;
   const chosen = () => { const sec = range(); return sec ? Math.min(sec, rec.size()) : rec.size(); };
-  const csv = () => rec.text(range(), { format, unit });
+  const csv = () => rec.text(range(), { format, unit: App.unit });
   let savedPath = null;
+  const saver = SavedFile.create({ invoke, document, URL, Blob, setTimeout });
   function paintExport() {
     $("diagKept").textContent = rec.size() ? clock(rec.size()) + " of readings" : "";
     $("diagCsv").disabled = !rec.size();
@@ -336,7 +337,6 @@ if (typeof document !== "undefined") (() => {
     const name = SavedFile.name("loq-monitor", "csv", Date.now());
     const msg = $("diagCsvMsg");
     $("diagReveal").hidden = true; savedPath = null;
-    const saver = SavedFile.create({ invoke, document, URL, Blob, setTimeout });
     try {
       const content = csv();
       const saved = await saver.save(name, content, "text/csv");
@@ -351,7 +351,7 @@ if (typeof document !== "undefined") (() => {
     }
   };
   $("diagReveal").onclick = () => {
-    if (savedPath) SavedFile.create({ invoke }).reveal(savedPath).catch((e) => {
+    if (savedPath) saver.reveal(savedPath).catch((e) => {
       $("diagCsvMsg").textContent = "Could not open the folder: " + Ui.errorText(e);
       notifyError("Could not open export folder", e, { dedupeMs: 0 });
     });

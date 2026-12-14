@@ -5,8 +5,7 @@
 /* The FINDINGS panel of the DIAGNOSIS tab. `Findings` is the pure part: which problems to show, what the readings
    just before a crash say, and what could not be checked. Thresholds and judgements of readings stay in rules.js.
    Tests: ui/test/findings.test.js. `FindingsPanel` draws the result for diag.js, filtered by Symptoms, and saves the
-   report that Report builds. It shares $, Ui, CFG, unit, tdeg, modeLabel, invoke, Link, Checks and notifyError with
-   the other scripts of the main window. */
+   report that Report builds. Uses App: $, CFG, unit, tdeg, modeLabel, invoke, Link and notifyError; and Checks. */
 
 const Findings = (() => {
   const R = typeof Rules !== "undefined" ? Rules : require("./rules.js");
@@ -310,8 +309,10 @@ if (typeof module !== "undefined") module.exports = Findings;   // for the tests
 
 const FindingsPanel = typeof document === "undefined" ? null : (() => {
   const { el } = Ui;
+  const { $, CFG, tdeg, modeLabel, invoke, Link, notifyError } = App;
   const open = new Set();     // keys of the findings whose readings are showing
   let drawn = "", symptom = "all", latest = null, savedPath = null;
+  const saver = SavedFile.create({ invoke, document, URL, Blob, setTimeout });
 
   // checks.js loads after diag.js, which may paint while the page is still loading.
   const checkList = () => (typeof Checks === "undefined" ? [] : Checks.LIST);
@@ -428,7 +429,6 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
     if (!latest) return;
     const msg = $("findReportMsg");
     $("findReveal").hidden = true; savedPath = null;
-    const saver = SavedFile.create({ invoke, document, URL, Blob, setTimeout });
     try {
       const content = await report();
       const name = SavedFile.name("loq-monitor-report", "txt", Date.now());
@@ -444,18 +444,20 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
     }
   };
   $("findReveal").onclick = () => {
-    if (savedPath) SavedFile.create({ invoke }).reveal(savedPath).catch((e) => {
+    if (savedPath) saver.reveal(savedPath).catch((e) => {
       $("findReportMsg").textContent = "Could not open the folder: " + Ui.errorText(e);
       notifyError("Could not open the report folder", e, { dedupeMs: 0 });
     });
   };
 
-  /** Draws the panel, and leaves it alone when nothing in it changed, so a selection or the focus stays put. */
+  /** Draws the panel, and leaves it alone when nothing in it changed, so a selection or the focus stays put.
+      Returns the view, so diag.js can hand its timeline to TimelinePanel without building it again. */
   function paint(state) {
     latest = state;
-    const { items, notes, summary, checks } = view(state);
-    const next = JSON.stringify([items.map((i) => ({ ...i, record: i.record?.end ?? null })), notes, summary, unit, symptom, checkList().length]);
-    if (next === drawn) return;
+    const shown = view(state);
+    const { items, notes, summary, checks } = shown;
+    const next = JSON.stringify([items.map((i) => ({ ...i, record: i.record?.end ?? null })), notes, summary, App.unit, symptom, checkList().length]);
+    if (next === drawn) return shown;
     drawn = next;
     $("findState").textContent = items.length ? items.length + (items.length === 1 ? " finding" : " findings") : "";
     $("findChecks").hidden = !checks.length;
@@ -464,6 +466,7 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
     $("findSum").hidden = !summary;
     $("findList").replaceChildren(...items.map(entry));
     $("findNotes").replaceChildren(...notes.map((text) => el("p", "note warn", text)));
+    return shown;
   }
 
   return { paint };

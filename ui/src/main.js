@@ -361,9 +361,8 @@ for (const d of [$("settings"), $("help")]) {
 addEventListener("contextmenu", (e) => { if (!e.target.closest?.('input[type="text"], input[type="search"], input[type="number"], textarea')) e.preventDefault(); });
 
 /* ---------- shared context for the page scripts ---------- */
-/* The bare top-level names above stay as globals only for the Diagnosis scripts (diag.js, findings.js,
-   timeline.js, checks.js, symptoms.js, report.js), which are converted after a merge. New page code reads
-   them from App instead, so each file's dependencies are explicit. `unit` and `openSettings` are getters:
+/* main.js is a classic script, so its top-level names are still reachable as globals. The page scripts read
+   them only through App, and each one lists the names it uses in its header, so its dependencies are explicit. `unit` and `openSettings` are getters:
    the first changes with the temperature preference, the second is declared later by settings.js. */
 const App = Object.freeze({
   $, CFG, store, conv, unconv, deg, tf, tdeg,

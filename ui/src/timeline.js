@@ -79,9 +79,10 @@ const Timeline = (() => {
 
 if (typeof module !== "undefined") module.exports = Timeline;   // for the tests, which run in Node
 
-/** The TIMELINE panel. Shares $, Ui and tdeg with the other scripts of the main window. */
+/** The TIMELINE panel. It draws the rows DiagnosisView built; uses App: $. */
 const TimelinePanel = typeof document === "undefined" ? null : (() => {
   const { el, paintTable } = Ui;
+  const { $ } = App;
   const SHOWN = 20;
   const TYPES = { problem: "Problem", change: "Change", heat: "Heat" };
   let all = false, latest = null, drawn = "";
@@ -101,8 +102,8 @@ const TimelinePanel = typeof document === "undefined" ? null : (() => {
 
   function paint(state) {
     latest = state;
-    const { events, heat } = state;
-    const rows = Timeline.filter(DiagnosisView.view({ events, heat, now: Date.now(), format: { temp: tdeg } }).timeline, $("timeType").value);
+    const { events, timeline } = state;
+    const rows = Timeline.filter(timeline, $("timeType").value);
     const next = JSON.stringify([rows, all]);
     if (next === drawn) return;
     drawn = next;

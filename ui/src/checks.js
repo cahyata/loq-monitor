@@ -5,7 +5,7 @@
 /* One button for each diagnosis tool of Windows. The app runs them (src-tauri/src/checks.rs), not the
    sensor service. CheckResults (checkresults.js) reads a clear pass or problem from the answer; only that
    verdict is kept, and `Checks.results()` hands the last ones to the findings and the report. A finished run
-   raises a desktop notification, unless those are off in Settings. Shares $, Ui, store and invoke with main.js. */
+   raises a desktop notification, unless those are off in Settings. Uses App: $, store, invoke and notifyError. */
 
 /** The checks in the order they show. `id` must match one in checks.rs. Tested in ui/test/checks.test.js. */
 const Checks = (() => {
@@ -41,6 +41,7 @@ if (typeof module !== "undefined") module.exports = Checks;
 
 if (typeof document !== "undefined") (() => {
   const { el } = Ui;
+  const { $, store, invoke, notifyError } = App;
   const buttons = [];
   const time = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });

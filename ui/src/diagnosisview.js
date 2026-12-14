@@ -36,13 +36,17 @@ const DiagnosisView = (() => {
     const summary = reading ? "Reading the Windows Event Log..."
       : items.length || !model.complete ? ""
       : symptom === "all" ? `No problems found in the last ${events.days} days.` : `Nothing recorded in the last ${events.days} days points to this.`;
+    return { items, notes, summary, checks, tiles: tiles(events), timeline: T.build({ events, heat, now, format }), complete: model.complete };
+  }
+
+  /** One count per kind of Windows problem, with the Level of the worst one. */
+  function tiles(events) {
     const list = Array.isArray(events?.events) ? events.events : [];
-    const tiles = KINDS.map(([kind, label]) => {
+    return KINDS.map(([kind, label]) => {
       const mine = list.filter((x) => x?.kind === kind);
       const level = mine.some((x) => x?.level === "hot") ? "hot" : mine.length ? "warn" : "ok";
       return { kind, label, count: mine.length, level };
     });
-    return { items, notes, summary, checks, tiles, timeline: T.build({ events, heat, now, format }), complete: model.complete };
   }
 
   /** The report always uses every finding, whatever symptom is selected on the page. */
@@ -59,7 +63,7 @@ const DiagnosisView = (() => {
     return Report.text({ date, laptop, items: model.items, notes: model.notes, results: checks, timeline });
   }
 
-  return { view, reportText };
+  return { view, tiles, reportText };
 })();
 
 if (typeof module !== "undefined") module.exports = DiagnosisView;   // for the tests, which run in Node
