@@ -3,9 +3,10 @@
 // Copyright (c) 2026 cahyata
 "use strict";
 /* The Overlay tab: turns the game overlay on or off, picks what it shows and how it looks, and
-   previews it live. Shares $, store and invoke with main.js and the catalog with metrics.js. */
+   previews it live. Uses App: $, store, invoke, notifyError, Pages. The catalog comes from metrics.js. */
 
 const OverlayUI = (() => {
+  const { $, store, invoke, notifyError, Pages } = App;
   const DEFAULT_KEY = "Ctrl+Shift+O";
   let cfg = OvMetrics.load();
   let visible = false, active = false, last = null, hotkey = store.get("overlay.hotkey", DEFAULT_KEY);

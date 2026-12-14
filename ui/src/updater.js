@@ -5,9 +5,10 @@
 /* Checks GitHub Releases for a newer version through the Tauri updater plugin and installs it on
    request. The check runs a few seconds after start, unless it is turned off in SETTINGS, and
    never installs by itself. The installer replaces the app and the sensor service and then starts
-   the app again. Shares $ and store with main.js. */
+   the app again. Uses App: $, store, notifyError. */
 
 const Updater = (() => {
+  const { $, store, notifyError } = App;
   const api = window.__TAURI__;
   let pending = null, busy = false;
 

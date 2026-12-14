@@ -5,9 +5,10 @@
 /* The CARE tab: advice that makes the hardware last, and the advice that applies to this laptop right now.
    Every tip is written in our own words from the page it links to; the sources were read on the date in CHECKED.
    When you change a tip, read its source again. A link opens only when its host is in the list in lib.rs.
-   Shares $, store, tf, tdeg and invoke with main.js; rules.js judges the drives. */
+   Uses App: $, store, tdeg, invoke, notifyError, Pages. rules.js judges the drives. */
 
 (() => {
+  const { $, store, tdeg, invoke, notifyError, Pages } = App;
   const { el, pressed } = Ui;
   const CHECKED = "26 November 2026";
   const SOURCES = {

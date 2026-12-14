@@ -5,7 +5,7 @@
 /* The HARDWARE page holds two sections, one at a time: SENSORS (every sensor, detail.js) and MACHINE (facts about
    the computer, system.js). Each section file registers its hooks with Hardware.add(id, hooks) once; the hooks are
    those of Pages (show, hide, draw), and only the shown section receives them while this page is open.
-   Tests: ui/test/hardware.test.js. */
+   Uses App: $, store, notifyError, Pages. Tests: ui/test/hardware.test.js. */
 
 const HARDWARE_SECTIONS = ["sensors", "machine"];
 
@@ -46,6 +46,7 @@ function createHardware({ saved, paint, save, onError }) {
 if (typeof module !== "undefined") module.exports = { createHardware, HARDWARE_SECTIONS };   // for the tests, which run in Node
 
 const Hardware = typeof document === "undefined" ? null : (() => {
+  const { $, store, notifyError, Pages } = App;
   const { pressed } = Ui;
   const panels = { sensors: $("detail"), machine: $("systemTab") };
   const buttons = [...$("hwSeg").querySelectorAll("button")];

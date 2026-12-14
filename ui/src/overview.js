@@ -3,10 +3,11 @@
 // Copyright (c) 2026 cahyata
 "use strict";
 /* The OVERVIEW page: the CPU and GPU panels with their temperature history, memory, battery, drives, the system
-   log and the favorite sensors. Shares $, store, CFG, the formatting helpers and Pins with main.js; rules.js
-   judges the readings. */
+   log and the favorite sensors. Uses App: $, store, CFG, conv, fmt, tf, tdeg, tempClass, css, Pins, Pages.
+   rules.js judges the readings. */
 
 (() => {
+const { $, store, CFG, conv, fmt, tf, tdeg, tempClass, css, Pins, Pages } = App;
 const { el, hours, pressed, createSortHead, sortRows, paintTable, threadLabel } = Ui;
 const HISTORY = 3600;               // samples kept per series (one per second)
 const hist = { cpu: [], gpu: [] };

@@ -3,10 +3,12 @@
 // Copyright (c) 2026 cahyata
 "use strict";
 
-/* The Settings dialog. It reads the preferences, theme and single-key state that main.js owns,
-   and which loads before this file. Its interface is the global Settings object with open() and
-   paintThermal(); openSettings() stays global because the Stats page opens the dialog. */
+/* The Settings dialog. It reads the preferences, theme and single-key state that main.js owns.
+   Uses App: $, store, CFG, tdeg, App.unit, prefs, themePref, notifyError, showTheme, setUnit, applyPrefs,
+   redraw, getKeysOn, setKeysOn, confirmTwice. Its interface is the global Settings object with open()
+   and paintThermal(); it defines the openSettings() global that the Stats page and App use. */
 const Settings = (() => {
+  const { $, store, CFG, tdeg, prefs, themePref, notifyError, showTheme, setUnit, applyPrefs, redraw, getKeysOn, setKeysOn, confirmTwice } = App;
   /* ---------- settings dialog ---------- */
   // Every control saves and applies as soon as it changes. A number that is not valid yet (for example half typed)
   // is not saved, so the last good value stays in use, and the reason is shown once the field is left.
@@ -42,9 +44,9 @@ const Settings = (() => {
     for (const k of Object.keys(cfgMsgs)) cfgMsgs[k] = "";
     markCfgFields(); clearResetMsg(); paintCfgErr();
   }
-  const shownLimit = (k) => prefs.shown(k, unit);
+  const shownLimit = (k) => prefs.shown(k, App.unit);
   function fillLimits() {
-    document.querySelectorAll(".dlg-deg").forEach((e) => { e.textContent = "\u00B0" + unit; });
+    document.querySelectorAll(".dlg-deg").forEach((e) => { e.textContent = "\u00B0" + App.unit; });
     for (const [k, id] of Object.entries(cfgIds)) $(id).value = shownLimit(k);
     paintThermal();
   }
@@ -69,7 +71,7 @@ const Settings = (() => {
     document.querySelectorAll("[data-theme-opt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeOpt === on)));
   }
   function syncUnitPills() {
-    document.querySelectorAll("[data-unit-opt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unitOpt === unit)));
+    document.querySelectorAll("[data-unit-opt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unitOpt === App.unit)));
   }
   function fillCfg() {
     $("cfgKeys").checked = getKeysOn();
@@ -114,7 +116,7 @@ const Settings = (() => {
   function saveLimits() {
     const input = {};
     for (const [k, id] of Object.entries(cfgIds)) input[k] = $(id).value;
-    const r = prefs.setLimits(input, unit);
+    const r = prefs.setLimits(input, App.unit);
     return { msg: r.msg, ids: r.fields.map((k) => cfgIds[k]) };
   }
   for (const id of Object.values(cfgIds)) {
