@@ -72,8 +72,7 @@ if (typeof document !== "undefined") (() => {
   }
   /** Some checks take minutes, so the person is usually in another window when one ends. */
   function tell(message) {
-    if (!message || store.get("alerts", "on") !== "on") return;
-    commands.notify(message.title, message.body)?.catch((e) => notifyError("Could not show desktop notification", e, { key: "desktop-notify", dedupeMs: 60_000 }));
+    if (message) App.notifications.send(message.title, message.body);
   }
 
   /** The box with the output of a check, and a button that copies it. */

@@ -79,4 +79,17 @@ function createCommands({ invoke, listen, emit } = {}) {
   });
 }
 
-if (typeof module !== "undefined") module.exports = { COMMANDS, EVENTS, createCommands };
+/** Desktop notifications, sent only while the user wants them and the desktop app can show them. `enabled()` reads
+    the setting each time. */
+function createNotifications({ commands, enabled, onError }) {
+  const active = () => commands.available && enabled();
+  return {
+    active,
+    send(title, body) {
+      if (!active()) return;
+      commands.notify(title, body)?.catch((e) => onError("Could not show desktop notification", e, { key: "desktop-notify", dedupeMs: 60_000 }));
+    },
+  };
+}
+
+if (typeof module !== "undefined") module.exports = { COMMANDS, EVENTS, createCommands, createNotifications };

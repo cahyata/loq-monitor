@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { COMMANDS, EVENTS, createCommands } = require("../src/commands.js");
+const { COMMANDS, EVENTS, createCommands, createNotifications } = require("../src/commands.js");
 
 /** Records the bridge calls, so a rename of a command is caught by a test. */
 function fake() {
@@ -95,4 +95,17 @@ test("the names match the commands registered in lib.rs", () => {
   }
   assert.equal(new Set(COMMANDS).size, COMMANDS.length);
   assert.equal(new Set(EVENTS).size, EVENTS.length);
+});
+
+test("a notification is sent only while wanted and possible", () => {
+  const sent = [];
+  let on = false;
+  const commands = { available: true, notify: (title) => { sent.push(title); return Promise.resolve(); } };
+  const n = createNotifications({ commands, enabled: () => on, onError: () => {} });
+  n.send("a", "");
+  on = true;
+  n.send("b", "");
+  commands.available = false;
+  n.send("c", "");
+  assert.deepEqual(sent, ["b"]);
 });

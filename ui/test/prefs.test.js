@@ -143,3 +143,16 @@ test("only real changes notify, with the kind of change", () => {
   p.setUnit("C");
   assert.deepEqual(kinds, ["limits", "unit"]);
 });
+
+test("switches start on and are remembered, and the theme cycles", () => {
+  const kept = new Map();
+  const p = createPrefs({ storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } });
+  assert.deepEqual(["alerts", "fx", "keys"].map(p.isOn), [true, true, true]);
+  p.setOn("alerts", false);
+  assert.equal(p.isOn("alerts"), false);
+  assert.equal(p.theme(), "system");
+  p.nextTheme();
+  assert.equal(p.theme(), "dark");
+  p.setTheme("purple");
+  assert.equal(p.theme(), "system");
+});

@@ -13,6 +13,10 @@ const PREF_LIMIT_DEFAULTS = typeof Rules !== "undefined" && Rules.LIMITS ? Rules
 const PREF_DEFAULTS = { ...PREF_LIMIT_DEFAULTS, hold: 10 };   // °C, °C, °C, seconds
 const PREF_TEMP_KEYS = ["warn", "hot", "spot"];
 const PREF_LIMIT_KEYS = Object.keys(PREF_DEFAULTS);
+/* The settings that are on or off, with what each is until the user changes it: desktop notifications, visual
+   effects and single-key shortcuts. */
+const PREF_SWITCHES = { alerts: "on", fx: "on", keys: "on" };
+const PREF_THEMES = ["system", "dark", "light"];
 
 function createPrefs({ storage, onError } = {}) {
   const cfg = { ...PREF_DEFAULTS };
@@ -26,6 +30,12 @@ function createPrefs({ storage, onError } = {}) {
       catch (e) { onError?.("save", k, e); }
     },
   };
+  const isOn = (name) => store.get(name, PREF_SWITCHES[name]) === "on";
+  const setOn = (name, on) => store.set(name, on ? "on" : "off");
+  /** The theme the user chose: "system" follows Windows. */
+  const theme = () => { const t = store.get("theme", "system"); return PREF_THEMES.includes(t) ? t : "system"; };
+  const setTheme = (t) => store.set("theme", t);
+  const nextTheme = () => setTheme(PREF_THEMES[(PREF_THEMES.indexOf(theme()) + 1) % PREF_THEMES.length]);
   for (const k of PREF_LIMIT_KEYS) {
     const v = parseFloat(store.get("cfg." + k, ""));
     if (Number.isFinite(v)) cfg[k] = v;
@@ -82,6 +92,7 @@ function createPrefs({ storage, onError } = {}) {
     DEFAULTS: PREF_DEFAULTS,
     cfg,                                    // the live Limits, shared with main.js and mutated in place
     store,
+    isOn, setOn, theme, setTheme, nextTheme,
     limits: () => ({ ...cfg }),             // a copy, so a caller cannot change the Limits by accident
     setLimits, resetLimits,
     unit: () => currentUnit, setUnit,

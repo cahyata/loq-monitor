@@ -5,10 +5,10 @@
 
 /* The Settings dialog. It reads the preferences, theme and single-key state that main.js owns.
    Uses App: $, store, CFG, tdeg, App.unit, prefs, themePref, notifyError, showTheme, setUnit, applyPrefs,
-   redraw, getKeysOn, setKeysOn, confirmTwice. Its interface is the global Settings object with open()
+   redraw, confirmTwice. Its interface is the global Settings object with open()
    and paintThermal(); it defines the openSettings() global that the Stats page and App use. */
 const Settings = (() => {
-  const { $, store, CFG, tdeg, prefs, themePref, notifyError, showTheme, setUnit, applyPrefs, redraw, getKeysOn, setKeysOn, confirmTwice } = App;
+  const { $, store, CFG, tdeg, prefs, themePref, notifyError, showTheme, setUnit, applyPrefs, redraw, confirmTwice } = App;
   /* ---------- settings dialog ---------- */
   // Every control saves and applies as soon as it changes. A number that is not valid yet (for example half typed)
   // is not saved, so the last good value stays in use, and the reason is shown once the field is left.
@@ -74,8 +74,8 @@ const Settings = (() => {
     document.querySelectorAll("[data-unit-opt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unitOpt === App.unit)));
   }
   function fillCfg() {
-    $("cfgKeys").checked = getKeysOn();
-    $("cfgFx").checked = store.get("fx", "on") === "on"; $("cfgAlerts").checked = store.get("alerts", "on") === "on";
+    $("cfgKeys").checked = prefs.isOn("keys");
+    $("cfgFx").checked = prefs.isOn("fx"); $("cfgAlerts").checked = prefs.isOn("alerts");
     syncThemePills(); syncUnitPills();
     fillLimits();
     $("cfgTariff").value = store.get("tariff", ""); fillCurrency();
@@ -134,14 +134,14 @@ const Settings = (() => {
   }
 
   document.querySelectorAll("[data-theme-opt]").forEach((b) => {
-    b.onclick = () => { store.set("theme", b.dataset.themeOpt); syncThemePills(); showTheme(b); };
+    b.onclick = () => { prefs.setTheme(b.dataset.themeOpt); syncThemePills(); showTheme(b); };
   });
   document.querySelectorAll("[data-unit-opt]").forEach((b) => {
     b.onclick = () => { setUnit(b.dataset.unitOpt); syncUnitPills(); fillLimits(); markCfgFields(); setCfgMsg("alerts", ""); };
   });
-  $("cfgFx").onchange = () => { store.set("fx", $("cfgFx").checked ? "on" : "off"); applyPrefs(); redraw(); };
-  $("cfgAlerts").onchange = () => { store.set("alerts", $("cfgAlerts").checked ? "on" : "off"); applyPrefs(); redraw(); };
-  $("cfgKeys").onchange = () => { const on = $("cfgKeys").checked; setKeysOn(on); store.set("keys", on ? "on" : "off"); };
+  $("cfgFx").onchange = () => { prefs.setOn("fx", $("cfgFx").checked); applyPrefs(); redraw(); };
+  $("cfgAlerts").onchange = () => { prefs.setOn("alerts", $("cfgAlerts").checked); applyPrefs(); redraw(); };
+  $("cfgKeys").onchange = () => prefs.setOn("keys", $("cfgKeys").checked);
   $("cfgTariff").oninput = () => {
     const e = $("cfgTariff"), tariff = e.value.trim();
     if (e.validity.badInput || (tariff !== "" && !(parseFloat(tariff) >= 0))) {

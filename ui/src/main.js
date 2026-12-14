@@ -89,8 +89,8 @@ function confirmTwice(button, question, action) {
 
 function applyPrefs() {
   root.classList.toggle("light", wantsLight());
-  root.classList.toggle("nofx", store.get("fx", "on") === "off");
-  $("alertsOff").hidden = store.get("alerts", "on") === "on";     // the bar says so when notifications are off
+  root.classList.toggle("nofx", !prefs.isOn("fx"));
+  $("alertsOff").hidden = prefs.isOn("alerts");     // the bar says so when notifications are off
 }
 systemLight.addEventListener("change", () => { if (themePref() === "system") showTheme(); });
 applyPrefs(); applyUnit();
@@ -113,7 +113,7 @@ setInterval(() => {
 }, 100);
 setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("en-GB", { hour12: false }); }, 1000);
 
-/* ---------- tray tooltip and critical-temperature alerts ---------- */
+/* ---------- tray tooltip and desktop notifications ---------- */
 // Outside Tauri (plain browser) there is no invoke, and both features do nothing.
 const invoke = window.__TAURI__?.core?.invoke;
 const commands = createCommands({
@@ -124,6 +124,7 @@ const commands = createCommands({
 const ALERT_COOLDOWN_MS = 600_000;   // minimum gap between two notifications for one sensor
 const ALERT_REARM_DELTA = 5;         // °C below the limit before the sensor can alert again
 const alerts = Heat.alerts({ holdMs: () => CFG.hold * 1000, cooldownMs: ALERT_COOLDOWN_MS, rearmDelta: ALERT_REARM_DELTA });
+const notifications = createNotifications({ commands, enabled: () => prefs.isOn("alerts"), onError: notifyError });
 let lastTip = "";
 /* A change of unit or Limits redraws the latest snapshot; new Limits also let the alerts arm again. */
 prefs.onChange((kind) => {
@@ -143,11 +144,10 @@ function trayUpdate(s) {
     lastTip = tip;
     commands.setTooltip(tip).catch((e) => notifyError("Could not update tray tooltip", e, { key: "tray-tooltip", level: "warn", dedupeMs: 60_000 }));
   }
-  if (store.get("alerts", "on") !== "on") return;
+  if (!notifications.active()) return;
   const now = Date.now(), readings = Rules.heatReadings(s, CFG);
   for (const r of alerts.update(readings, now)) {
-    commands.notify("LOQ Monitor: " + r.label + " is hot", `${r.label} reached ${tdeg(r.value)}`)
-      .catch((e) => notifyError("Could not show desktop notification", e, { key: "desktop-notify", dedupeMs: 60_000 }));
+    notifications.send("LOQ Monitor: " + r.label + " is hot", `${r.label} reached ${tdeg(r.value)}`);
   }
 }
 
@@ -310,12 +310,9 @@ $("btnFull").onclick = () => setMini(false);
 })();
 
 /* ---------- keyboard shortcuts ---------- */
-let keysOn = store.get("keys", "on") === "on";   // single-key shortcuts can be turned off (WCAG 2.1.4)
-const getKeysOn = () => keysOn;          // the dialog reads and writes this through these two functions
-const setKeysOn = (on) => { keysOn = on; };
 const typing = (t) => t && (t.isContentEditable || ["INPUT", "SELECT", "OPTION", "TEXTAREA"].includes(t.tagName));   // an open drop-down focuses its options
 addEventListener("keydown", (e) => {
-  if (!keysOn || window.__capturing || e.ctrlKey || e.altKey || e.metaKey || typing(e.target) || document.querySelector("dialog[open]")) return;
+  if (!prefs.isOn("keys") || window.__capturing || e.ctrlKey || e.altKey || e.metaKey || typing(e.target) || document.querySelector("dialog[open]")) return;
   const k = e.key.toLowerCase();
   if (k === "escape" && miniOn) { setMini(false); return; }
   if (k === "m") { setMini(!miniOn); return; }
@@ -354,5 +351,5 @@ const App = Object.freeze({
   commands, heatHistory, notifyError, toast, Link, Pages, modeLabel, confirmTwice,
   get openSettings() { return openSettings; },
   fmt, tempClass, css, prefs, setUnit, applyUnit, showTheme, cycleTheme, themePref, applyPrefs,
-  getKeysOn, setKeysOn, Pins, Conn, redraw,
+  notifications, Pins, Conn, redraw,
 });
