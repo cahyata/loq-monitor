@@ -85,12 +85,14 @@ static class ChangeHistory
         var result = new List<Change>();
         try
         {
-            if (!Directory.Exists(repositoryFolder)) return result;
-            foreach (var folder in Directory.EnumerateDirectories(repositoryFolder))
+            var repository = new DirectoryInfo(repositoryFolder);
+            if (!repository.Exists) return result;
+            // The listing already carries each folder's creation time, so the about 1,000 old folders cost no
+            // extra call each.
+            foreach (var info in repository.EnumerateDirectories())
             {
                 try
                 {
-                    var info = new DirectoryInfo(folder);
                     if (info.CreationTimeUtc <= sinceUtc) continue;
                     var infFile = info.EnumerateFiles("*.inf")
                                       .OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)

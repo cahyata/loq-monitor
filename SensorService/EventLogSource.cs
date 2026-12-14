@@ -21,7 +21,9 @@ static partial class EventHistory
                 {
                     using var e = reader.ReadEvent();
                     if (e is null) break;
-                    try { take(ToRow(e, query.IncludeXml)); } catch { /* skip an entry that does not map */ }
+                    Row row;
+                    try { row = ToRow(e, query.IncludeXml); } catch { continue; /* skip an entry that cannot be read */ }
+                    take(row);
                 }
             }
             catch { failed(query.Log); }

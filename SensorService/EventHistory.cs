@@ -71,12 +71,29 @@ static partial class EventHistory
     {
         var window = (long)TimeSpan.FromDays(days).TotalMilliseconds;
         var state = new State();
-        foreach (var query in reads ?? Queries())
+        var queries = reads ?? Queries();
+        var sinceUtc = DateTime.UtcNow.AddDays(-days);
+        var driverChanges = Task.Run(() => drivers(sinceUtc).ToArray());
+
+        // Each read waits on the Event Log service, about 65 ms even when it finds nothing, so the reads
+        // run at the same time. Their rows are kept per read and mapped afterwards in the usual order.
+        var taken = new (List<Row> Rows, bool Failed)[queries.Count];
+        Parallel.For(0, queries.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, queries.Count) }, i =>
         {
+            var query = queries[i];
             var xpath = string.Create(CultureInfo.InvariantCulture,
                 $"*[System[{query.Filter} and TimeCreated[timediff(@SystemTime) <= {window}]]]");
-            try { source.Read(query, xpath, row => query.Map(row, state), log => state.Failed.Add(log)); }
-            catch { state.Failed.Add(query.Log); }
+            var rows = new List<Row>();
+            var failed = false;
+            try { source.Read(query, xpath, rows.Add, _ => failed = true); }
+            catch { failed = true; }
+            taken[i] = (rows, failed);
+        });
+        for (var i = 0; i < queries.Count; i++)
+        {
+            if (taken[i].Failed) state.Failed.Add(queries[i].Log);
+            foreach (var row in taken[i].Rows)
+                try { queries[i].Map(row, state); } catch { /* skip an entry that does not map */ }
         }
 
         // A WER 1001 blue screen duplicates the Kernel-Power 41 entry when one is near in time.
@@ -117,7 +134,7 @@ static partial class EventHistory
             programs.Values.OrderByDescending(p => p.Crashes + p.Hangs).ThenByDescending(p => p.Last).Take(MaxPrograms).ToArray(),
             PowerHistory.Deduplicate(state.PowerEvents),
             state.Failed.ToArray(),
-            state.Changes.Concat(drivers(DateTime.UtcNow.AddDays(-days)))
+            state.Changes.Concat(driverChanges.Result)
                 .OrderByDescending(c => c.Time).ToArray());
     }
 

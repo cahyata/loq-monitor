@@ -261,8 +261,11 @@ public class EventHistoryTests
 
         public void Read(EventHistory.Query query, string xpath, Action<EventHistory.Row> take, Action<string> failed)
         {
-            Queries.Add(query);
-            Xpaths.Add(xpath);
+            lock (Queries)   // the reads run at the same time
+            {
+                Queries.Add(query);
+                Xpaths.Add(xpath);
+            }
             if (_unreadable.Contains(query.Name)) { failed(query.Log); return; }
             if (_throwing.Contains(query.Name)) throw new InvalidOperationException("unreadable log");
             if (_rows.TryGetValue(query.Name, out var rows))
