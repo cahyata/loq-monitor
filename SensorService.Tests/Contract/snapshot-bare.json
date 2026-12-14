@@ -1,0 +1,10 @@
+{
+  "ts": 1,
+  "cpu": {
+    "coreLoads": []
+  },
+  "gpu": {},
+  "ram": {},
+  "storage": [],
+  "hardware": []
+}

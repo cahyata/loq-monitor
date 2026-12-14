@@ -26,3 +26,14 @@ sealed class FiniteDoubleConverter : JsonConverter<double>
         if (double.IsFinite(value)) writer.WriteNumberValue(value); else writer.WriteNullValue();
     }
 }
+
+/// <summary>How everything the service sends is written. The contract test writes with the same options.</summary>
+static class ServiceJson
+{
+    public static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new FiniteFloatConverter(), new FiniteDoubleConverter() },
+    };
+}

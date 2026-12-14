@@ -1,0 +1,91 @@
+{
+  "collectedAt": 1700000060000,
+  "days": 7,
+  "events": [
+    {
+      "time": 1700000006000,
+      "kind": "crash",
+      "level": "warn",
+      "title": "Shut down without warning",
+      "detail": "Power loss, a forced shutdown or a freeze",
+      "source": "Microsoft-Windows-Kernel-Power",
+      "id": 41
+    },
+    {
+      "time": 1700000005000,
+      "kind": "update",
+      "level": "warn",
+      "title": "A Windows update failed to install",
+      "detail": "Security Update (KB123) (error 0x80070643)",
+      "source": "Microsoft-Windows-WindowsUpdateClient",
+      "id": 20
+    },
+    {
+      "time": 1700000004000,
+      "kind": "cpulimit",
+      "level": "warn",
+      "title": "Firmware limited the processor speed",
+      "source": "Microsoft-Windows-Kernel-Processor-Power",
+      "id": 37
+    },
+    {
+      "time": 1700000003500,
+      "kind": "memory",
+      "level": "warn",
+      "title": "Windows ran low on memory",
+      "detail": "Using most: example.exe (2.0 GB)",
+      "source": "Microsoft-Windows-Resource-Exhaustion-Detector",
+      "id": 2004
+    },
+    {
+      "time": 1700000003000,
+      "kind": "service",
+      "level": "warn",
+      "title": "A Windows service stopped unexpectedly",
+      "detail": "Example Service",
+      "source": "Service Control Manager",
+      "id": 7034
+    },
+    {
+      "time": 1700000002000,
+      "kind": "drive",
+      "level": "hot",
+      "title": "Drive has a bad block",
+      "detail": "Disk 0",
+      "source": "disk",
+      "id": 7
+    },
+    {
+      "time": 1700000001000,
+      "kind": "graphics",
+      "level": "warn",
+      "title": "Graphics driver stopped responding and recovered",
+      "detail": "nvlddmkm.sys",
+      "source": "Display",
+      "id": 4101
+    },
+    {
+      "time": 1700000000000,
+      "kind": "hardware",
+      "level": "hot",
+      "title": "Hardware error that was not corrected",
+      "detail": "PCI Express",
+      "source": "Microsoft-Windows-WHEA-Logger",
+      "id": 17
+    }
+  ],
+  "programs": [],
+  "powerEvents": [
+    {
+      "time": 1700000006000,
+      "action": "Unexpected shutdown",
+      "cause": "Power loss, a forced shutdown or a freeze",
+      "detail": "Recorded at the next start",
+      "level": "warn",
+      "source": "Microsoft-Windows-Kernel-Power",
+      "id": 41
+    }
+  ],
+  "failed": [],
+  "changes": []
+}

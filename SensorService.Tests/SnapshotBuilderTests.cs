@@ -17,7 +17,7 @@ public sealed class SnapshotBuilderTests
     sealed record Recording(HardwareData[] Hardware, int? EcCpuTemp, int? EcGpuTemp, int? EcCpuFan, int? EcGpuFan, int? PowerMode,
                             SensorInfo[] AcpiZones, BatteryPower? BatteryNow, int? ThrottleMask, float? CounterClockMHz);
 
-    static Snapshot Recorded()
+    internal static Snapshot Recorded()
     {
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, Converters = { new JsonStringEnumConverter() } };
         var r = JsonSerializer.Deserialize<Recording>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "loq-83jc.json")), options)!;
@@ -78,7 +78,7 @@ public sealed class SnapshotBuilderTests
 
     static readonly HardwareData Radeon = Part(HardwareType.GpuAmd, "Made-up Radeon", Sensor(SensorType.Temperature, "GPU Core", 55));
 
-    static Snapshot Build(HardwareData[] hardware, int? ecCpu = null, int? ecGpu = null, Func<float?>? clock = null,
+    internal static Snapshot Build(HardwareData[] hardware, int? ecCpu = null, int? ecGpu = null, Func<float?>? clock = null,
                           Func<BatteryPower?>? battery = null, int? throttle = null, MinMax? range = null) =>
         SnapshotBuilder.Build(new Readings(1, hardware, ecCpu, ecGpu, null, null, null, [],
             clock ?? (() => null), battery ?? (() => null), () => throttle, null), range ?? new MinMax());

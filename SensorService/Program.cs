@@ -11,12 +11,7 @@ using System.Text.Json.Serialization;
 const int Port = 47821;
 const int IntervalMs = 1000;
 
-var jsonOptions = new JsonSerializerOptions
-{
-    PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    Converters = { new FiniteFloatConverter(), new FiniteDoubleConverter() },
-};
+var jsonOptions = ServiceJson.Options;
 
 // One instance only: a second copy (for example a manual start while the scheduled task runs) exits quietly.
 using var singleInstance = new Mutex(true, @"Global\LOQMonitor.SensorService", out var firstInstance);

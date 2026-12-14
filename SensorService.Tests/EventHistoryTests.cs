@@ -231,7 +231,7 @@ public class EventHistoryTests
     }
 
     /// <summary>Fake source: rows are supplied per read name, with optional unreadable or throwing reads.</summary>
-    sealed class FakeSource : EventHistory.ISource
+    internal sealed class FakeSource : EventHistory.ISource
     {
         readonly Dictionary<string, List<EventHistory.Row>> _rows = new(StringComparer.Ordinal);
         readonly HashSet<string> _unreadable = new(StringComparer.Ordinal);
