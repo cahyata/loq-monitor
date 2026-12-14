@@ -247,3 +247,15 @@ test("createNotifier shows info toasts and deduplicated, dismissible error alert
     global.document = prevDoc;
   }
 });
+
+test("when writes a local date and time in the format the diagnosis panels use", () => {
+  const ms = new Date(2026, 11, 14, 10, 5).getTime();
+  assert.equal(Ui.when(ms), new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }));
+  assert.match(Ui.when(ms), /14 Dec, 10:05/);
+});
+
+test("times writes one time in the singular and every other count in the plural", () => {
+  assert.equal(Ui.times(1), "1 time");
+  assert.equal(Ui.times(0), "0 times");
+  assert.equal(Ui.times(3), "3 times");
+});

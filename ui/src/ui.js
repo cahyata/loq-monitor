@@ -21,6 +21,10 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
   const OLD_SERVICE = "No data. The sensor service that is running is older than this app. Update LOQ Monitor, or restart the service from the new install.";
   /** A length of time in seconds, as "45 s", "2 min 05 s" or "1 h 05 min". */
   const clock = (sec) => { const s = Math.round(sec), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + " h " + String(m).padStart(2, "0") + " min" : m ? m + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s"; };
+  /** A local date and time as "14 Dec, 10:05", used by the diagnosis panels. */
+  const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  /** A count of occurrences, as "1 time" or "3 times". */
+  const times = (n) => n + (n === 1 ? " time" : " times");
 
   /** Hours as a short phrase: "35 min", "1 h 05 min", or "--" when the value is not a number. */
   const hours = (h) => {
@@ -243,7 +247,7 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
     return { info, error, clear, activeCount: () => active.length };
   }
 
-  return { el, pressed, rate, bitRate, speed, threadLabel, bytes, moved, noAccess, OLD_SERVICE, clock, hours, money, sortRows, toggleSort, createSortHead, paintTable, errorText, createNotifier };
+  return { el, pressed, rate, bitRate, speed, threadLabel, bytes, moved, noAccess, OLD_SERVICE, clock, when, times, hours, money, sortRows, toggleSort, createSortHead, paintTable, errorText, createNotifier };
 })();
 
 if (typeof module !== "undefined") module.exports = Ui;   // for the tests, which run in Node
