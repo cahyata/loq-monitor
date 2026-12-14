@@ -5,7 +5,6 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
-using System.Text;
 
 /// <summary>
 /// Reads the Wi-Fi connection from the Windows WLAN API and measures ping to the default gateway
@@ -57,14 +56,14 @@ sealed class NetProbe : IOnDemand, IDisposable
         var candidates = NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
             .Select(n => (Nic: n, Props: n.GetIPProperties()))
-            .Select(x => (x.Nic, Gw: x.Props.GatewayAddresses.Select(g => g.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(IPAddress.Any)), x.Props))
-            .Where(x => x.Gw is not null)
-            .OrderBy(x => x.Nic.NetworkInterfaceType == NetworkInterfaceType.Ethernet ? 0 : 1)
+            .Select(x => new NetworkFacts.RouteCandidate(
+                x.Nic.Name,
+                x.Props.GatewayAddresses.Select(g => g.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(IPAddress.Any)),
+                x.Props.DnsAddresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork),
+                x.Nic.NetworkInterfaceType == NetworkInterfaceType.Ethernet))
             .ToList();
-        if (candidates.Count == 0) return (null, null, null);
-        var best = candidates[0];
-        var dns = best.Props.DnsAddresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
-        return (best.Nic.Name, best.Gw, dns);
+        var best = NetworkFacts.PickRoute(candidates);
+        return best is null ? (null, null, null) : (best.Adapter, best.Gateway, best.Dns);
     }
 
     static async Task<int?> Ping(IPAddress? ip)
@@ -90,13 +89,8 @@ sealed class NetProbe : IOnDemand, IDisposable
             while (q.Count > Keep) q.Dequeue();
             window = q.ToArray();
         }
-        var ok = window.Where(x => x >= 0).ToArray();
-        double jitter = 0;
-        for (var i = 1; i < ok.Length; i++) jitter += Math.Abs(ok[i] - ok[i - 1]);
-        return new PingInfo(ip.ToString(), rtt.Value >= 0 ? rtt.Value : null,
-            ok.Length > 0 ? (float)Math.Round(ok.Average(), 1) : null,
-            ok.Length > 1 ? (float)Math.Round(jitter / (ok.Length - 1), 1) : null,
-            (float)Math.Round(100.0 * (window.Length - ok.Length) / window.Length, 0));
+        var (last, avg, jitter, loss) = NetworkFacts.PingStats(window);
+        return new PingInfo(ip.ToString(), last, avg, jitter, loss);
     }
 
     public void Dispose() { lock (_gate) { _timer?.Dispose(); _timer = null; } }
@@ -112,11 +106,6 @@ static class Wifi
     [DllImport("wlanapi.dll")] static extern void WlanFreeMemory(IntPtr memory);
 
     const int CurrentConnection = 7, ChannelNumber = 8;
-
-    static string Standard(int phy) => phy switch
-    {
-        4 => "802.11a", 5 => "802.11b", 6 => "802.11g", 7 => "Wi-Fi 4 (802.11n)", 8 => "Wi-Fi 5 (802.11ac)", 10 => "Wi-Fi 6 (802.11ax)", 11 => "Wi-Fi 7 (802.11be)", _ => "Wi-Fi",
-    };
 
     public static WifiInfo? Read()
     {
@@ -152,21 +141,17 @@ static class Wifi
         try
         {
             // WLAN_CONNECTION_ATTRIBUTES: state (4), mode (4), profile name (512), then the association attributes at 520.
-            var ssidLen = Math.Min(32, Marshal.ReadInt32(data, 520));
-            var ssid = new byte[ssidLen];
-            Marshal.Copy(IntPtr.Add(data, 524), ssid, 0, ssidLen);
-            var phy = Marshal.ReadInt32(data, 568);
-            var signal = Marshal.ReadInt32(data, 576);
-            var rxKbps = Marshal.ReadInt32(data, 580);
-            var txKbps = Marshal.ReadInt32(data, 584);
+            var blob = new byte[588];
+            Marshal.Copy(data, blob, 0, blob.Length);
+            var connection = NetworkFacts.ParseConnection(blob);
 
             int? channel = null;
             if (WlanQueryInterface(handle, guid, ChannelNumber, IntPtr.Zero, out _, out var ch, out _) == 0)
             {
                 try { channel = Marshal.ReadInt32(ch); } finally { WlanFreeMemory(ch); }
             }
-            string? band = channel is >= 1 and <= 14 ? "2.4 GHz" : channel is >= 32 and <= 177 ? "5 GHz" : null;
-            return new WifiInfo(Encoding.UTF8.GetString(ssid), signal, rxKbps / 1000, txKbps / 1000, Standard(phy), channel, band);
+            return new WifiInfo(connection.Ssid, connection.SignalPct, connection.RxKbps / 1000, connection.TxKbps / 1000,
+                NetworkFacts.Standard(connection.Phy), channel, NetworkFacts.Band(channel));
         }
         finally { WlanFreeMemory(data); }
     }

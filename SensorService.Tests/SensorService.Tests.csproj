@@ -13,12 +13,16 @@
     <Compile Include="..\SensorService\ChangeHistory.cs" Link="Source\ChangeHistory.cs" />
     <Compile Include="..\SensorService\ClientSession.cs" Link="Source\ClientSession.cs" />
     <Compile Include="..\SensorService\FlightRecorder.cs" Link="Source\FlightRecorder.cs" />
+    <Compile Include="..\SensorService\FiniteConverters.cs" Link="Source\FiniteConverters.cs" />
+    <Compile Include="..\SensorService\FrameFacts.cs" Link="Source\FrameFacts.cs" />
+    <Compile Include="..\SensorService\NetworkFacts.cs" Link="Source\NetworkFacts.cs" />
     <Compile Include="..\SensorService\PowerHistory.cs" Link="Source\PowerHistory.cs" />
     <Compile Include="..\SensorService\ProgramRanking.cs" Link="Source\ProgramRanking.cs" />
     <Compile Include="..\SensorService\ProgramTraffic.cs" Link="Source\ProgramTraffic.cs" />
     <Compile Include="..\SensorService\RequestGate.cs" Link="Source\RequestGate.cs" />
     <Compile Include="..\SensorService\Snapshot.cs" Link="Source\Snapshot.cs" />
     <Compile Include="..\SensorService\SnapshotBuilder.cs" Link="Source\SnapshotBuilder.cs" />
+    <Compile Include="..\SensorService\SystemFacts.cs" Link="Source\SystemFacts.cs" />
     <Compile Include="..\SensorService\SystemProcesses.cs" Link="Source\SystemProcesses.cs" />
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

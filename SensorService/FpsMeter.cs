@@ -92,27 +92,24 @@ sealed class FpsMeter : IOnDemand, IDisposable
     {
         try
         {
-            int app = -1, pid = -1, ms = -1;
+            FrameFacts.FrameColumns? columns = null;
             string? line;
             while ((line = p.StandardOutput.ReadLine()) is not null)
             {
-                var f = line.TrimStart('﻿').Split(',');
-                if (app < 0)
+                var f = FrameFacts.SplitLine(line);
+                if (columns is null)
                 {
-                    app = Array.IndexOf(f, "Application");
-                    pid = Array.IndexOf(f, "ProcessID");
-                    ms = Array.IndexOf(f, "MsBetweenPresents");
-                    if (app < 0 || pid < 0 || ms < 0) { app = -1; continue; }   // not the header yet
+                    columns = FrameFacts.FindColumns(f);
+                    if (columns is null) continue;   // not the header yet
                     continue;
                 }
-                if (f.Length <= Math.Max(pid, ms)) continue;
-                if (!int.TryParse(f[pid], out var id)) continue;
-                if (!double.TryParse(f[ms], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var frameMs) || frameMs <= 0) continue;
+                var row = FrameFacts.ParseRow(f, columns);
+                if (row is null) continue;
                 var now = Environment.TickCount64;
                 lock (_frames)
                 {
-                    if (!_frames.TryGetValue(id, out var q)) _frames[id] = q = new Queue<(long, double)>();
-                    q.Enqueue((now, frameMs));
+                    if (!_frames.TryGetValue(row.Pid, out var q)) _frames[row.Pid] = q = new Queue<(long, double)>();
+                    q.Enqueue((now, row.Ms));
                     while (q.Count > 0 && now - q.Peek().At > KeepMs) q.Dequeue();
                 }
             }
@@ -132,21 +129,13 @@ sealed class FpsMeter : IOnDemand, IDisposable
             if (!_frames.TryGetValue(fg, out var q) || q.Count == 0) return null;
             all = q.ToArray();
         }
-        var now = Environment.TickCount64;
-        if (now - all[^1].At > StaleMs) return null;
-
-        var recent = all.Where(x => now - x.At <= WindowMs).Select(x => x.Ms).ToArray();
-        if (recent.Length == 0) return null;
-        var avg = recent.Average();
-
-        // 1% low: the average frame time of the slowest 1% of frames in the kept history.
-        var sorted = all.Select(x => x.Ms).OrderByDescending(x => x).ToArray();
-        var worst = Math.Max(1, sorted.Length / 100);
-        var low = sorted.Take(worst).Average();
+        var stats = FrameFacts.Compute(all.Select(x => new FrameFacts.FramePoint(x.At, x.Ms)).ToArray(),
+            Environment.TickCount64, WindowMs, StaleMs);
+        if (stats is null) return null;
 
         string? name = null;
         try { name = Process.GetProcessById(fg).ProcessName; } catch { }
-        return new FpsInfo(name, (float)Math.Round(1000 / avg, 1), (float)Math.Round(avg, 1), (float)Math.Round(1000 / low, 1));
+        return new FpsInfo(name, stats.Fps, stats.FrameMs, stats.Low1Fps);
     }
 
     public void Dispose() { lock (_gate) { _demand = 0; Stop(); } if (_job != IntPtr.Zero) CloseHandle(_job); }
