@@ -115,11 +115,8 @@ if (typeof document !== "undefined") (() => {
   let lastTs = 0, drawn = null;
 
   const { when, times } = Ui;
-  function line(cls, cells) {
-    const r = el("div", "sysrow " + cls); r.setAttribute("role", "row");
-    cells.forEach((c) => { const x = el("span"); x.append(c); x.setAttribute("role", "cell"); r.append(x); });
-    return r;
-  }
+  /** A row whose cells each hold a text or an element, such as a button. */
+  const line = (cls, cells) => Ui.row("sysrow " + cls, cells.map((c) => { const x = el("span"); x.append(c); return x; }));
   function copyButton(text, label) {
     const btn = el("button", "act diag-copy", "COPY");
     btn.type = "button";

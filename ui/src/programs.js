@@ -58,18 +58,7 @@ const Programs = (() => {
   }
 
   /** Sorts a copy of the rows by `key` ("name" or a value column), `dir` "asc" or "desc". Nulls always sort last; ties go by name. */
-  function sortRows(rows, key, dir) {
-    const sign = dir === "asc" ? 1 : -1;
-    const byName = (a, b) => a.name.localeCompare(b.name);
-    return [...rows].sort((a, b) => {
-      if (key === "name") return sign * byName(a, b);
-      const x = a[key], y = b[key];
-      if (x == null && y == null) return byName(a, b);
-      if (x == null) return 1;
-      if (y == null) return -1;
-      return x !== y ? sign * (x - y) : byName(a, b);
-    });
-  }
+  const sortRows = (rows, key, dir) => U.sortRows(rows, { key, tie: (a, b) => a.name.localeCompare(b.name) }, dir);
 
   /** The rows whose name contains `text`, ignoring case and the spaces around it. Empty text keeps every row. */
   function filterRows(rows, text) {
@@ -125,10 +114,11 @@ if (typeof document !== "undefined") (() => {
   const { FORMATS, view } = Programs;
 
   // Sorting starts on CPU, highest first, and the choice is remembered.
-  const COLUMNS = [["name", "NAME"], ["cpu", "CPU"], ["memMB", "MEMORY"], ["gpu", "GPU"], ["disk", "DISK"], ["net", "NETWORK"]];
-  let sortKey = store.get("prgsort", "cpu"), sortDir = store.get("prgdir", "desc");
-  if (!COLUMNS.some(([k]) => k === sortKey)) sortKey = "cpu";
-  if (sortDir !== "asc" && sortDir !== "desc") sortDir = "desc";
+  const COLUMNS = [["name", "NAME"], ["cpu", "CPU"], ["memMB", "MEMORY"], ["gpu", "GPU"], ["disk", "DISK"], ["net", "NETWORK"]]
+    .map(([key, label]) => ({ key, label, numeric: key !== "name", cls: key === "name" ? "pcell" : "pcell num" }));
+  const sort = { key: store.get("prgsort", "cpu"), dir: store.get("prgdir", "desc") };
+  if (!COLUMNS.some((c) => c.key === sort.key)) sort.key = "cpu";
+  if (sort.dir !== "asc" && sort.dir !== "desc") sort.dir = "desc";
   let filterText = "";
 
   const { el } = Ui;
@@ -136,57 +126,28 @@ if (typeof document !== "undefined") (() => {
   const NOT_MEASURED = "Windows did not allow measuring this";
 
   /* ---- the table: the header is built once; the body is replaced every 3 s ---- */
-  const table = $("progTable"), headRow = el("div", "sysrow procrow head"), body = el("div", "progbody");
+  const table = $("progTable"), body = el("div", "progbody");
+  const head = Ui.createSortHead("sysrow procrow", COLUMNS, sort, () => {
+    store.set("prgsort", sort.key); store.set("prgdir", sort.dir);
+    paint();
+  });
   table.setAttribute("role", "table");
   table.setAttribute("aria-label", "Programs by resource use");
-  headRow.setAttribute("role", "row");
-  const headCells = {};
-  for (const [key, label] of COLUMNS) {
-    const cell = el("span", key === "name" ? "pcell" : "pcell num");
-    cell.setAttribute("role", "columnheader");
-    const button = el("button");
-    button.type = "button";
-    button.dataset.k = key;
-    button.onclick = () => {
-      if (key === sortKey) sortDir = sortDir === "asc" ? "desc" : "asc";
-      else { sortKey = key; sortDir = key === "name" ? "asc" : "desc"; }
-      store.set("prgsort", sortKey); store.set("prgdir", sortDir);
-      paint();
-    };
-    cell.append(button);
-    headCells[key] = { cell, button, label };
-    headRow.append(cell);
-  }
   body.setAttribute("role", "rowgroup");
-  table.replaceChildren(headRow, body);
-
-  /** Shows the sort arrow and aria-sort on the column that the table is sorted by. */
-  function paintHead() {
-    for (const [key] of COLUMNS) {
-      const { cell, button, label } = headCells[key];
-      const on = key === sortKey;
-      cell.setAttribute("aria-sort", on ? (sortDir === "asc" ? "ascending" : "descending") : "none");
-      button.textContent = label + (on ? (sortDir === "asc" ? " ▲" : " ▼") : "");
-    }
-  }
+  table.replaceChildren(head.row, body);
 
   /** One program as a row. A missing value shows a dash that says what it means. */
   function rowEl(r, complete) {
-    const row = el("div", "sysrow procrow");
-    row.setAttribute("role", "row");
     const name = el("span", "pname", r.name + (r.count > 1 ? "  ×" + r.count : ""));
-    name.setAttribute("role", "cell");
     name.title = r.count > 1 ? r.name + " runs " + r.count + " processes. The numbers are added together." : r.name;
     const cells = [name];
-    for (const [key] of COLUMNS.slice(1)) {
+    for (const { key } of COLUMNS.slice(1)) {
       const v = r[key];
       const c = el("span", "num", v == null ? "-" : FORMATS[key].fmt(v));
-      c.setAttribute("role", "cell");
       if (v == null) c.title = complete ? NOT_MEASURED : NOT_IN_TOP;
       cells.push(c);
     }
-    row.append(...cells);
-    return row;
+    return Ui.row("sysrow procrow", cells);
   }
 
   /** Puts messages above the table. They are plain lines, so they are set with textContent. */
@@ -195,10 +156,9 @@ if (typeof document !== "undefined") (() => {
   }
 
   function paint(s = last) {
-    if (!s) { paintHead(); return; }
+    if (!s) return;
     last = s;
-    paintHead();
-    const v = view(s.processes, { filterText, sortKey, sortDir, overdue: Link.overdue("procs"), kept });
+    const v = view(s.processes, { filterText, sortKey: sort.key, sortDir: sort.dir, overdue: Link.overdue("procs"), kept });
     $("progNote").textContent = v.note;
     table.hidden = !v.showTable;
     showMessages(v.messages);
@@ -217,7 +177,6 @@ if (typeof document !== "undefined") (() => {
   /* ---- search: only the body repaints, so the input keeps its focus ---- */
   $("progFilter").addEventListener("input", (e) => { filterText = e.target.value; if (last) paint(last); });
 
-  paintHead();
   Pages.add("programs", {
     show() { active = true; syncRequests(); paint(); },
     hide() { active = false; syncRequests(); },

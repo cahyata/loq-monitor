@@ -328,11 +328,7 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
     ["CPU POWER", (s) => watt(s.cpuPower)], ["GPU POWER", (s) => watt(s.gpuPower)], ["MODE", (s) => modeLabel(s.mode)],
   ];
 
-  function row(cls, role, cells) {
-    const r = el("div", "sysrow" + cls); r.setAttribute("role", "row"); r.style.setProperty("--cols", String(cells.length));
-    for (const text of cells) { const x = el("span", null, text); x.setAttribute("role", role); r.append(x); }
-    return r;
-  }
+  const row = (cls, role, cells) => Ui.row("sysrow" + cls, cells, { role, cols: true });
   function readings(record) {
     const table = el("div", "systable"); table.setAttribute("role", "table"); table.setAttribute("aria-label", "Readings before it");
     table.append(row(" head", "columnheader", COLUMNS.map(([name]) => name)),

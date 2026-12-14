@@ -60,11 +60,7 @@
     if (!button.hidden) button.textContent = all ? "SHOW FEWER PROGRAMS" : `SHOW ALL ${count} PROGRAMS`;
   }
 
-  function row(cells, head) {
-    const r = el("div", "sysrow" + (head ? " head" : "")); r.setAttribute("role", "row"); r.style.setProperty("--cols", String(cells.length));
-    cells.forEach((c) => { const x = el("span", null, c); x.setAttribute("role", head ? "columnheader" : "cell"); r.append(x); });
-    return r;
-  }
+  const row = (cells, head) => Ui.row("sysrow" + (head ? " head" : ""), cells, { role: head ? "columnheader" : "cell", cols: true });
   const sortWith = (list, cols, state) => {
     const col = cols.find((c) => c.key === state.key);
     return col ? sortRows(list, col, state.dir) : list;
@@ -168,11 +164,7 @@
         plHead = createSortHead("sysrow modes", plCols, plSort, () => { if (last) paintLimitsCard(last); });
       }
       [...plHead.row.children].forEach((sp, i) => sp.classList.toggle("now", i > 0 && modes[i - 1] && mode === i));
-      const plRow = (cells) => {
-        const x = el("div", "sysrow modes"); x.setAttribute("role", "row");
-        cells.forEach((c, i) => { const sp = el("span", i && modes[i - 1] && mode === i ? "now" : null, c); sp.setAttribute("role", "cell"); x.append(sp); });
-        return x;
-      };
+      const plRow = (cells) => Ui.row("sysrow modes", cells.map((c, i) => el("span", i && modes[i - 1] && mode === i ? "now" : null, c)));
       const items = [
         ["CPU sustained", "cpuSustainedW"], ["CPU short boost", "cpuShortW"], ["CPU peak", "cpuPeakW"],
         ["GPU base", "gpuBaseW"], ["GPU boost", "gpuBoostW"],
@@ -313,11 +305,7 @@
       wifi.replaceChildren(el("dt", null, "Wi-Fi"), el("dd", null, "Not connected by Wi-Fi."));
     }
 
-    const netRow = (cells) => {
-      const x = el("div", "sysrow net"); x.setAttribute("role", "row"); x.style.setProperty("--cols", String(cells.length));
-      cells.forEach((c) => { const sp = el("span", null, c); sp.setAttribute("role", "cell"); x.append(sp); });
-      return x;
-    };
+    const netRow = (cells) => Ui.row("sysrow net", cells, { cols: true });
     const ms = (x) => (x == null ? "--" : x < 1 ? "<1 ms" : (Number.isInteger(x) ? x : x.toFixed(1)) + " ms");
     const items = [];
     if (n.gateway) items.push({ label: "Router" + (netMask ? "" : " " + (n.gateway.ip ?? "")), p: n.gateway });
@@ -437,11 +425,7 @@
     ];
     const table = el("div", "drvtable"); table.setAttribute("role", "table"); table.setAttribute("aria-label", "Drive health");
     table.style.setProperty("--drives", String(list.length));
-    const line = (cls, cells) => {
-      const r = el("div", "drvrow " + cls); r.setAttribute("role", "row");
-      cells.forEach(([role, node]) => { node.setAttribute("role", role); r.append(node); });
-      table.append(r);
-    };
+    const line = (cls, cells) => table.append(Ui.row("drvrow " + cls, cells.map(([role, node]) => { node.setAttribute("role", role); return node; })));
     line("head", [["columnheader", el("span")], ...list.map((d) => ["columnheader", driveHead(d)])]);
     for (const [title, readings] of groups) {
       const known = readings.map(([label, of]) => [label, list.map(of)]).filter(([, values]) => values.some((v) => v != null));

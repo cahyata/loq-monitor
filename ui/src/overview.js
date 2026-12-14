@@ -232,13 +232,6 @@ function draw(s) {
   }));
 }
 
-/** One row of the drive table. Its meter shows how full the drive is. */
-function diskCells(row, role, cells) {
-  row.setAttribute("role", "row");
-  cells.forEach((c) => c.setAttribute("role", role));
-  row.append(...cells);
-  return row;
-}
 const DISK_COLS = [
   { key: "name", label: "DRIVE", value: (d) => d.name },
   { key: "fill", label: "USED", numeric: true, value: (d) => d.fill },
@@ -258,7 +251,8 @@ function diskRow(d) {
   const n = el("span", "n", d.name.replace(/\s*(SSD|\d+GB)\s*/g, " ").trim()); n.title = d.name;
   const us = Rules.driveFill(d.fill);
   const pct = (v) => (v == null ? "--" : fmt(v) + "%");
-  const row = diskCells(el("div", "disk", ""), "cell", [n,
+  /* One row of the drive table. Its meter shows how full the drive is. */
+  const row = Ui.row("disk", [n,
     el("b", level(us), pct(d.fill)),
     el("b", level(Rules.driveLife(d.life)), pct(d.life)),
     el("b", level(Rules.driveTemp(d.temp, d.tempWarn)), tdeg(d.temp)),

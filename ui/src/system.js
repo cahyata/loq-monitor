@@ -120,11 +120,7 @@
     const wrap = el("div", "systable" + (named ? " named" : "")); wrap.setAttribute("role", "table");
     const sort = tableSorts[t.id] ??= { key: null, dir: "asc" };
     const cols = t.cols.map((c, idx) => ({ ...c, value: (r) => r.values[idx] }));
-    const row = (cells) => {
-      const r = el("div", "sysrow"); r.setAttribute("role", "row"); r.style.setProperty("--cols", String(cells.length));
-      cells.forEach((c) => { const x = el("span", null, dash(c)); x.setAttribute("role", "cell"); x.title = dash(c); r.append(x); });
-      return r;
-    };
+    const row = (cells) => Ui.row("sysrow", cells.map((c) => { const x = el("span", null, dash(c)); x.title = dash(c); return x; }), { cols: true });
     const paint = () => {
       if (!t.rows.length) { wrap.replaceChildren(head.row, el("p", "note", "Nothing reported.")); return; }
       const col = cols.find((c) => c.key === sort.key);

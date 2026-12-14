@@ -259,3 +259,20 @@ test("times writes one time in the singular and every other count in the plural"
   assert.equal(Ui.times(0), "0 times");
   assert.equal(Ui.times(3), "3 times");
 });
+
+test("row gives every cell its role and keeps an element as the cell", () => {
+  const node = () => ({ attrs: {}, children: [], style: { setProperty(k, v) { this[k] = v; } },
+    setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k] ?? null; }, append(c) { this.children.push(c); } });
+  const prevDoc = global.document;
+  global.document = { createElement: node };
+  try {
+    const own = node();
+    own.setAttribute("role", "rowheader");
+    const r = Ui.row("sysrow", ["a", own], { cols: true });
+    assert.equal(r.attrs.role, "row");
+    assert.equal(r.style["--cols"], "2");
+    assert.deepEqual(r.children.map((c) => c.attrs.role), ["cell", "rowheader"]);
+    assert.equal(r.children[0].textContent, "a");
+    assert.equal(r.children[1], own);
+  } finally { global.document = prevDoc; }
+});

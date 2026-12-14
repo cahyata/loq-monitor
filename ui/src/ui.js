@@ -72,6 +72,20 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
     return state;
   }
 
+  /** One row of a table drawn with elements. A cell given as text becomes a span with that text; an element is the
+      cell itself. Every cell gets `role` unless it has one already. `cols` tells the style sheet how many columns. */
+  function row(cls, cells, { role = "cell", cols = false } = {}) {
+    const out = el("div", cls);
+    out.setAttribute("role", "row");
+    if (cols) out.style.setProperty("--cols", String(cells.length));
+    for (const content of cells) {
+      const cell = content !== null && typeof content === "object" ? content : el("span", null, content);
+      if (!cell.getAttribute("role")) cell.setAttribute("role", role);
+      out.append(cell);
+    }
+    return out;
+  }
+
   /** Builds a table header row once whose column buttons update `state` and keep keyboard focus across redraws. */
   function createSortHead(cls, columns, state, onSort) {
     const row = el("div", cls + " head");
@@ -247,7 +261,7 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
     return { info, error, clear, activeCount: () => active.length };
   }
 
-  return { el, pressed, rate, bitRate, speed, threadLabel, bytes, moved, noAccess, OLD_SERVICE, clock, when, times, hours, money, sortRows, toggleSort, createSortHead, paintTable, errorText, createNotifier };
+  return { el, pressed, rate, bitRate, speed, threadLabel, bytes, moved, noAccess, OLD_SERVICE, clock, when, times, hours, money, sortRows, toggleSort, createSortHead, paintTable, row, errorText, createNotifier };
 })();
 
 if (typeof module !== "undefined") module.exports = Ui;   // for the tests, which run in Node

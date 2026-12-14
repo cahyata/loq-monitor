@@ -88,16 +88,11 @@ const TimelinePanel = typeof document === "undefined" ? null : (() => {
   let all = false, latest = null, drawn = "";
 
   const { when } = Ui;
-  const head = el("div", "sysrow timerow head"); head.setAttribute("role", "row");
-  for (const name of ["LAST", "KIND", "WHAT", "DETAIL"]) { const c = el("span", null, name); c.setAttribute("role", "columnheader"); head.append(c); }
+  const head = Ui.row("sysrow timerow head", ["LAST", "KIND", "WHAT", "DETAIL"], { role: "columnheader" });
 
   function line(r) {
-    const row = el("div", "sysrow timerow"); row.setAttribute("role", "row");
     const what = el("span", r.level, r.title + (r.count > 1 ? " (x" + r.count + ")" : ""));
-    for (const cell of [el("span", null, when(r.time)), el("span", null, TYPES[r.type]), what, el("span", null, r.detail ?? "")]) {
-      cell.setAttribute("role", "cell"); row.append(cell);
-    }
-    return row;
+    return Ui.row("sysrow timerow", [when(r.time), TYPES[r.type], what, r.detail ?? ""]);
   }
 
   function paint(state) {
