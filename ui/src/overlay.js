@@ -61,9 +61,10 @@ function fit() {
 }
 function paint() { cfg = OvMetrics.load(); OvMetrics.draw(box, last, cfg); fit(); syncFps(); }   // settings are re-read each time, so edits in the app show up at once
 
-// The app edits the settings; both windows share localStorage, and the app also sends an event.
-addEventListener("storage", (e) => { if (e.key === "overlay" || e.key?.startsWith("cfg.") || e.key === "unit") { cfg = OvMetrics.load(); paint(); } });
-commands.on.overlayConfig((e) => { cfg = { ...OvMetrics.DEFAULTS, ...e.payload }; paint(); })
+// The app edits the settings; both windows share localStorage, and the app also sends an event. Either one only says
+// "paint again": paint() reads the settings from storage.
+addEventListener("storage", (e) => { if (e.key === "overlay" || e.key?.startsWith("cfg.") || e.key === "unit") paint(); });
+commands.on.overlayConfig(() => paint())
   ?.catch((e) => reportOverlayError("Could not listen for overlay settings", e, { key: "ov-cfg-listen" }));
 
 /* Frame rate needs the service to run PresentMon, which only happens on request. It is needed while the

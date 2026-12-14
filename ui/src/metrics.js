@@ -3,27 +3,34 @@
 // Copyright (c) 2026 cahyata
 "use strict";
 /* The list of readings the game overlay can show, and the function that draws them. Both the
-   Overlay tab (live preview) and overlay.html use it, so they always look the same. It reads the
-   user's unit and temperature limits straight from localStorage, which both windows share. */
+   Overlay tab (live preview) and overlay.html use it, so they always look the same. The unit and the
+   temperature limits come from prefs.js, read again at each draw because both windows share localStorage.
+   The catalog, the settings and their parsing need no page. Tests: ui/test/metrics.test.js. */
 
 const OvMetrics = (() => {
+  const R = typeof Rules !== "undefined" ? Rules : require("./rules.js");
+  const U = typeof Ui !== "undefined" ? Ui : require("./ui.js");
+  const makePrefs = typeof createPrefs !== "undefined" ? createPrefs : require("./prefs.js").createPrefs;
   let onError = null;
   const setErrorHandler = (fn) => { onError = typeof fn === "function" ? fn : null; };
   const get = (k, d) => {
     try { const v = localStorage.getItem(k); return v === null ? d : v; }
     catch (e) { onError?.("Could not read overlay preferences", e, { key: "ov-read:" + k, level: "warn" }); return d; }
   };
-  const num = (k, d) => { const v = parseFloat(get(k, "")); return Number.isFinite(v) ? v : d; };
-  const prefs = () => ({ unit: get("unit", "C") === "F" ? "F" : "C", warn: num("cfg.warn", Rules.LIMITS.warn), hot: num("cfg.hot", Rules.LIMITS.hot), spot: num("cfg.spot", Rules.LIMITS.spot) });
+  /** The unit and the Limits as the user has them now. */
+  function prefs() {
+    const p = makePrefs({ storage: { getItem: (k) => localStorage.getItem(k), setItem: () => {} }, onError: (_op, k, e) => onError?.("Could not read overlay preferences", e, { key: "ov-read:" + k, level: "warn" }) });
+    return { unit: p.unit(), ...p.limits() };
+  }
 
   const f = (v, d = 0) => (v == null ? "--" : Number(v).toFixed(d));
-  const pct = (v) => ({ text: f(v) + "%", state: v == null ? "" : Rules.capacity(v) });
+  const pct = (v) => ({ text: f(v) + "%", state: v == null ? "" : R.capacity(v) });
   const plain = (v, d, unit) => ({ text: v == null ? "--" : Number(v).toFixed(d) + unit, state: "" });
-  const temp = (p, c, state = Rules.temp(c, p)) => ({ text: c == null ? "--" : (p.unit === "F" ? (c * 9) / 5 + 32 : c).toFixed(0) + "°", state });
+  const temp = (p, c, state = R.temp(c, p)) => ({ text: c == null ? "--" : (p.unit === "F" ? (c * 9) / 5 + 32 : c).toFixed(0) + "°", state });
   /** The hottest drive's temperature, colored by the drive that is worst off (a drive may have a lower limit of its own). */
   const driveTemps = (p, s) => {
-    const list = Rules.drives(s).filter((d) => d.temp != null);
-    const levels = list.map((d) => Rules.driveTemp(d.temp, d.tempWarn));
+    const list = R.drives(s).filter((d) => d.temp != null);
+    const levels = list.map((d) => R.driveTemp(d.temp, d.tempWarn));
     return temp(p, list.length ? Math.max(...list.map((d) => d.temp)) : null, ["hot", "warn", "ok"].find((l) => levels.includes(l)) ?? "");
   };
 
@@ -36,7 +43,7 @@ const OvMetrics = (() => {
     ["cpuFan", "CPU", "Fan speed", "CPU FAN", (s) => plain(s.cpu.fanRpm, 0, " rpm")],
 
     ["gpuTemp", "GPU", "Temperature", "GPU TEMP", (s, p) => temp(p, s.gpu.tempC)],
-    ["gpuHot", "GPU", "Hotspot temperature", "GPU HOT", (s, p) => temp(p, s.gpu.hotspotC, Rules.hotspot(s.gpu.hotspotC, p))],
+    ["gpuHot", "GPU", "Hotspot temperature", "GPU HOT", (s, p) => temp(p, s.gpu.hotspotC, R.hotspot(s.gpu.hotspotC, p))],
     ["gpuLoad", "GPU", "Load", "GPU LOAD", (s) => ({ text: f(s.gpu.load) + "%", state: "" })],
     ["gpuPower", "GPU", "Power", "GPU PWR", (s) => plain(s.gpu.powerW, 0, " W")],
     ["gpuClock", "GPU", "Core clock", "GPU CLK", (s) => plain(s.gpu.coreClockMHz, 0, " MHz")],
@@ -52,11 +59,11 @@ const OvMetrics = (() => {
     ["ramPct", "Memory", "RAM used (percent)", "RAM", (s) => pct(s.ram.loadPct)],
     ["ssdTemp", "Memory", "Hottest SSD temperature", "SSD TEMP", (s, p) => driveTemps(p, s)],
 
-    ["battery", "System", "Battery level", "BAT", (s) => ({ text: s.battery ? f(s.battery.levelPct) + "%" : "--", state: Rules.battery(s.battery?.levelPct) })],
+    ["battery", "System", "Battery level", "BAT", (s) => ({ text: s.battery ? f(s.battery.levelPct) + "%" : "--", state: R.battery(s.battery?.levelPct) })],
     ["batteryRate", "System", "Battery power", "BAT PWR", (s) => ({ text: s.battery?.rateW == null ? "--" : (s.battery.rateW > 0 ? "+" : "") + s.battery.rateW.toFixed(0) + " W", state: "" })],
-    ["powerMode", "System", "Power mode", "MODE", (s) => ({ text: Rules.powerMode(s.powerMode) ?? "--", state: "" })],
-    ["netDown", "System", "Network download", "DOWN", (s) => ({ text: Ui.rate(Rules.netRates(s).down), state: "" })],
-    ["netUp", "System", "Network upload", "UP", (s) => ({ text: Ui.rate(Rules.netRates(s).up), state: "" })],
+    ["powerMode", "System", "Power mode", "MODE", (s) => ({ text: R.powerMode(s.powerMode) ?? "--", state: "" })],
+    ["netDown", "System", "Network download", "DOWN", (s) => ({ text: U.rate(R.netRates(s).down), state: "" })],
+    ["netUp", "System", "Network upload", "UP", (s) => ({ text: U.rate(R.netRates(s).up), state: "" })],
     ["fps", "Game", "Frame rate", "FPS", (s) => ({ text: s.fps?.fps == null ? "--" : s.fps.fps.toFixed(0), state: "" })],
     ["frameTime", "Game", "Frame time", "FRAME", (s) => plain(s.fps?.frameMs, 1, " ms")],
     ["fpsLow", "Game", "1% low frame rate", "1% LOW", (s) => ({ text: s.fps?.low1Fps == null ? "--" : s.fps.low1Fps.toFixed(0), state: "" })],
@@ -96,12 +103,18 @@ const OvMetrics = (() => {
     full: ["cpuTemp", "cpuLoad", "cpuClock", "cpuPower", "gpuTemp", "gpuHot", "gpuLoad", "gpuPower", "gpuClock", "gpuMem", "vramUsed", "ramUsed", "ssdTemp", "battery", "powerMode", "clock"],
   };
 
+  /** The overlay settings from their saved text; a setting that is not there has its default. Throws on text that
+      is not JSON. */
+  function parse(text) {
+    const saved = JSON.parse(text);
+    // Older settings had one distance for both axes.
+    if (saved.margin != null) { saved.marginX ??= saved.margin; saved.marginY ??= saved.margin; }
+    return { ...DEFAULTS, ...saved };
+  }
+
   function load() {
     try {
-      const saved = JSON.parse(get("overlay", "{}"));
-      // Older settings had one distance for both axes.
-      if (saved.margin != null) { saved.marginX ??= saved.margin; saved.marginY ??= saved.margin; }
-      return { ...DEFAULTS, ...saved };
+      return parse(get("overlay", "{}"));
     } catch (e) {
       onError?.("Saved overlay settings were unreadable and reset to defaults", e, { key: "ov-parse", level: "warn" });
       return { ...DEFAULTS };
@@ -134,5 +147,7 @@ const OvMetrics = (() => {
     el.replaceChildren(...rows);
   }
 
-  return { LIST, BY_ID, GROUPS, DEFAULTS, PRESETS, load, draw, needsFps, setErrorHandler };
+  return { LIST, BY_ID, GROUPS, DEFAULTS, PRESETS, parse, load, draw, needsFps, setErrorHandler };
 })();
+
+if (typeof module !== "undefined") module.exports = OvMetrics;   // for the tests, which run in Node
