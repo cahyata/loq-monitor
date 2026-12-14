@@ -116,6 +116,11 @@ setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("en-G
 /* ---------- tray tooltip and critical-temperature alerts ---------- */
 // Outside Tauri (plain browser) there is no invoke, and both features do nothing.
 const invoke = window.__TAURI__?.core?.invoke;
+const commands = createCommands({
+  invoke,
+  listen: (name, fn) => window.__TAURI__?.event?.listen(name, fn),
+  emit: (name, payload) => window.__TAURI__?.event?.emit(name, payload),
+});
 const ALERT_COOLDOWN_MS = 600_000;   // minimum gap between two notifications for one sensor
 const ALERT_REARM_DELTA = 5;         // °C below the limit before the sensor can alert again
 const alerts = Heat.alerts({ holdMs: () => CFG.hold * 1000, cooldownMs: ALERT_COOLDOWN_MS, rearmDelta: ALERT_REARM_DELTA });
@@ -136,12 +141,12 @@ function trayUpdate(s) {
   const tip = `LOQ Monitor\nCPU ${tdeg(s.cpu.tempC)}   GPU ${tdeg(s.gpu.tempC)}`;
   if (tip !== lastTip) {
     lastTip = tip;
-    invoke("set_tooltip", { text: tip }).catch((e) => notifyError("Could not update tray tooltip", e, { key: "tray-tooltip", level: "warn", dedupeMs: 60_000 }));
+    commands.setTooltip(tip).catch((e) => notifyError("Could not update tray tooltip", e, { key: "tray-tooltip", level: "warn", dedupeMs: 60_000 }));
   }
   if (store.get("alerts", "on") !== "on") return;
   const now = Date.now(), readings = Rules.heatReadings(s, CFG);
   for (const r of alerts.update(readings, now)) {
-    invoke("notify", { title: "LOQ Monitor: " + r.label + " is hot", body: `${r.label} reached ${tdeg(r.value)}` })
+    commands.notify("LOQ Monitor: " + r.label + " is hot", `${r.label} reached ${tdeg(r.value)}`)
       .catch((e) => notifyError("Could not show desktop notification", e, { key: "desktop-notify", dedupeMs: 60_000 }));
   }
 }
@@ -274,17 +279,17 @@ $("btnRetry").onclick = () => { $("offlineMsg").textContent = "Trying now…"; L
 $("btnStart").onclick = () => {
   if (!invoke) { $("offlineMsg").textContent = "Starting the service needs the desktop app."; return; }
   $("offlineMsg").textContent = "Starting the service…";
-  invoke("start_service").then(() => { $("offlineMsg").textContent = "Service started. Reconnecting…"; setTimeout(() => $("btnRetry").click(), 2500); })
+  commands.startService().then(() => { $("offlineMsg").textContent = "Service started. Reconnecting…"; setTimeout(() => $("btnRetry").click(), 2500); })
     .catch((e) => {
       $("offlineMsg").textContent = "Could not start it: " + Ui.errorText(e);
       notifyError("Could not start the sensor service", e, { dedupeMs: 0 });
     });
 };
 
-window.__TAURI__?.event?.listen("app-error", (e) => {
+commands.on.appError((e) => {
   notifyError("Application error", e.payload, { dedupeMs: 5000 });
 })?.catch((e) => notifyError("Could not listen for application errors", e, { key: "listen-app-error", level: "warn" }));
-window.__TAURI__?.event?.listen("overlay-error", (e) => {
+commands.on.overlayError((e) => {
   notifyError("Game overlay error", e.payload, { dedupeMs: 10_000 });
 })?.catch((e) => notifyError("Could not listen for overlay errors", e, { key: "listen-overlay-error", level: "warn" }));
 
@@ -367,7 +372,7 @@ addEventListener("contextmenu", (e) => { if (!e.target.closest?.('input[type="te
 const App = Object.freeze({
   $, CFG, store, conv, unconv, deg, tf, tdeg,
   get unit() { return unit; },
-  invoke, notifyError, toast, Link, Pages, modeLabel, confirmTwice,
+  invoke, commands, notifyError, toast, Link, Pages, modeLabel, confirmTwice,
   get openSettings() { return openSettings; },
   fmt, tempClass, css, prefs, setUnit, applyUnit, showTheme, cycleTheme, themePref, applyPrefs,
   getKeysOn, setKeysOn, Pins, redraw,

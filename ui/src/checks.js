@@ -5,7 +5,7 @@
 /* One button for each diagnosis tool of Windows. The app runs them (src-tauri/src/checks.rs), not the
    sensor service. CheckResults (checkresults.js) reads a clear pass or problem from the answer; only that
    verdict is kept, and `Checks.results()` hands the last ones to the findings and the report. A finished run
-   raises a desktop notification, unless those are off in Settings. Uses App: $, store, invoke and notifyError. */
+   raises a desktop notification, unless those are off in Settings. Uses App: $, store, commands and notifyError. */
 
 /** The checks in the order they show. `id` must match one in checks.rs. Tested in ui/test/checks.test.js. */
 const Checks = (() => {
@@ -41,7 +41,7 @@ if (typeof module !== "undefined") module.exports = Checks;
 
 if (typeof document !== "undefined") (() => {
   const { el } = Ui;
-  const { $, store, invoke, notifyError } = App;
+  const { $, store, commands, notifyError } = App;
   const buttons = [];
   const time = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -73,7 +73,7 @@ if (typeof document !== "undefined") (() => {
   /** Some checks take minutes, so the person is usually in another window when one ends. */
   function tell(message) {
     if (!message || store.get("alerts", "on") !== "on") return;
-    invoke("notify", message).catch((e) => notifyError("Could not show desktop notification", e, { key: "desktop-notify", dedupeMs: 60_000 }));
+    commands.notify(message.title, message.body)?.catch((e) => notifyError("Could not show desktop notification", e, { key: "desktop-notify", dedupeMs: 60_000 }));
   }
 
   /** The box with the output of a check, and a button that copies it. */
@@ -109,7 +109,7 @@ if (typeof document !== "undefined") (() => {
     status.textContent = check.admin ? "Say yes when Windows asks for permission, then wait." : "Please wait.";
     output.box.hidden = true;
     try {
-      const answer = await invoke("run_check", { id: check.id });
+      const answer = await commands.runCheck(check.id);
       const long = answer.includes("\n");
       status.textContent = "Finished at " + time() + (long ? "." : ": " + answer);
       output.text.textContent = long ? answer : "";
@@ -136,7 +136,7 @@ if (typeof document !== "undefined") (() => {
     text.append(el("b", null, check.name), el("small", null, check.what));
     const button = el("button", "act", "RUN");
     button.type = "button";
-    button.disabled = !invoke;
+    button.disabled = !commands.available;
     button.setAttribute("aria-label", "Run " + check.name);
     const status = el("p", "note");
     status.setAttribute("role", "status");
@@ -150,5 +150,5 @@ if (typeof document !== "undefined") (() => {
     row.append(text, el("span", "mark", check.admin ? "ADMIN" : ""), button, status, verdict, output.box);
     return row;
   }));
-  if (!invoke) $("checkNote").textContent = "The checks run only in the desktop app.";
+  if (!commands.available) $("checkNote").textContent = "The checks run only in the desktop app.";
 })();
