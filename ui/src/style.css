@@ -574,6 +574,18 @@ button.act.diag-copy:hover, button.act.diag-copy:focus-visible { color: var(--pa
 .sysrow .hot, .evwhat b.hot, .tile b.hot { color: var(--danger); }
 .evwhat b.warn, .tile b.warn { color: var(--highlight); }
 .tile b.ok { color: var(--success); }
+.finds { list-style: none; margin: 0; padding: 0; }
+.finds li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: start; column-gap: 12px; padding: 10px 0; border-top: 1px solid var(--divider); }
+.finds .dot { width: 8px; height: 8px; margin-top: 4px; background: var(--highlight); }
+.finds li.hot .dot { background: var(--danger); }
+.finds b { display: block; font-size: 13px; color: var(--text-strong); }
+.finds small { display: block; font-size: var(--fs-foot); line-height: 1.5; color: var(--text-muted); }
+.finds p { font-size: var(--fs-label); line-height: 1.5; color: var(--text); margin: 4px 0 0; }
+.finds .findacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.finds .systable { grid-column: 2 / -1; min-width: 0; }
+.finds .sysrow { min-width: 760px; }
+.finds .findacts button { min-height: 24px; }
+#diagTab .finds b, #diagTab .finds small, #diagTab .finds p, #diagTab .finds [role="cell"] { -webkit-user-select: text; user-select: text; cursor: text; }
 .checks { list-style: none; margin: 0; padding: 0; }
 .checks li { display: grid; grid-template-columns: minmax(0, 1fr) 48px auto; align-items: center; column-gap: 12px; padding: 8px 0; border-top: 1px solid var(--divider); }
 .checks li:first-child { border-top: 0; }

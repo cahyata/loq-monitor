@@ -6,6 +6,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Added
 
+- A **FINDINGS** panel at the top of the Diagnosis page lists what needs attention, worst first, with the evidence and a next step: blue screens and sudden shutdowns, hardware, graphics driver and drive errors, programs that keep crashing, heat history, drive health and battery wear.
+- The sensor service keeps the last 10 minutes of readings of each past run on disk, also while the app is closed, so a blue screen or sudden shutdown can show the temperatures, load and power from just before it. The readings hold no program names, serial numbers or user name.
 - A **SPEED TEST** panel in the Network section of Stats measures download, upload, latency and jitter against Cloudflare's nearest edge over six connections at once, with a Mbps/MB/s switch and a cancel button while it runs. It starts only when you click it, shows your public IP address (hidden together with the other network addresses), and tells you how long to wait when Cloudflare limits your connection.
 - Diagnosis tables now allow selecting and copying text directly, and each row in **Windows Problems**, **Programs that crashed or stopped responding**, and **Restart and Shutdown History** has a **COPY** button that copies a search-ready summary including the Event ID, source, or exception code.
 - User-facing error alert and toast notifications across the main window and game overlay for caught errors, failed sensor-service API requests, Tauri command failures, storage/parsing issues, and unexpected runtime errors or rejections, with deduplication and dismiss controls.

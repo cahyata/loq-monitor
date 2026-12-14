@@ -14,6 +14,7 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
 
   /** Temperature limits in °C until the user changes them: CPU and GPU warm and hot, GPU hotspot. */
   const LIMITS = Object.freeze({ warn: 75, hot: 90, spot: 95 });
+  const PROGRAM_REPEAT = 3;   // crashes and hangs of one program before it becomes a finding
   const DRIVE_WARN_C = 70, DRIVE_HOT_C = 80;
   const FILL_WARN = 80, FILL_CRITICAL = 90, DRIVE_FILL_ATTENTION = 90;
   const BATTERY_WARN = 30, BATTERY_CRITICAL = 15;
@@ -205,7 +206,7 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
     return { down, up };
   }
 
-  return { LIMITS, GPU_LIMITS, HEAT_SENSORS, heatReadings, temp, hotspot, capacity, battery, driveTemp, driveFill, driveLife, drives, driveIssues, driveCondition, sensor, vramPct, gpuLimits, findings, summary, powerMode, isVirtualAdapter, netRates, batteryCare, limitLevel, networkCondition, wifiSignal };
+  return { LIMITS, PROGRAM_REPEAT, GPU_LIMITS, HEAT_SENSORS, heatReadings, temp, hotspot, capacity, battery, driveTemp, driveFill, driveLife, drives, driveIssues, driveCondition, sensor, vramPct, gpuLimits, findings, summary, powerMode, isVirtualAdapter, netRates, batteryCare, limitLevel, networkCondition, wifiSignal };
 })();
 
 if (typeof module !== "undefined") module.exports = Rules;   // for the tests, which run in Node

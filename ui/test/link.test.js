@@ -170,6 +170,13 @@ test("the event log is read for the asked days", async () => {
   assert.deepEqual(urls, ["http://127.0.0.1:47821/events?days=30", "http://127.0.0.1:47821/events?days=7&refresh=1"]);
 });
 
+test("the flight records are read from /flight", async () => {
+  const records = { records: [{ start: 1, end: 2, samples: [] }] };
+  const { link, urls } = setup({ answer: () => ({ ok: true, json: async () => records }) });
+  assert.deepEqual(await link.flight(), records);
+  assert.deepEqual(urls, ["http://127.0.0.1:47821/flight"]);
+});
+
 test("a request that gets no answer says whether the service is there", async () => {
   const { link, socket } = setup({ answer: () => { throw new TypeError("Failed to fetch"); } });
   await assert.rejects(link.events(30), { reason: "unreachable" });

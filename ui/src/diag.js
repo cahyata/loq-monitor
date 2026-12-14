@@ -7,7 +7,8 @@
    sensor readings to a CSV file.
    The history and the readings are collected from every snapshot, also while another tab or the tray
    is showing. The Event Log is read by the service only when this tab asks for it.
-   Shares $, store, CFG, tf, tdeg, deg, unit, modeLabel, Link and invoke with main.js; Recording builds the CSV export. */
+   Shares $, store, CFG, tf, tdeg, deg, unit, modeLabel, Link and invoke with main.js; Recording builds the CSV export
+   and FindingsPanel (findings.js) draws the summary at the top. */
 
 /** Pure grouping, summary and sorting helpers for the Diagnosis tables. Tested in ui/test/diag.test.js. */
 const Diag = (() => {
@@ -186,13 +187,19 @@ if (typeof document !== "undefined") (() => {
     paintTable(wrap, heatHead.row, rows);
   }
 
-  confirmTwice($("diagHeatClear"), "CLICK AGAIN TO CLEAR", () => { heatLog.clear(); log = heatLog.entries(); showAll = false; save(); paintHeat(); });
+  confirmTwice($("diagHeatClear"), "CLICK AGAIN TO CLEAR", () => { heatLog.clear(); log = heatLog.entries(); showAll = false; save(); paintHeat(); paintFindings(); });
   $("diagHeatMore").onclick = () => { showAll = !showAll; paintHeat(); };
 
   /* ---- Windows problems & restart/shutdown history ---- */
   const KINDS = [["hardware", "Hardware errors"], ["crash", "Blue screens and sudden shutdowns"], ["graphics", "Graphics driver errors"], ["drive", "Drive errors"]];
   let days = [7, 30, 90].includes(+store.get("evdays", "30")) ? +store.get("evdays", "30") : 30;
   let events = null, eventsFor = 0, eventsAt = 0, loading = false;
+  let records = null;   // the service's flight records; false when the service is too old to keep any
+
+  const paintFindings = () => FindingsPanel.paint({ events, heat: log, snapshot: drawn, records, loading });
+  const readRecords = () => Link.flight().then(
+    (answer) => (Array.isArray(answer?.records) ? answer.records : false),
+    (e) => (e.reason === "older" || e.status === 404 ? false : null));
 
   const evSort = { key: "last", dir: "desc" };
   const progSort = { key: "crashes", dir: "desc" };
@@ -215,8 +222,11 @@ if (typeof document !== "undefined") (() => {
     const asked = days;
     syncPeriodControls(true);
     if (!events || eventsFor !== asked) say("Reading the Windows Event Log...");
+    paintFindings();
     try {
+      const flight = readRecords();
       events = await Link.events(asked, force); eventsFor = asked; eventsAt = Date.now();
+      records = await flight;
       if (events.failed?.length) {
         const failedText = "Windows did not let the service read this log: " + events.failed.join(", ") + ".";
         say(failedText);
@@ -234,6 +244,7 @@ if (typeof document !== "undefined") (() => {
       if (eventsFor !== asked) { events = null; paintEvents(); paintPower(); }
     } finally {
       loading = false; syncPeriodControls(false);
+      paintFindings();
       if (days !== asked) load(false);       // the period changed while this one was being read
     }
   }
@@ -372,6 +383,7 @@ if (typeof document !== "undefined") (() => {
   function draw(s) {
     if (heatDirty || s === drawn) paintHeat();   // the same snapshot again means the unit or a limit may have changed
     drawn = s;
+    paintFindings();
     paintExport();
   }
 
@@ -381,7 +393,7 @@ if (typeof document !== "undefined") (() => {
     collect,
     draw,
     show() {
-      paintHeat(); paintExport();
+      paintHeat(); paintExport(); paintFindings();
       if (!events || eventsFor !== days || Date.now() - eventsAt > 60_000) load(false);
     },
   });

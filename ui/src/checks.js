@@ -98,6 +98,7 @@ if (typeof document !== "undefined") (() => {
     button.onclick = () => run(check, button, status, output);
     buttons.push(button);
     const row = el("li");
+    row.id = "check-" + check.id;
     row.append(text, el("span", "mark", check.admin ? "ADMIN" : ""), button, status, output.box);
     return row;
   }));

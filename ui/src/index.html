@@ -249,6 +249,13 @@
     <section id="diagTab" role="tabpanel" aria-labelledby="tabDiag" hidden>
       <div class="insgrid">
         <section class="panel mini wide">
+          <div class="ph"><h2 class="ptit">FINDINGS</h2><span class="dim" id="findState"></span></div>
+          <p class="note lead" id="findSum" role="status"></p>
+          <ul class="finds" id="findList"></ul>
+          <div id="findNotes"></div>
+          <p class="foot">Based on the Windows problems of the period below, the heat history, the drives, the battery and the readings kept from before a crash. It points to where to look and is not a diagnosis of the hardware.</p>
+        </section>
+        <section class="panel mini wide">
           <div class="ph"><h2 class="ptit">WINDOWS CHECKS</h2><span class="dim" id="checkState"></span></div>
           <p class="note warn" id="checkNote"></p>
           <ul class="checks" id="checkList"></ul>
@@ -525,6 +532,7 @@
   <script src="ledger.js"></script>
   <script src="insights.js"></script>
   <script src="recording.js"></script>
+  <script src="findings.js"></script>
   <script src="diag.js"></script>
   <script src="checks.js"></script>
   <script src="care.js"></script>

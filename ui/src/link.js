@@ -123,6 +123,8 @@ function createLink({ WebSocket, fetch, setTimeout, clearTimeout, now = Date.now
     },
     /** The Windows Event Log entries of the last `days` days. */
     events: (days, refresh = false) => get("/events?days=" + days, refresh),
+    /** The flight records of past runs: `{ records: [...] }`, newest first. */
+    flight: () => get("/flight"),
   };
 }
 

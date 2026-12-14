@@ -37,8 +37,12 @@ How much attention a **Reading** needs: Normal, Warning or Critical.
 _Avoid_: State, status, severity
 
 **Finding**:
-A **Reading** or condition in a **Snapshot** whose **Level** is Warning or Critical.
+A **Reading**, a condition or a recorded problem whose **Level** is Warning or Critical.
 _Avoid_: Alert, issue
+
+**Flight record**:
+The **Readings** of the last 10 minutes of one past run of the sensor service, kept on disk.
+_Avoid_: Black box, crash dump
 
 **Program**:
 All running processes with one name, added together: a browser with many processes is one program. The **Sensor service** ranks programs by CPU, memory, GPU, disk and network use.
