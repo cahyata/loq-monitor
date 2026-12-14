@@ -218,6 +218,39 @@ fn hide_user(text: &str) -> String {
   out
 }
 
+/// What a Windows check decided, apart from running the tool that produced the answer.
+#[derive(Debug, PartialEq, Eq)]
+enum Outcome {
+  /// Output to show in the app.
+  Text(String),
+  /// HTML to write to a file and open in the browser.
+  OpenReport(String),
+  /// A window of Windows itself, already open.
+  Window,
+  /// A message to show as an error.
+  Err(String),
+}
+
+/// Decides what a check shows from its exit code and output. Pure, so it can be tested without
+/// running the tools of Windows.
+fn interpret(check: &Check, exit_code: Option<i32>, stdout: &str, stderr: &str) -> Outcome {
+  if exit_code == Some(REFUSED) {
+    return Outcome::Err("Windows did not get your permission, so nothing ran.".into());
+  }
+  let text = stdout.trim();
+  let error = stderr.trim();
+  match check.shows {
+    Shows::Window if exit_code == Some(0) => Outcome::Window,
+    Shows::Text if !text.is_empty() => Outcome::Text(hide_user(text)),
+    Shows::Report if text.to_ascii_lowercase().contains("<html") => Outcome::OpenReport(text.into()),
+    _ => {
+      let why = if text.is_empty() { error } else { text };
+      Outcome::Err(if why.is_empty() { "Windows gave no answer.".into() } else { hide_user(why) })
+    }
+  }
+}
+
+/// Runs a check and carries out its one side effect, if it has one.
 fn run(check: &Check) -> Result<String, String> {
   let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
   let out = Command::new(format!(r"{root}\System32\WindowsPowerShell\v1.0\powershell.exe"))
@@ -227,23 +260,17 @@ fn run(check: &Check) -> Result<String, String> {
     .creation_flags(CREATE_NO_WINDOW)
     .output()
     .map_err(|e| e.to_string())?;
-  if out.status.code() == Some(REFUSED) {
-    return Err("Windows did not get your permission, so nothing ran.".into());
-  }
-  let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
-  let error = String::from_utf8_lossy(&out.stderr).trim().to_string();
-  match check.shows {
-    Shows::Window if out.status.success() => Ok("Windows Memory Diagnostic is open. Choose there when to restart.".into()),
-    Shows::Text if !text.is_empty() => Ok(hide_user(&text)),
-    Shows::Report if text.to_ascii_lowercase().contains("<html") => {
+  let stdout = String::from_utf8_lossy(&out.stdout);
+  let stderr = String::from_utf8_lossy(&out.stderr);
+  match interpret(check, out.status.code(), &stdout, &stderr) {
+    Outcome::Text(text) => Ok(text),
+    Outcome::Window => Ok("Windows Memory Diagnostic is open. Choose there when to restart.".into()),
+    Outcome::Err(message) => Err(message),
+    Outcome::OpenReport(html) => {
       let path = std::env::temp_dir().join(format!("loq-monitor-{}-report.html", check.id));
-      std::fs::write(&path, text).map_err(|e| e.to_string())?;
+      std::fs::write(&path, html).map_err(|e| e.to_string())?;
       Command::new("explorer.exe").arg(&path).spawn().map_err(|e| e.to_string())?;
       Ok("The report is open in your browser.".into())
-    }
-    _ => {
-      let why = if text.is_empty() { error } else { text };
-      Err(if why.is_empty() { "Windows gave no answer.".into() } else { hide_user(&why) })
     }
   }
 }
@@ -264,6 +291,62 @@ mod tests {
     assert_eq!(hide_user(r"C:\Users\someone\AppData\a.exe"), r"C:\Users\...\AppData\a.exe");
     assert_eq!(hide_user("\\USERS\\a b\r\nnext \\Users\\x\\y"), "\\USERS\\...\r\nnext \\Users\\...\\y");
     assert_eq!(hide_user("nothing here"), "nothing here");
+  }
+
+  fn check_with(shows: Shows) -> Check {
+    Check { id: "x", admin: false, shows, script: "" }
+  }
+
+  #[test]
+  fn refuses_when_permission_was_denied() {
+    let outcome = interpret(&check_with(Shows::Text), Some(REFUSED), "some output", "");
+    assert_eq!(outcome, Outcome::Err("Windows did not get your permission, so nothing ran.".into()));
+  }
+
+  #[test]
+  fn shows_text_from_stdout() {
+    let outcome = interpret(&check_with(Shows::Text), Some(0), " battery ok \n", "a warning");
+    assert_eq!(outcome, Outcome::Text("battery ok".into()));
+  }
+
+  #[test]
+  fn empty_output_is_an_error() {
+    let outcome = interpret(&check_with(Shows::Text), Some(0), " \n\t ", "  ");
+    assert_eq!(outcome, Outcome::Err("Windows gave no answer.".into()));
+  }
+
+  #[test]
+  fn uses_stderr_when_stdout_is_empty() {
+    let outcome = interpret(&check_with(Shows::Text), Some(1), "", " the tool failed \r\n");
+    assert_eq!(outcome, Outcome::Err("the tool failed".into()));
+  }
+
+  #[test]
+  fn opens_an_html_report() {
+    let outcome = interpret(&check_with(Shows::Report), Some(0), "\n<html><body>report</body></html>\n", "");
+    assert_eq!(outcome, Outcome::OpenReport("<html><body>report</body></html>".into()));
+  }
+
+  #[test]
+  fn a_failed_check_shows_the_error() {
+    let outcome = interpret(&check_with(Shows::Report), Some(1), "", "powercfg failed");
+    assert_eq!(outcome, Outcome::Err("powercfg failed".into()));
+  }
+
+  #[test]
+  fn hides_the_user_folder_in_text_and_errors() {
+    let text = interpret(&check_with(Shows::Text), Some(0), r"found C:\Users\someone\a.exe", "");
+    assert_eq!(text, Outcome::Text(r"found C:\Users\...\a.exe".into()));
+    let error = interpret(&check_with(Shows::Text), Some(1), "", r"failed in C:\Users\someone\AppData");
+    assert_eq!(error, Outcome::Err(r"failed in C:\Users\...\AppData".into()));
+  }
+
+  #[test]
+  fn opens_a_window_of_windows() {
+    let outcome = interpret(&check_with(Shows::Window), Some(0), "", "");
+    assert_eq!(outcome, Outcome::Window);
+    let failed = interpret(&check_with(Shows::Window), Some(1), "", "could not open");
+    assert_eq!(failed, Outcome::Err("could not open".into()));
   }
 
   #[test]
