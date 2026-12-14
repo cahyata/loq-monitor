@@ -238,3 +238,23 @@ test("a critical hotspot is named GPU hotspot, not GPU", () => {
   assert.deepEqual(summary({ gpu: { tempC: 45, hotspotC: 96 } }),
     { level: "hot", text: "Hot or critical: GPU hotspot 96\u00B0" });
 });
+
+const calm = { cpu: { tempC: 50 }, gpu: { tempC: 50 }, ram: { loadPct: 40 } };
+const logWords = { temp: (v) => v + "C", pct: (v) => String(Math.round(v)) };
+
+test("the log names a GPU slowed by heat when every temperature is normal", () => {
+  const s = { ...calm, gpu: { tempC: 50, throttleMask: 0x20 } };
+  assert.deepEqual(Rules.logLines(s, Rules.LIMITS, logWords), [["CRIT", "GPU slowed (heat limit)"]]);
+});
+
+test("the log keeps to what is urgent", () => {
+  assert.equal(Rules.logLines({ ...calm, ram: { loadPct: 85 } }, Rules.LIMITS, logWords)[0][0], "OK");
+  const s = { ...calm, gpu: { tempC: 92, hotspotC: 99 } };
+  assert.deepEqual(Rules.logLines(s, Rules.LIMITS, logWords), [["CRIT", "GPU hotspot 99C"]]);
+});
+
+test("battery health is unknown when the laptop does not say", () => {
+  assert.equal(Rules.batteryHealth({ levelPct: 80 }), null);
+  assert.equal(Rules.batteryHealth({ degradationPct: 12.5 }), 87.5);
+  assert.equal(Rules.batteryHealth(undefined), null);
+});

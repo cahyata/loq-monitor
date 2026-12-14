@@ -136,21 +136,7 @@ function push(series, v) {
 }
 
 function logLines(s) {
-  // The log keeps to what is urgent: memory only when nearly full, and one line for the GPU temperatures.
-  const found = Rules.findings(s, CFG);
-  const of = (part) => found.find((f) => f.part === part);
-  const out = [];
-  const add = (level, msg) => out.push([level === "hot" ? "CRIT" : "WARN", msg]);
-  const cpu = of("cpu"), gpu = of("gpu"), spot = of("hotspot");
-  if (cpu) add(cpu.level, `CPU temperature ${tdeg(cpu.value)}${cpu.level === "hot" ? ", near thermal limit" : ""}`);
-  if (spot) add(spot.level, `GPU hotspot ${tdeg(spot.value)}`);
-  else if (gpu) add(gpu.level, `GPU temperature ${tdeg(gpu.value)}`);
-  for (const part of ["vram", "ram"]) { const f = of(part); if (f?.level === "hot") add(f.level, `${part === "ram" ? "RAM" : "Video memory"} ${fmt(f.value)}% used`); }
-  const DRIVE = { temp: (f) => `is at ${tdeg(f.value)}`, fill: (f) => `is ${fmt(f.value)}% full`, life: (f) => `has ${fmt(f.value)}% life left`, spare: () => "is low on spare blocks" };
-  for (const f of found) if (f.part === "drive") add(f.level, `${f.name} ${DRIVE[f.kind](f)}`);
-  const bat = of("battery");
-  if (bat) add(bat.level, `Battery at ${fmt(bat.value)}%`);
-  if (!out.length) out.push(["OK", "All sensors are within the normal range"]);
+  const out = Rules.logLines(s, CFG, { temp: tdeg, pct: fmt });
   if (s.hardware?.some((h) => h.type === "Lenovo")) out.push(["INFO", "Lenovo controller connected"]);   // only when the Lenovo controller answers
   return out;
 }
@@ -223,7 +209,7 @@ function draw(s) {
     setBig("batV", fmt(b.levelPct), "%");
     const bs = batState(b.levelPct);
     setMeter("batBar", b.levelPct, bs); setChip($("batTag"), bs, BAT_LABEL);
-    $("batSub").textContent = `health ${fmt(100 - (b.degradationPct ?? 0), 1)}% · ${fmt(b.fullWh)}/${fmt(b.designedWh)} Wh`;
+    $("batSub").textContent = `health ${fmt(Rules.batteryHealth(b), 1)}% · ${fmt(b.fullWh)}/${fmt(b.designedWh)} Wh`;
     const r = b.rateW ?? 0;
     const stored = (b.fullWh ?? 0) * (b.levelPct ?? 0) / 100;
     const left = r < -0.5 && stored > 0 ? ` · about ${hours(stored / -batAvg)} left` : r > 0.5 && b.fullWh ? ` · full in about ${hours(Math.max(0, b.fullWh - stored) / batAvg)}` : "";

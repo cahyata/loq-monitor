@@ -116,6 +116,39 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
     return out;
   }
 
+  /** The lines of the System log, from the same findings as the summary. The log keeps to what is urgent: memory only
+      when nearly full, and one line for the GPU temperatures. `format` holds `temp(c)` with its unit and `pct(v)`
+      without a percent sign. Each line is [word, text], the word "CRIT", "WARN" or "OK". */
+  function logLines(s, limits, format) {
+    const DRIVE = {
+      temp: (f) => `is at ${format.temp(f.value)}`,
+      fill: (f) => `is ${format.pct(f.value)}% full`,
+      life: (f) => `has ${format.pct(f.value)}% life left`,
+      spare: () => "is low on spare blocks",
+    };
+    const found = findings(s, limits);
+    const hotspotSpeaks = found.some((f) => f.part === "hotspot");
+    const say = {
+      cpu: (f) => `CPU temperature ${format.temp(f.value)}${f.level === CRITICAL ? ", near thermal limit" : ""}`,
+      gpu: (f) => (hotspotSpeaks ? null : `GPU temperature ${format.temp(f.value)}`),
+      hotspot: (f) => `GPU hotspot ${format.temp(f.value)}`,
+      ram: (f) => (f.level === CRITICAL ? `RAM ${format.pct(f.value)}% used` : null),
+      vram: (f) => (f.level === CRITICAL ? `Video memory ${format.pct(f.value)}% used` : null),
+      drive: (f) => `${f.name} ${DRIVE[f.kind](f)}`,
+      gpuLimit: (f) => `GPU slowed (${f.limit.label.toLowerCase()})`,
+      battery: (f) => `Battery at ${format.pct(f.value)}%`,
+    };
+    const out = [];
+    for (const f of found) {
+      const text = say[f.part](f);
+      if (text) out.push([f.level === CRITICAL ? "CRIT" : "WARN", text]);
+    }
+    return out.length ? out : [["OK", "All sensors are within the normal range"]];
+  }
+
+  /** The share of its design capacity a battery still holds, in percent, or null when the laptop does not say. */
+  const batteryHealth = (b) => (b?.degradationPct == null ? null : 100 - b.degradationPct);
+
   /** One line that says whether anything needs attention, so the answer does not hide in the log.
       `format` holds the display words: `temp(c)` without a degree sign, `pct(v)` without a percent sign.
       Returns { level, text }; the level is "hot", "warn" or "ok". */
@@ -206,7 +239,7 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
     return { down, up };
   }
 
-  return { LIMITS, PROGRAM_REPEAT, GPU_LIMITS, HEAT_SENSORS, heatReadings, temp, hotspot, capacity, battery, driveTemp, driveFill, driveLife, drives, driveIssues, driveCondition, sensor, vramPct, gpuLimits, findings, summary, powerMode, isVirtualAdapter, netRates, batteryCare, limitLevel, networkCondition, wifiSignal };
+  return { LIMITS, PROGRAM_REPEAT, GPU_LIMITS, HEAT_SENSORS, heatReadings, temp, hotspot, capacity, battery, driveTemp, driveFill, driveLife, drives, driveIssues, driveCondition, sensor, vramPct, gpuLimits, findings, summary, logLines, batteryHealth, powerMode, isVirtualAdapter, netRates, batteryCare, limitLevel, networkCondition, wifiSignal };
 })();
 
 if (typeof module !== "undefined") module.exports = Rules;   // for the tests, which run in Node

@@ -110,7 +110,7 @@
       case "ram": return s?.ram?.usedGB == null ? "--" : s.ram.usedGB.toFixed(1) + " GB used, " + (s.ram.availableGB ?? 0).toFixed(1) + " GB free (" + Math.round(s.ram.loadPct) + "%)";
       case "batDesign": return s?.battery?.designedWh ? s.battery.designedWh.toFixed(1) + " Wh" : "--";
       case "batFull": return s?.battery?.fullWh ? s.battery.fullWh.toFixed(1) + " Wh" : "--";
-      case "batHealth": return s?.battery ? (100 - (s.battery.degradationPct ?? 0)).toFixed(1) + " %" : "--";
+      case "batHealth": { const h = Rules.batteryHealth(s?.battery); return h == null ? "--" : h.toFixed(1) + " %"; }
       default: return "--";
     }
   }

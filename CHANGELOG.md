@@ -4,6 +4,11 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ## [Unreleased]
 
+### Fixed
+
+- The System log on Overview no longer says all sensors are normal while the GPU is slowed by its heat limit.
+- Battery health shows `--` instead of 100 % when the laptop does not report it.
+
 ## [0.10.0] - 2026-12-14
 
 ### Added
