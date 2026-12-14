@@ -50,7 +50,7 @@ if (typeof document !== "undefined") (() => {
     line.hidden = !r;
     if (!r) return;
     line.className = "note verdict " + r.level;
-    line.textContent = (r.level === "ok" ? "Passed " : "Problem found ") + when(r.at) + ": " + r.text;
+    line.replaceChildren(el("span", "tag " + r.level, r.level === "ok" ? "PASSED" : "PROBLEM"), el("span", null, when(r.at) + ": " + r.text));
   }
   /** Keeps the verdict of a finished run. An answer that says nothing clear replaces an older verdict with none. */
   function remember(check, answer) {
