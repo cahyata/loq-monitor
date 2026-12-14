@@ -311,7 +311,11 @@ if (typeof module !== "undefined") module.exports = Findings;   // for the tests
 const FindingsPanel = typeof document === "undefined" ? null : (() => {
   const { el } = Ui;
   const open = new Set();     // keys of the findings whose readings are showing
-  let drawn = "";
+  let drawn = "", symptom = "all", latest = null, savedPath = null;
+
+  // checks.js loads after diag.js, which may paint while the page is still loading.
+  const checkList = () => (typeof Checks === "undefined" ? [] : Checks.LIST);
+  const checkResults = () => (typeof Checks === "undefined" || !Checks.results ? {} : Checks.results());
 
   const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   const orDash = (v, text) => (v == null ? "--" : text(v));
@@ -338,7 +342,7 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
 
   const button = (text) => { const b = el("button", "act", text); b.type = "button"; return b; };
   function checkButton(id) {
-    const name = Checks.LIST.find((c) => c.id === id)?.name ?? id;
+    const name = checkList().find((c) => c.id === id)?.name ?? id;
     const b = button("RUN " + name.toUpperCase());
     b.onclick = () => {
       const target = $("check-" + id);
@@ -376,21 +380,96 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
     return li;
   }
 
+  const format = { temp: tdeg, time: when };
+  const build = ({ events, heat, snapshot, records }) =>
+    Findings.build({ events, heat, snapshot, limits: CFG, records, results: checkResults(), now: Date.now(), format });
+
+  const symptomButtons = Symptoms.LIST.map((s) => {
+    const b = button(s.label.toUpperCase());
+    Ui.pressed(b, s.id === symptom);
+    b.onclick = () => {
+      symptom = s.id;
+      symptomButtons.forEach((other) => Ui.pressed(other, other === b));
+      if (latest) paint(latest);
+    };
+    return b;
+  });
+  $("findSymptoms").replaceChildren(...symptomButtons);
+
+  /* ---- the report ---- */
+  /** The facts about the laptop for the report. The computer name, addresses and part numbers are left out. */
+  async function laptop() {
+    try {
+      const s = await Link.system();
+      const gb = s.device?.ramBytes ? Math.round(s.device.ramBytes / 2 ** 30) + " GB" : null;
+      return [
+        ["Model", [s.device?.productName, s.device?.model].filter(Boolean).join(", ")],
+        ["Windows", [s.os?.name, s.os?.release, s.os?.build && "build " + [s.os.build, s.os.revision].filter(Boolean).join(".")].filter(Boolean).join(" ")],
+        ["BIOS", s.firmware?.bios?.version],
+        ["Processor", s.cpu?.name],
+        ["Graphics", (s.gpus ?? []).map((g) => [g.name, g.driver && "driver " + g.driver].filter(Boolean).join(", ")).join("; ")],
+        ["Memory", gb],
+      ];
+    } catch (e) {
+      return [["Laptop details", "not available: " + Ui.errorText(e)]];
+    }
+  }
+  async function report() {
+    const state = latest, model = build(state), since = Date.now() - 30 * 86_400_000;
+    const timeline = Timeline.build({ events: state.events, heat: state.heat, now: Date.now(), format })
+      .filter((r) => r.time >= since).map((r) => ({ ...r, when: when(r.time) }));
+    const results = Object.values(checkResults()).map((r) => ({ name: r.name, level: r.level, text: r.text, when: when(r.at) }));
+    return Report.text({ date: new Date().toLocaleString("en-GB"), laptop: await laptop(), items: model.items, notes: model.notes, results, timeline });
+  }
+  $("findReport").onclick = async () => {
+    if (!latest) return;
+    const msg = $("findReportMsg");
+    $("findReveal").hidden = true; savedPath = null;
+    try {
+      const content = await report();
+      const name = "loq-monitor-report-" + Recording.stamp(Date.now()).replace(/[-:]/g, "").replace(" ", "-") + ".txt";
+      if (invoke) {
+        savedPath = await invoke("save_csv", { name, content });
+        msg.textContent = "Saved to " + savedPath + ". Read it before you share it: it lists program and service names.";
+        $("findReveal").hidden = false;
+      } else {
+        const a = el("a"); a.href = URL.createObjectURL(new Blob([content], { type: "text/plain" })); a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+        msg.textContent = "Downloaded " + name;
+      }
+    } catch (e) {
+      msg.textContent = "Could not save the report: " + Ui.errorText(e);
+      notifyError("Could not save the diagnosis report", e, { dedupeMs: 0 });
+    }
+  };
+  $("findReveal").onclick = () => {
+    if (savedPath) invoke("reveal_file", { path: savedPath }).catch((e) => {
+      $("findReportMsg").textContent = "Could not open the folder: " + Ui.errorText(e);
+      notifyError("Could not open the report folder", e, { dedupeMs: 0 });
+    });
+  };
+
   /** Draws the panel, and leaves it alone when nothing in it changed, so a selection or the focus stays put. */
-  function paint({ events, heat, snapshot, records, loading }) {
-    const model = Findings.build({ events, heat, snapshot, limits: CFG, records, now: Date.now(), format: { temp: tdeg, time: when } });
+  function paint(state) {
+    latest = state;
+    const { events, records, loading } = state;
+    const model = build(state);
+    const { items, checks } = Symptoms.filter(model.items, symptom);
     const reading = loading && !events;
     const notes = reading ? [] : [...model.notes];
     if (records === null && !loading && events) notes.push("The crash readings could not be read.");
     const summary = reading ? "Reading the Windows Event Log..."
-      : !model.items.length && model.complete ? `No problems found in the last ${events.days} days.` : "";
-    const next = JSON.stringify([model.items.map((i) => ({ ...i, record: i.record?.end ?? null })), notes, summary, unit]);
+      : items.length || !model.complete ? ""
+      : symptom === "all" ? `No problems found in the last ${events.days} days.` : `Nothing recorded in the last ${events.days} days points to this.`;
+    const next = JSON.stringify([items.map((i) => ({ ...i, record: i.record?.end ?? null })), notes, summary, unit, symptom, checkList().length]);
     if (next === drawn) return;
     drawn = next;
-    $("findState").textContent = model.items.length ? model.items.length + (model.items.length === 1 ? " finding" : " findings") : "";
+    $("findState").textContent = items.length ? items.length + (items.length === 1 ? " finding" : " findings") : "";
+    $("findChecks").hidden = !checks.length;
+    $("findChecks").replaceChildren(...(checks.length ? [el("span", null, "Checks that fit:"), ...checks.map(checkButton)] : []));
     $("findSum").textContent = summary;
     $("findSum").hidden = !summary;
-    $("findList").replaceChildren(...model.items.map(entry));
+    $("findList").replaceChildren(...items.map(entry));
     $("findNotes").replaceChildren(...notes.map((text) => el("p", "note warn", text)));
   }
 

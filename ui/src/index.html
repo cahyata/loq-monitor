@@ -250,9 +250,13 @@
       <div class="insgrid">
         <section class="panel mini wide">
           <div class="ph"><h2 class="ptit">FINDINGS</h2><span class="dim" id="findState"></span></div>
+          <div class="findbar" id="findSymptoms" role="group" aria-label="What is wrong"></div>
+          <p class="findchecks" id="findChecks" hidden></p>
           <p class="note lead" id="findSum" role="status"></p>
           <ul class="finds" id="findList"></ul>
           <div id="findNotes"></div>
+          <p class="more"><button type="button" id="findReport" class="act">SAVE REPORT</button> <button type="button" id="findReveal" class="act" hidden>SHOW IN FOLDER</button></p>
+          <p class="note" id="findReportMsg" role="status"></p>
           <p class="foot">Based on the Windows problems of the period below, the heat history, the drives, the battery and the readings kept from before a crash. It points to where to look and is not a diagnosis of the hardware.</p>
         </section>
         <section class="panel mini wide">
@@ -542,6 +546,8 @@
   <script src="insights.js"></script>
   <script src="recording.js"></script>
   <script src="checkresults.js"></script>
+  <script src="symptoms.js"></script>
+  <script src="report.js"></script>
   <script src="timeline.js"></script>
   <script src="findings.js"></script>
   <script src="diag.js"></script>

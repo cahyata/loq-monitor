@@ -586,6 +586,14 @@ button.act.diag-copy:hover, button.act.diag-copy:focus-visible { color: var(--pa
 .finds .sysrow { min-width: 760px; }
 .finds .findacts button { min-height: 24px; }
 #diagTab .finds b, #diagTab .finds small, #diagTab .finds p, #diagTab .finds [role="cell"] { -webkit-user-select: text; user-select: text; cursor: text; }
+.findbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.findbar button.act { min-height: 24px; }
+/* A chosen filter takes the page's colour. Green is for switches that run something. */
+.findbar button.act.on { background: var(--page-accent); border-color: var(--page-accent); }
+.findbar button.act:not(.on) { color: var(--text-muted); border-color: var(--border); }
+.findbar button.act:not(.on):hover, .findbar button.act:not(.on):focus-visible { color: var(--page-accent); border-color: var(--page-accent); }
+.findchecks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: var(--fs-label); margin: 0 0 8px; }
+.findchecks[hidden] { display: none; }
 .sysrow.timerow { grid-template-columns: minmax(0, 1fr) minmax(0, .6fr) minmax(0, 2fr) minmax(0, 2.6fr); }
 .sysrow.timerow span { white-space: normal; overflow-wrap: anywhere; }
 .checks li .verdict { grid-column: 1 / -1; margin: 4px 0 0; }

@@ -51,27 +51,27 @@ fn start_service() -> Result<(), String> {
   if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
 }
 
-/// The stem of a CSV export name, or `None` when the name is not allowed.
-fn csv_stem(name: &str) -> Option<&str> {
-  name
-    .strip_suffix(".csv")
-    .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+/// The stem and extension of an export name (CSV readings or a text report), or `None` when the name is not allowed.
+fn export_parts(name: &str) -> Option<(&str, &str)> {
+  let (stem, ext) = name.rsplit_once('.')?;
+  let allowed = !stem.is_empty() && stem.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+  (allowed && matches!(ext, "csv" | "txt")).then_some((stem, ext))
 }
 
 /// The file name of an export attempt. The first one has no number, the others are numbered.
-fn numbered_name(stem: &str, n: usize) -> String {
-  if n == 1 { format!("{stem}.csv") } else { format!("{stem}-{n}.csv") }
+fn numbered_name(stem: &str, ext: &str, n: usize) -> String {
+  if n == 1 { format!("{stem}.{ext}") } else { format!("{stem}-{n}.{ext}") }
 }
 
-/// Saves a CSV export in the Downloads folder and returns its path. An existing file is never overwritten.
+/// Saves a CSV export or a text report in the Downloads folder and returns its path. An existing file is never overwritten.
 /// Async, so writing a large file does not stall the window.
 #[tauri::command]
 async fn save_csv(app: AppHandle, name: String, content: String) -> Result<String, String> {
   use std::io::Write;
-  let stem = csv_stem(&name).ok_or("that file name is not allowed")?;
+  let (stem, ext) = export_parts(&name).ok_or("that file name is not allowed")?;
   let dir = app.path().download_dir().map_err(|e| e.to_string())?;
   for n in 1..100 {
-    let path = dir.join(numbered_name(stem, n));
+    let path = dir.join(numbered_name(stem, ext, n));
     match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
       Ok(mut f) => {
         f.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
@@ -84,12 +84,12 @@ async fn save_csv(app: AppHandle, name: String, content: String) -> Result<Strin
   Err("there are too many files with that name".into())
 }
 
-/// Whether a path is a CSV file directly in the given folder. The command checks that it exists.
+/// Whether a path is an export (CSV or text) directly in the given folder. The command checks that it exists.
 fn revealable(file: &Path, dir: &Path) -> bool {
-  file.parent() == Some(dir) && file.extension().is_some_and(|e| e == "csv")
+  file.parent() == Some(dir) && file.extension().is_some_and(|e| e == "csv" || e == "txt")
 }
 
-/// Opens the Downloads folder with an exported file selected. Only a CSV file in that folder is accepted.
+/// Opens the Downloads folder with an exported file selected. Only an export file in that folder is accepted.
 #[tauri::command]
 fn reveal_file(app: AppHandle, path: String) -> Result<(), String> {
   use std::os::windows::process::CommandExt;
@@ -273,18 +273,20 @@ mod tests {
 
   #[test]
   fn csv_names_and_numbering() {
-    assert_eq!(csv_stem("export.csv"), Some("export"));
-    assert_eq!(csv_stem("my-file_1.csv"), Some("my-file_1"));
-    assert_eq!(csv_stem("..\\x.csv"), None);
-    assert_eq!(csv_stem("a/b.csv"), None);
-    assert_eq!(csv_stem(".csv"), None);
-    assert_eq!(csv_stem("x.txt"), None);
-    assert_eq!(csv_stem("x.CSV"), None);
-    assert_eq!(csv_stem("é.csv"), None);
-    assert_eq!(csv_stem("日本.csv"), None);
-    assert_eq!(numbered_name("export", 1), "export.csv");
-    assert_eq!(numbered_name("export", 2), "export-2.csv");
-    assert_eq!(numbered_name("export", 99), "export-99.csv");
+    assert_eq!(export_parts("export.csv"), Some(("export", "csv")));
+    assert_eq!(export_parts("my-file_1.csv"), Some(("my-file_1", "csv")));
+    assert_eq!(export_parts("..\\x.csv"), None);
+    assert_eq!(export_parts("a/b.csv"), None);
+    assert_eq!(export_parts(".csv"), None);
+    assert_eq!(export_parts("x.txt"), Some(("x", "txt")));
+    assert_eq!(export_parts("x.exe"), None);
+    assert_eq!(export_parts("x"), None);
+    assert_eq!(export_parts("x.CSV"), None);
+    assert_eq!(export_parts("é.csv"), None);
+    assert_eq!(export_parts("日本.csv"), None);
+    assert_eq!(numbered_name("export", "csv", 1), "export.csv");
+    assert_eq!(numbered_name("export", "csv", 2), "export-2.csv");
+    assert_eq!(numbered_name("export", "csv", 99), "export-99.csv");
   }
 
   #[test]
@@ -294,6 +296,7 @@ mod tests {
     assert!(!revealable(&dir.join("sub").join("export.csv"), dir));
     assert!(!revealable(&Path::new("elsewhere").join("export.csv"), dir));
     assert!(!revealable(&dir.join("..").join("export.csv"), dir));
-    assert!(!revealable(&dir.join("export.txt"), dir));
+    assert!(revealable(&dir.join("report.txt"), dir));
+    assert!(!revealable(&dir.join("export.exe"), dir));
   }
 }
