@@ -10,7 +10,7 @@
    has its own page. Shares $, store, Link, tf and deg with main.js; rules.js judges the readings. */
 
 (() => {
-  const { el, pressed, rate, speed, bytes, moved, noAccess, OLD_SERVICE, clock, sortRows, createSortHead, paintTable } = Ui;
+  const { el, pressed, rate, bitRate, speed, bytes, moved, noAccess, OLD_SERVICE, clock, sortRows, createSortHead, paintTable } = Ui;
   let active = false, last = null;
   const PROGRAMS_SHOWN = 5;   // each program list starts this short; its button shows the rest
   let allDisk = false;
@@ -201,6 +201,9 @@
   /* ---- network card ---- */
   let netMask = store.get("insmask", "on") === "on";
   const hideIf = (t) => (netMask ? "hidden" : t);
+  // The unit of the network chart and the speed test, chosen on the speed test card.
+  let speedUnit = store.get("insSpeedUnit", "mbps") === "mbs" ? "mbs" : "mbps";
+  const netRate = (b) => (speedUnit === "mbs" ? rate(b) : bitRate(b));
   const BAR_COUNT = 5;
   function bars(pct) {
     const on = Math.max(1, Math.min(BAR_COUNT, Math.ceil(pct / 20)));
@@ -225,13 +228,15 @@
     const cs = getComputedStyle(document.documentElement);
     const cyan = cs.getPropertyValue("--accent-secondary").trim(), grid = cs.getPropertyValue("--divider").trim(), muted = cs.getPropertyValue("--text-muted").trim();
     const peak = Math.max(1e5, ...netHist.map((p) => Math.max(p.down, p.up)));
-    const top = niceTop(peak);
+    // Round in the unit shown, so the scale reads 500 Mbps and not 400 or 800.
+    const perByte = speedUnit === "mbs" ? 1 : 8;
+    const top = niceTop(peak * perByte) / perByte;
     const L = 58, R = 4, T = 8, B = 4, pw = w - L - R, ph = h - T - B;
     g.font = "11px " + (cs.getPropertyValue("--font-mono").trim() || "monospace"); g.textBaseline = "middle"; g.lineWidth = 1;
     for (const f of [0, 0.5, 1]) {
       const y = T + ph * (1 - f);
       g.strokeStyle = grid; g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke();
-      g.fillStyle = muted; g.fillText(rate(top * f), 0, Math.min(h - 6, Math.max(8, y)));
+      g.fillStyle = muted; g.fillText(netRate(top * f), 0, Math.min(h - 6, Math.max(8, y)));
     }
     // The width stands for the readings kept so far, at least a minute, so a new chart is not mostly empty.
     const span = Math.min(NET_KEEP, Math.max(60, netHist.length));
@@ -245,7 +250,7 @@
       if (fill) { g.lineTo(x(netHist.length - 1 + off), T + ph); g.lineTo(x(off), T + ph); g.closePath(); g.globalAlpha = 0.15; g.fillStyle = color; g.fill(); g.globalAlpha = 1; }
     }
     const peakD = Math.max(0, ...netHist.map((p) => p.down)), peakU = Math.max(0, ...netHist.map((p) => p.up));
-    $("insNetCap").textContent = `last ${netHist.length < 60 ? netHist.length + " s" : Math.floor(netHist.length / 60) + " min"} \u00B7 peak down ${rate(peakD)} \u00B7 peak up ${rate(peakU)}`;
+    $("insNetCap").textContent = `last ${netHist.length < 60 ? netHist.length + " s" : Math.floor(netHist.length / 60) + " min"} \u00B7 peak down ${netRate(peakD)} \u00B7 peak up ${netRate(peakU)}`;
     cv.setAttribute("aria-label", "Download and upload speed. " + $("insNetCap").textContent);
   }
 
@@ -277,8 +282,9 @@
 
   function paintNetwork(s) {
     const r = Rules.netRates(s);
-    $("insDown").textContent = rate(r.down); $("insUp").textContent = rate(r.up);
-    $("insDown").title = ((r.down * 8) / 1e6).toFixed(1) + " Mbps"; $("insUp").title = ((r.up * 8) / 1e6).toFixed(1) + " Mbps";
+    $("insDown").textContent = netRate(r.down); $("insUp").textContent = netRate(r.up);
+    const other = speedUnit === "mbs" ? bitRate : rate;
+    $("insDown").title = other(r.down); $("insUp").title = other(r.up);
     paintNetChart();
     $("insNetMask").textContent = netMask ? "SHOW NETWORK NAME AND ADDRESSES" : "HIDE NETWORK NAME AND ADDRESSES";
 
@@ -324,7 +330,6 @@
      The last progress or result is kept here, and drawn again when the section or page comes back. */
   const SPEED_PHASES = { ping: "Measuring latency...", download: "Testing download...", upload: "Testing upload..." };
   const speedButtons = [...$("insSpeedUnit").querySelectorAll("button")];
-  let speedUnit = store.get("insSpeedUnit", "mbps") === "mbs" ? "mbs" : "mbps";
   let speedRunning = false, speedLatest = {}, speedLast = null;
 
   const speedNumber = (v) => (v == null || !Number.isFinite(v) ? "--" : v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2));
@@ -401,6 +406,7 @@
   $("insSpeedBtn").onclick = () => {
     if (typeof invoke !== "function") { $("insSpeedState").textContent = "Speed test requires the desktop app."; return; }
     if (speedRunning) {
+    if (last) paintNetwork(last);
       $("insSpeedState").textContent = "Cancelling...";
       invoke("cancel_speedtest").catch((e) => notifyError("Could not cancel the speed test", e, { key: "speedtest-cancel", level: "warn" }));
       return;

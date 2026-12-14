@@ -12,6 +12,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Changed
 
+- The network chart, its current readings and its peaks now show Mbps by default, the unit providers sell a line in. The Mbps/MB/s switch on the speed test card changes them back to MB/s.
 - The Programs page shows the last list at once when you return to it, while the new numbers are measured.
 - The first numbers on the Programs page arrive sooner, mainly on a busy machine: CPU and memory are now read from Windows directly instead of through WMI.
 

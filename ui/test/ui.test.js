@@ -13,6 +13,12 @@ test("rate formats bytes per second in KB/s and MB/s across boundaries", () => {
   assert.equal(Ui.rate(1e7), "10 MB/s");
 });
 
+test("bitRate formats bytes per second in kbps and Mbps across boundaries", () => {
+  assert.equal(Ui.bitRate(124), "1 kbps");
+  assert.equal(Ui.bitRate(125000), "1.0 Mbps");
+  assert.equal(Ui.bitRate(58.75e6), "470 Mbps");
+});
+
 test("speed formats MB/s across boundaries", () => {
   assert.equal(Ui.speed(0), "0 MB/s");
   assert.equal(Ui.speed(0.004), "0 MB/s");

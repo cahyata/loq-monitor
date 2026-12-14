@@ -8,6 +8,8 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const pressed = (button, on) => { button.classList.toggle("on", on); button.setAttribute("aria-pressed", String(on)); };
   const rate = (b) => (b >= 1e6 ? (b / 1e6).toFixed(b >= 1e7 ? 0 : 1) + " MB/s" : Math.round(b / 1e3) + " KB/s");
+  /** The same bytes per second, in the bits that providers sell a line in. */
+  const bitRate = (b) => (b * 8 >= 1e6 ? (b * 8 / 1e6).toFixed(b * 8 >= 1e7 ? 0 : 1) + " Mbps" : Math.round(b * 8 / 1e3) + " kbps");
   /** A size in gigabytes, as GB or TB; "--" when there is no reading. */
   const bytes = (gb) => (gb == null ? "--" : gb >= 1000 ? (gb / 1000).toFixed(1) + " TB" : Math.round(gb) + " GB");
   /** An amount of data written or read in megabytes, as MB, GB or TB. */
@@ -241,7 +243,7 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
     return { info, error, clear, activeCount: () => active.length };
   }
 
-  return { el, pressed, rate, speed, threadLabel, bytes, moved, noAccess, OLD_SERVICE, clock, hours, money, sortRows, toggleSort, createSortHead, paintTable, errorText, createNotifier };
+  return { el, pressed, rate, bitRate, speed, threadLabel, bytes, moved, noAccess, OLD_SERVICE, clock, hours, money, sortRows, toggleSort, createSortHead, paintTable, errorText, createNotifier };
 })();
 
 if (typeof module !== "undefined") module.exports = Ui;   // for the tests, which run in Node
