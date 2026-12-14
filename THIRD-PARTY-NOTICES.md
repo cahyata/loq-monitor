@@ -15,7 +15,7 @@ LOQ Monitor is released under the MIT License (see `LICENSE`). It uses the compo
 | Microsoft Edge WebView2 loader | Desktop shell | BSD-3-Clause style, Microsoft |
 | `System.Management`, `System.Diagnostics.PerformanceCounter`, `System.Diagnostics.EventLog` and the .NET 8 runtime | WMI, performance counters, Event Log, runtime | MIT |
 | [Tauri](https://tauri.app) 2 and its plugins | Desktop shell | MIT or Apache-2.0 |
-| Rust crates that Tauri depends on | Desktop shell | Mostly MIT or Apache-2.0, a few MPL-2.0, BSD, ISC, Zlib and Unicode. None is GPL only. |
+| Rust crates that the desktop shell depends on | Desktop shell | Mostly MIT or Apache-2.0, a few MPL-2.0, BSD, ISC, Zlib and Unicode. None is GPL only. |
 
 The MPL-2.0 components are used unmodified, as libraries. MPL-2.0 is a file-level license: their source files stay under MPL-2.0, and the rest of this project is not affected. Their source addresses are listed at the top of `THIRD-PARTY-LICENSES.txt`.
 

@@ -49,7 +49,7 @@ Each picture follows the theme of the page you read it on. The app has a dark an
 |---|---|
 | **Overview** | CPU, GPU, RAM, VRAM, storage and battery panels, temperature charts over 1, 10 or 60 minutes, the reason the GPU is held back, and the battery time left. |
 | **Programs** | Every running program with its CPU, memory, GPU, disk and network use, in a table you can sort and filter. Measured only while this page is open. |
-| **Stats** | Drive health, total data written and the programs using the drives. Power draw, energy and cost. CPU and GPU power limits per power mode. Network speed, Wi-Fi signal and ping. Session minimum, average and maximum. |
+| **Stats** | Drive health, total data written and the programs using the drives. Power draw, energy and cost. CPU and GPU power limits per power mode. Network speed, Wi-Fi signal and ping, and a speed test you start yourself. Session minimum, average and maximum. |
 | **Hardware** | Two sections. Sensors: every sensor grouped by hardware, with value, minimum and maximum, a filter and pinned favorites. Machine: device, firmware, Windows, processor, graphics, memory, drives, network and battery facts, with hidden addresses and a plain text report to copy. |
 | **Diagnosis** | Buttons that run the diagnosis tools of Windows, such as the battery report, drive health and a system file check; they repair nothing. The times a temperature passed its limit. Hardware errors, blue screens, driver and drive errors and program crashes from the Windows Event Log, and a history of restarts and shutdowns with their cause. CSV export of the sensor readings of the last 6 hours. |
 | **Care** | What shortens the life of the battery, cooling, drives and adapter and what helps, each tip with its source, plus advice drawn from the current readings. |
@@ -101,7 +101,7 @@ flowchart LR
 - **The app** draws the snapshot and runs without administrator rights.
 - **Costly measurements** (frame rate, program ranking, disk and network activity, network probe, power limits) run only while a window asks for them. The Event Log is read only when the Diagnosis tab asks.
 
-The service listens on the local machine only and rejects web pages from other origins. The network traffic the app itself causes is the update check against GitHub and, while Stats is open, pings to your router and DNS server. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the protocol and design decisions.
+The service listens on the local machine only and rejects web pages from other origins. The network traffic the app itself causes is the update check against GitHub, while Stats is open, pings to your router and DNS server, and, only when you click **RUN SPEED TEST**, a speed test against `speed.cloudflare.com`. The test downloads and uploads up to about 400 MB, and Cloudflare sees your public IP address, which the card shows. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the protocol and design decisions.
 
 ## Build from source
 

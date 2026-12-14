@@ -3,6 +3,7 @@
 // Copyright (c) 2026 cahyata
 mod checks;
 mod overlay;
+mod speedtest;
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -168,6 +169,7 @@ pub fn run() {
         .build(),
     )
     .manage(Mutex::new(overlay::new_state()))
+    .manage(speedtest::new_state())
     .invoke_handler(tauri::generate_handler![
       set_tooltip,
       notify,
@@ -182,7 +184,9 @@ pub fn run() {
       overlay::overlay_show,
       overlay::overlay_is_visible,
       overlay::overlay_raise,
-      overlay::overlay_hotkey
+      overlay::overlay_hotkey,
+      speedtest::run_speedtest,
+      speedtest::cancel_speedtest
     ])
     .on_window_event(|window, event| {
       // The close button of the main window hides it to the tray. "Quit" in the tray menu exits.

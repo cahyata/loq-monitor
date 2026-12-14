@@ -684,6 +684,23 @@ button.src:hover { color: var(--page-accent); text-decoration-style: solid; }
 @media (max-width: 760px) { .netgrid { grid-template-columns: 1fr; } }
 #insightsTab .sysrow.net { grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); gap: 8px; }
 
+/* Speed test card on the Insights page */
+#insSpeedState { margin-left: auto; }
+#insSpeedUnit { gap: 2px; flex: none; }
+#insSpeedUnit button { padding: 2px 8px; font-size: 10px; }
+.speedgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 4px; }
+.speedstat { min-width: 0; display: grid; gap: 4px; padding: 8px 10px; background: var(--surface-inset); border: 1px solid var(--border); }
+.speedstat.dim { opacity: .55; }
+.speedlab { font: bold var(--fs-sub) var(--font-mono); letter-spacing: 1.2px; color: var(--text-muted); }
+.speedstat .bignum { font-size: 34px; }
+.speedstat .unit { font-size: var(--fs-label); }
+.speedbar { height: 8px; margin: 10px 0 0; background: var(--surface-inset); border: 1px solid var(--border); position: relative; overflow: hidden; }
+.speedbar[hidden] { display: none; }
+.speedbar i { position: absolute; inset: 0; background: var(--accent-secondary); transform-origin: left center; transform: scaleX(0); }
+.speedmeta { margin-left: 10px; }
+@media (max-width: 760px) { .speedgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .speedstat .bignum { font-size: 28px; } }
+
 /* ---------- Header: status in the title bar, pages and actions in the bar below ---------- */
 /* Status is read only text on the left of the window controls. It is not a button, so it carries no border. */
 #titlebar .status { margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: var(--fs-sub); letter-spacing: 1px; color: var(--text-muted); }

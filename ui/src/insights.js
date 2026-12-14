@@ -319,6 +319,118 @@
     if (n.dns && n.dns.ip === n.gateway?.ip) ping.append(el("p", "note dim", "The DNS server is the router, so one measurement covers both."));
   }
 
+  /* ---- speed test card ---- */
+  /* The measurement runs in the desktop app, so it keeps going while another section, tab or the tray is showing.
+     The last progress or result is kept here, and drawn again when the section or page comes back. */
+  const SPEED_PHASES = { ping: "Measuring latency...", download: "Testing download...", upload: "Testing upload..." };
+  const speedButtons = [...$("insSpeedUnit").querySelectorAll("button")];
+  let speedUnit = store.get("insSpeedUnit", "mbps") === "mbs" ? "mbs" : "mbps";
+  let speedRunning = false, speedLatest = {}, speedLast = null;
+
+  const speedNumber = (v) => (v == null || !Number.isFinite(v) ? "--" : v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2));
+  const speedMs = (v) => (v == null || !Number.isFinite(v) ? "--" : v.toFixed(Number.isInteger(v) ? 0 : 1));
+  /** Local time when the last test finished, in 24-hour form. */
+  const speedTime = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+
+  /** Server and address under the button; the address still follows the hide toggle. */
+  const speedMeta = (result) => (!result || !result.server ? "" : "via " + result.server
+    + (result.publicIp ? " \u00B7 " + hideIf(result.publicIp) : ""));
+
+  /** Draws the four readings in the chosen unit: one Mbps is an eighth of a MB/s.
+      A tile with no reading yet keeps the last result, dimmed, until this run's value arrives. */
+  function paintSpeedNumbers() {
+    const factor = speedUnit === "mbs" ? 0.125 : 1;
+    const show = (v) => speedNumber(v == null ? null : v * factor);
+    const tiles = [
+      ["insSpeedDown", "insSpeedDownTile", "downloadMbps", show],
+      ["insSpeedUp", "insSpeedUpTile", "uploadMbps", show],
+      ["insSpeedPing", "insSpeedPingTile", "pingMs", speedMs],
+      ["insSpeedJitter", "insSpeedJitterTile", "jitterMs", speedMs],
+    ];
+    for (const [id, tileId, key, format] of tiles) {
+      const waiting = speedRunning && speedLatest[key] == null && speedLast && speedLast[key] != null;
+      $(id).textContent = format(waiting ? speedLast[key] : speedLatest[key] ?? null);
+      $(tileId).classList.toggle("dim", !!waiting);
+    }
+    $("insSpeedDownUnit").textContent = speedUnit === "mbs" ? "MB/s" : "Mbps";
+    $("insSpeedUpUnit").textContent = $("insSpeedDownUnit").textContent;
+    for (const b of speedButtons) pressed(b, b.dataset.unit === speedUnit);
+  }
+
+  function paintSpeed() {
+    paintSpeedNumbers();
+    $("insSpeedBtn").textContent = speedRunning ? "CANCEL SPEED TEST" : "RUN SPEED TEST";
+    if (!speedRunning) $("insSpeedMeta").textContent = speedMeta(speedLast);
+  }
+
+  function speedBar(pct) {
+    $("insSpeedBar").hidden = false;
+    $("insSpeedFill").style.transform = `scaleX(${Math.max(0, Math.min(1, (Number(pct) || 0) / 100))})`;
+  }
+
+  /** Keeps each reading it is given; progress events repeat the earlier ones on every phase. */
+  function speedApply(p) {
+    if (p.pingMs != null) speedLatest.pingMs = p.pingMs;
+    if (p.jitterMs != null) speedLatest.jitterMs = p.jitterMs;
+    if (p.downloadMbps != null) speedLatest.downloadMbps = p.downloadMbps;
+    if (p.uploadMbps != null) speedLatest.uploadMbps = p.uploadMbps;
+    if (p.progressPct != null) { speedBar(p.progressPct); $("insSpeedMeta").textContent = p.progressPct + " %"; }
+    if (SPEED_PHASES[p.phase]) $("insSpeedState").textContent = SPEED_PHASES[p.phase];
+    paintSpeedNumbers();
+  }
+
+  /** The run is over: show the last completed result everywhere, or blanks when there is none. */
+  function speedFinish() {
+    speedRunning = false;
+    $("insSpeedBar").hidden = true;
+    speedLatest = speedLast ? {
+      downloadMbps: speedLast.downloadMbps, uploadMbps: speedLast.uploadMbps,
+      pingMs: speedLast.pingMs, jitterMs: speedLast.jitterMs,
+    } : {};
+    paintSpeed();
+  }
+
+  window.__TAURI__?.event?.listen("speedtest-progress", (e) => speedApply(e.payload ?? {}));
+
+  for (const b of speedButtons) b.onclick = () => {
+    speedUnit = b.dataset.unit === "mbs" ? "mbs" : "mbps";
+    store.set("insSpeedUnit", speedUnit);
+    paintSpeedNumbers();   // a unit change never re-runs the test
+  };
+
+  $("insSpeedBtn").onclick = () => {
+    if (typeof invoke !== "function") { $("insSpeedState").textContent = "Speed test requires the desktop app."; return; }
+    if (speedRunning) {
+      $("insSpeedState").textContent = "Cancelling...";
+      invoke("cancel_speedtest").catch((e) => notifyError("Could not cancel the speed test", e, { key: "speedtest-cancel", level: "warn" }));
+      return;
+    }
+    speedRunning = true;
+    speedLatest = {};
+    $("insSpeedState").textContent = "Starting...";
+    $("insSpeedMeta").textContent = "";
+    speedBar(0);
+    paintSpeed();
+    invoke("run_speedtest").then((r) => {
+      const result = r ?? {};
+      speedLast = {
+        downloadMbps: result.downloadMbps, uploadMbps: result.uploadMbps,
+        pingMs: result.pingMs, jitterMs: result.jitterMs,
+        server: result.server ?? null, publicIp: result.publicIp ?? null,
+        at: new Date(),
+      };
+      speedFinish();
+      $("insSpeedState").textContent = "Tested " + speedTime(speedLast.at);
+    }).catch((e) => {
+      const cancelled = /cancel/i.test(Ui.errorText(e));
+      const showing = speedLast ? " \u00B7 showing " + speedTime(speedLast.at) + " result" : "";
+      speedFinish();
+      $("insSpeedState").textContent = (cancelled ? "Cancelled" : "Failed") + showing;
+      if (!cancelled) notifyError("Speed test failed", e, { key: "speedtest" });
+    });
+  };
+  paintSpeed();
+
   /* ---- storage card ---- */
   /** The words for what the rules found on a drive. */
   function driveState(d) {
@@ -436,12 +548,12 @@
 
   function paint() {
     if (!last) return;
-    paintPower(); paintLimits(last); paintLimitsCard(last); paintNetwork(last); paintStorage(last); paintStats();
+    paintPower(); paintLimits(last); paintLimitsCard(last); paintNetwork(last); paintSpeed(); paintStorage(last); paintStats();
   }
 
   /* ---- controls ---- */
   $("insDiskMore").onclick = () => { allDisk = !allDisk; if (last) paintStorage(last); };
-  $("insNetMask").onclick = () => { netMask = !netMask; store.set("insmask", netMask ? "on" : "off"); if (last) paintNetwork(last); };
+  $("insNetMask").onclick = () => { netMask = !netMask; store.set("insmask", netMask ? "on" : "off"); if (last) paintNetwork(last); paintSpeed(); };
   confirmTwice($("insReset"), "CLICK AGAIN TO RESET", () => { ledger.reset(Date.now()); if (last) paint(); });
   $("insTariff").onclick = () => openSettings("power", "cfgTariff");
   addEventListener("beforeunload", saveDay);
