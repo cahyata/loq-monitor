@@ -9,7 +9,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 - The Diagnosis page now reads more of the Windows Event Log: Windows running low on memory (with the programs using most), Windows services that stop unexpectedly, the firmware limiting the processor speed and updates that failed to install.
 - A **TIMELINE** panel merges problems, Windows updates, graphics driver installs and heat history by time, and a finding says when a problem was first seen shortly after such a change.
 - A row of symptoms above the findings (shuts down, slow, crashes, too hot, battery, internet, storage) shows the findings and checks that fit.
-- A Windows check now shows **Passed** or **Problem found** when its answer says so clearly, and keeps that verdict with its date.
+- A Windows check now shows **Passed** or **Problem found** when its answer says so clearly, and keeps that verdict with its date. A desktop notification says when a check finishes, unless notifications are off in Settings.
 - **SAVE REPORT** writes the findings, check verdicts and timeline to a text file in Downloads, without serial numbers or the user name.
 - A **FINDINGS** panel at the top of the Diagnosis page lists what needs attention, worst first, with the evidence and a next step: blue screens and sudden shutdowns, hardware, graphics driver and drive errors, programs that keep crashing, heat history, drive health and battery wear.
 - The sensor service keeps the last 10 minutes of readings of each past run on disk, also while the app is closed, so a blue screen or sudden shutdown can show the temperatures, load and power from just before it. The readings hold no program names, serial numbers or user name.

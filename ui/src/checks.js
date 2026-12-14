@@ -4,8 +4,8 @@
 "use strict";
 /* One button for each diagnosis tool of Windows. The app runs them (src-tauri/src/checks.rs), not the
    sensor service. CheckResults (checkresults.js) reads a clear pass or problem from the answer; only that
-   verdict is kept, and `Checks.results()` hands the last ones to the findings and the report. Shares $, Ui,
-   store and invoke with main.js. */
+   verdict is kept, and `Checks.results()` hands the last ones to the findings and the report. A finished run
+   raises a desktop notification, unless those are off in Settings. Shares $, Ui, store and invoke with main.js. */
 
 /** The checks in the order they show. `id` must match one in checks.rs. Tested in ui/test/checks.test.js. */
 const Checks = (() => {
@@ -26,7 +26,15 @@ const Checks = (() => {
     { id: "wifi", name: "Wi-Fi report", what: "Connections and drops of the last 3 days.", admin: true },
     { id: "memory", name: "Memory test", what: "Opens Windows Memory Diagnostic. The test runs while the laptop restarts.", admin: true },
   ];
-  return { LIST };
+  /** The desktop notification for a finished run, or null for a check that only opens a Windows window. */
+  function notice(check, verdict, answer) {
+    if (check.id === "memory") return null;
+    const how = !verdict ? "finished" : verdict.level === "ok" ? "passed" : "found a problem";
+    const body = verdict?.text ?? (answer.includes("\n") ? "The result is on the Diagnosis page." : answer);
+    return { title: `LOQ Monitor: ${check.name} ${how}`, body };
+  }
+
+  return { LIST, notice };
 })();
 
 if (typeof module !== "undefined") module.exports = Checks;
@@ -59,6 +67,12 @@ if (typeof document !== "undefined") (() => {
     else delete saved[check.id];
     store.set("checkresults", JSON.stringify(saved));
     document.dispatchEvent(new Event("checkdone"));
+    return verdict;
+  }
+  /** Some checks take minutes, so the person is usually in another window when one ends. */
+  function tell(message) {
+    if (!message || store.get("alerts", "on") !== "on") return;
+    invoke("notify", message).catch((e) => notifyError("Could not show desktop notification", e, { key: "desktop-notify", dedupeMs: 60_000 }));
   }
 
   /** The box with the output of a check, and a button that copies it. */
@@ -99,12 +113,14 @@ if (typeof document !== "undefined") (() => {
       status.textContent = "Finished at " + time() + (long ? "." : ": " + answer);
       output.text.textContent = long ? answer : "";
       output.box.hidden = !long;
-      remember(check, answer);
+      const judged = remember(check, answer);
       showVerdict(check.id, verdict);
+      tell(Checks.notice(check, judged, answer));
     } catch (e) {
       status.className = "note warn";
       status.textContent = Ui.errorText(e);
       notifyError(check.name + " failed", e, { dedupeMs: 0 });
+      tell({ title: `LOQ Monitor: ${check.name} did not finish`, body: Ui.errorText(e) });
     } finally {
       buttons.forEach((b) => { b.disabled = false; });
       button.textContent = "RUN";

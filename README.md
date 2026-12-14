@@ -57,7 +57,7 @@ Each picture follows the theme of the page you read it on. The app has a dark an
 
 Also included:
 
-- Desktop notifications when the CPU, GPU or GPU hotspot stays above your limits.
+- Desktop notifications when the CPU, GPU or GPU hotspot stays above your limits, and when a Windows check finishes.
 - An option to start in the tray when you sign in (**SETTINGS > General > Startup**).
 - A tray icon, a small always-on-top mini window, dark, light and system themes, and °C or °F.
 - Settings that save as you change them.
