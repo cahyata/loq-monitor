@@ -381,8 +381,10 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
   }
 
   const format = { temp: tdeg, time: when };
-  const build = ({ events, heat, snapshot, records }) =>
-    Findings.build({ events, heat, snapshot, limits: CFG, records, results: checkResults(), now: Date.now(), format });
+  const view = (state) => DiagnosisView.view({
+    events: state.events, heat: state.heat, records: state.records, results: checkResults(),
+    snapshot: state.snapshot, limits: CFG, symptom, loading: state.loading, now: Date.now(), format,
+  });
 
   const symptomButtons = Symptoms.LIST.map((s) => {
     const b = button(s.label.toUpperCase());
@@ -415,11 +417,12 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
     }
   }
   async function report() {
-    const state = latest, model = build(state), since = Date.now() - 30 * 86_400_000;
-    const timeline = Timeline.build({ events: state.events, heat: state.heat, now: Date.now(), format })
-      .filter((r) => r.time >= since).map((r) => ({ ...r, when: when(r.time) }));
-    const results = Object.values(checkResults()).map((r) => ({ name: r.name, level: r.level, text: r.text, when: when(r.at) }));
-    return Report.text({ date: new Date().toLocaleString("en-GB"), laptop: await laptop(), items: model.items, notes: model.notes, results, timeline });
+    const state = latest, now = Date.now();
+    return DiagnosisView.reportText({
+      events: state.events, heat: state.heat, records: state.records, results: checkResults(),
+      snapshot: state.snapshot, limits: CFG, symptom, loading: state.loading,
+      now, format, date: new Date(now).toLocaleString("en-GB"), laptop: await laptop(),
+    });
   }
   $("findReport").onclick = async () => {
     if (!latest) return;
@@ -450,15 +453,7 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
   /** Draws the panel, and leaves it alone when nothing in it changed, so a selection or the focus stays put. */
   function paint(state) {
     latest = state;
-    const { events, records, loading } = state;
-    const model = build(state);
-    const { items, checks } = Symptoms.filter(model.items, symptom);
-    const reading = loading && !events;
-    const notes = reading ? [] : [...model.notes];
-    if (records === null && !loading && events) notes.push("The crash readings could not be read.");
-    const summary = reading ? "Reading the Windows Event Log..."
-      : items.length || !model.complete ? ""
-      : symptom === "all" ? `No problems found in the last ${events.days} days.` : `Nothing recorded in the last ${events.days} days points to this.`;
+    const { items, notes, summary, checks } = view(state);
     const next = JSON.stringify([items.map((i) => ({ ...i, record: i.record?.end ?? null })), notes, summary, unit, symptom, checkList().length]);
     if (next === drawn) return;
     drawn = next;

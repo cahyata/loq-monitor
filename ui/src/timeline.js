@@ -102,7 +102,7 @@ const TimelinePanel = typeof document === "undefined" ? null : (() => {
   function paint(state) {
     latest = state;
     const { events, heat } = state;
-    const rows = Timeline.filter(Timeline.build({ events, heat, now: Date.now(), format: { temp: tdeg } }), $("timeType").value);
+    const rows = Timeline.filter(DiagnosisView.view({ events, heat, now: Date.now(), format: { temp: tdeg } }).timeline, $("timeType").value);
     const next = JSON.stringify([rows, all]);
     if (next === drawn) return;
     drawn = next;
