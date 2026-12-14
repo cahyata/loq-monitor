@@ -32,6 +32,12 @@ sealed class RequestGate(Func<string> latestSnapshotJson, Func<string> systemJso
     public bool AllowsWebSocket(string origin, string path, bool isWebSocket) =>
         IsAllowed(origin) && isWebSocket && path == "/ws";
 
+    /// <summary>Reads the System page facts ahead of the first request, so the page opens without waiting.</summary>
+    public void WarmSystem()
+    {
+        lock (_systemGate) _systemJson ??= systemJson();
+    }
+
     /// <summary>Decides the status, body and CORS header of one non-WebSocket request.</summary>
     public GateAnswer Answer(string origin, string path, NameValueCollection query, long nowMs)
     {

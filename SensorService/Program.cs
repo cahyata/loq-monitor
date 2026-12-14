@@ -65,6 +65,7 @@ var requestGate = new RequestGate(
     () => JsonSerializer.Serialize(SystemInfo.Collect(), jsonOptions),
     days => JsonSerializer.Serialize(EventHistory.Collect(days), jsonOptions),
     () => flight.Json());
+_ = Task.Run(() => { try { requestGate.WarmSystem(); } catch { /* the page reads it again on request */ } });
 
 var listener = new HttpListener();
 listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
