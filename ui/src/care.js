@@ -140,10 +140,7 @@
       degraded: (v) => [`The battery now holds ${Math.round(100 - v)} % of its design capacity. This wear is permanent; replace the battery when the running time no longer suits you.`, null],
     };
     for (const x of Rules.batteryCare(s.battery)) out.push([x.level, ...BATTERY[x.kind](x.value), topic("BATTERY")]);
-    let heat = [];
-    try { heat = JSON.parse(store.get("heatlog", "[]")); }
-    catch (e) { notifyError("Could not load heat history for care advice", e, { key: "care-heatlog", level: "warn" }); }
-    const recent = Array.isArray(heat) ? heat.filter((r) => r?.e >= Date.now() - 7 * 86_400_000).length : 0;
+    const recent = HeatHistory.recent(7).length;
     if (recent) out.push(["warn", `A temperature passed its limit ${recent === 1 ? "once" : recent + " times"} in the last 7 days (see Diagnosis). Check that the vents are free of dust and the laptop stands on a firm surface.`, "lenovoCool", topic("HEAT")]);
     return out;
   }

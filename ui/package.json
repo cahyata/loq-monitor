@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tauri dev",
     "tauri": "tauri",
-    "test": "node --test test/rules.test.js test/heat.test.js test/pages.test.js test/link.test.js test/programs.test.js test/ledger.test.js test/hardware.test.js test/diag.test.js test/recording.test.js test/checks.test.js test/ui.test.js test/prefs.test.js test/findings.test.js test/checkresults.test.js test/symptoms.test.js test/report.test.js test/timeline.test.js test/savedfile.test.js test/diagnosisview.test.js test/diagsource.test.js test/commands.test.js test/speedtest.test.js"
+    "test": "node --test test/rules.test.js test/heat.test.js test/pages.test.js test/link.test.js test/programs.test.js test/ledger.test.js test/hardware.test.js test/diag.test.js test/recording.test.js test/checks.test.js test/ui.test.js test/prefs.test.js test/findings.test.js test/checkresults.test.js test/symptoms.test.js test/report.test.js test/timeline.test.js test/savedfile.test.js test/diagnosisview.test.js test/diagsource.test.js test/commands.test.js test/speedtest.test.js test/heathistory.test.js"
   },
   "keywords": [],
   "author": "",
