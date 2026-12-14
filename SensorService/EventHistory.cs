@@ -17,13 +17,14 @@ static class EventHistory
 
     public record Event(long Time, string Kind, string Level, string Title, string? Detail, string Source, int Id);
     public record Program(string Name, int Crashes, int Hangs, long Last, string? Module, string? Code);
-    public record Result(long CollectedAt, int Days, Event[] Events, Program[] Programs, PowerHistory.PowerEvent[] PowerEvents, string[] Failed);
+    public record Result(long CollectedAt, int Days, Event[] Events, Program[] Programs, PowerHistory.PowerEvent[] PowerEvents, string[] Failed, ChangeHistory.Change[] Changes);
 
     public static Result Collect(int days)
     {
         var window = (long)TimeSpan.FromDays(days).TotalMilliseconds;
         var events = new List<Event>();
         var powerEvents = new List<PowerHistory.PowerEvent>();
+        var changes = new List<ChangeHistory.Change>();
         var failed = new HashSet<string>();
 
         void System(string filter, Func<EventRecord, (string Kind, string Level, string Title, string? Detail)?> map) =>
@@ -91,6 +92,45 @@ static class EventHistory
         System("(Provider[@Name='Ntfs'] or Provider[@Name='Microsoft-Windows-Ntfs']) and EventID=55", _ =>
             ("drive", "hot", "File system damage found", "Run a disk check on the volume"));
 
+        // Windows names the three programs that used the most memory when it ran short.
+        System("Provider[@Name='Microsoft-Windows-Resource-Exhaustion-Detector'] and EventID=2004", e =>
+            ("memory", "warn", "Windows ran low on memory", ChangeHistory.MemoryHogs(e.ToXml())));
+
+        // Service Control Manager adds a per-user suffix to some names; the plain name is more useful.
+        System("Provider[@Name='Service Control Manager'] and (EventID=7031 or EventID=7034)", e =>
+        {
+            var name = Text(e, 0);
+            return ("service", "warn", "A Windows service stopped unexpectedly",
+                name is null ? null : ChangeHistory.ServiceName(name));
+        });
+
+        // Firmware capped the processor speed, for example when the laptop is hot or unplugged.
+        System("Provider[@Name='Microsoft-Windows-Kernel-Processor-Power'] and EventID=37", e =>
+            ("cpulimit", "warn", "Firmware limited the processor speed", null));
+
+        // Event 20 is a failed update: the title names it, the code says why it failed.
+        System("Provider[@Name='Microsoft-Windows-WindowsUpdateClient'] and EventID=20", e =>
+        {
+            // Windows stores the code as a signed number; its own pages name it in hexadecimal.
+            var code = int.TryParse(Text(e, 0), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n)
+                ? "0x" + unchecked((uint)n).ToString("X8") : Text(e, 0);
+            var title = Text(e, 1);
+            if (title is not null && ChangeHistory.IsRoutine(title)) return null;
+            var detail = title is null
+                ? (code is null ? null : "error " + code)
+                : (code is null ? title : title + " (error " + code + ")");
+            return ("update", "warn", "A Windows update failed to install", detail);
+        });
+
+        // Successful updates are changes, not problems. Nearly every entry is a routine one that the filter drops
+        // after reading, so this read goes further than the others.
+        Read("System", "Provider[@Name='Microsoft-Windows-WindowsUpdateClient'] and EventID=19", window, failed, e =>
+        {
+            var title = Text(e, 0);
+            if (title is null || ChangeHistory.IsRoutine(title)) return;
+            changes.Add(new ChangeHistory.Change(Time(e), "update", title, null));
+        }, PerQuery * 10);
+
         var programs = new Dictionary<string, Program>(StringComparer.OrdinalIgnoreCase);
         void Add(EventRecord e, bool hang)
         {
@@ -110,16 +150,20 @@ static class EventHistory
             events.OrderByDescending(x => x.Time).ToArray(),
             programs.Values.OrderByDescending(p => p.Crashes + p.Hangs).ThenByDescending(p => p.Last).Take(MaxPrograms).ToArray(),
             PowerHistory.Deduplicate(powerEvents),
-            failed.ToArray());
+            failed.ToArray(),
+            changes.Concat(ChangeHistory.Drivers(
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "DriverStore", "FileRepository"),
+                    DateTime.UtcNow.AddDays(-days)))
+                .OrderByDescending(c => c.Time).ToArray());
     }
 
-    static void Read(string log, string filter, long windowMs, HashSet<string> failed, Action<EventRecord> take)
+    static void Read(string log, string filter, long windowMs, HashSet<string> failed, Action<EventRecord> take, int limit = PerQuery)
     {
         try
         {
             var xpath = string.Create(CultureInfo.InvariantCulture, $"*[System[{filter} and TimeCreated[timediff(@SystemTime) <= {windowMs}]]]");
             using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, xpath) { ReverseDirection = true });
-            for (var n = 0; n < PerQuery; n++)
+            for (var n = 0; n < limit; n++)
             {
                 using var e = reader.ReadEvent();
                 if (e is null) break;
