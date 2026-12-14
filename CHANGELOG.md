@@ -6,6 +6,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Changed
 
+- The Diagnosis page loads the Event Log about five times sooner: the service runs its reads at the same time.
+- The System page opens at once: the service reads it when it starts, and the read now takes about 0.2 s instead of about a second, mainly because the network adapters come from a faster source.
+- The Insights tab's program scan reads GPU use directly from the performance counters instead of through WMI, which takes a few milliseconds instead of about 50.
+
 - The temperature charts and the network chart show only readings from the chosen time, so "last 10 min" no longer includes readings from before the laptop slept.
 
 ### Fixed

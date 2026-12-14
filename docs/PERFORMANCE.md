@@ -35,3 +35,17 @@ Measurements and decisions for CPU use. Numbers are percent of one core on the t
 | Ask only for GPU engines with a nonzero running total in the program scan | Insights service CPU 8.9 to 13.6 % (average 10.7), then 6.6 to 8.8 % (average 7.8), in two alternating pairs | kept | The query returned 717 rows and 6 times the work for 91 useful rows. |
 | Scan programs every 4 s instead of 3 s | about 0.5 points | not done | Not measurable against the noise, and the list gets staler. |
 | Time of the Insights page itself | 0.19 s of main thread in 10 s | not done | Nothing to gain. |
+
+## Waiting time
+
+How long a page waits for the service, in milliseconds on the test machine. Measured with a timing program, not kept in the repository, that compiles the service sources and runs each read three times, non-elevated. Through the installed service the numbers were higher (System 1.7 s, Event Log 3 to 4 s).
+
+| Idea | Before, after | Verdict | Why |
+|---|---|---|---|
+| Run the 16 Event Log reads of the Diagnosis page at the same time, and map their rows afterwards in the usual order | 1,150 ms, then 190 to 220 ms | kept | Each read waits about 65 ms on the Event Log service, even when it finds nothing. Mapping after the reads keeps the answer the same. |
+| Take each driver store folder's creation time from the directory listing | 104 ms, then 58 ms | kept | The old code asked for the time of about 1,000 folders one call at a time. |
+| Read the System page parts at the same time | 900 ms, then 700 ms | kept | One part, the network adapters, took 770 ms of it. |
+| Read adapter names and link speeds from `MSFT_NetAdapter` instead of `Win32_NetworkAdapter` | System page 700 ms, then 160 to 180 ms | kept | `Win32_NetworkAdapter` takes about 630 ms with or without a filter; `MSFT_NetAdapter` lists the same adapters with the same speeds in about 65 ms. |
+| Read the System page once when the service starts | first open 160 ms, then 0 | kept | The facts do not change while the service runs, and the read happens while nothing waits for it. |
+| Read GPU engine counters straight from the performance counters instead of WMI | 40 to 80 ms a program scan, then 2 to 4 ms | kept | Same instance names, values and timestamps. The first read takes about a second while Windows loads the counter set, so the service does it in the background at start. |
+| Run the Lenovo readings and the LHM update of a tick at the same time | | not done | The tick runs once a second either way, so it would only make readings about 0.1 s fresher, and it can only be measured as administrator. |
