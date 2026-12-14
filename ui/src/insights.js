@@ -337,9 +337,8 @@
   /** Local time when the last test finished, in 24-hour form. */
   const speedTime = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 
-  /** Server and address under the button; the address still follows the hide toggle. */
-  const speedMeta = (result) => (!result || !result.server ? "" : "via " + result.server
-    + (result.publicIp ? " \u00B7 " + hideIf(result.publicIp) : ""));
+  /** The address under the button; it follows the hide toggle. */
+  const speedMeta = (result) => (result?.publicIp ? "Your IP: " + hideIf(result.publicIp) : "");
 
   /** Draws the four readings in the chosen unit: one Mbps is an eighth of a MB/s.
       A tile with no reading yet keeps the last result, dimmed, until this run's value arrives. */
@@ -366,6 +365,10 @@
     paintSpeedNumbers();
     $("insSpeedBtn").textContent = speedRunning ? "CANCEL SPEED TEST" : "RUN SPEED TEST";
     if (!speedRunning) $("insSpeedMeta").textContent = speedMeta(speedLast);
+    const mask = $("insSpeedMask");
+    mask.hidden = speedRunning || !speedLast?.publicIp;
+    mask.textContent = netMask ? "SHOW IP" : "HIDE IP";
+    mask.title = (netMask ? "Show" : "Hide") + " network name and addresses";
   }
 
   function speedBar(pct) {
@@ -380,7 +383,9 @@
     if (p.downloadMbps != null) speedLatest.downloadMbps = p.downloadMbps;
     if (p.uploadMbps != null) speedLatest.uploadMbps = p.uploadMbps;
     if (p.progressPct != null) { speedBar(p.progressPct); $("insSpeedMeta").textContent = p.progressPct + " %"; }
-    if (SPEED_PHASES[p.phase]) $("insSpeedState").textContent = SPEED_PHASES[p.phase];
+    // Written only on a change: a screen reader reads the line out each time it is set.
+    const phase = SPEED_PHASES[p.phase], state = $("insSpeedState");
+    if (phase && state.textContent !== phase) state.textContent = phase;
     paintSpeedNumbers();
   }
 
@@ -401,12 +406,12 @@
     speedUnit = b.dataset.unit === "mbs" ? "mbs" : "mbps";
     store.set("insSpeedUnit", speedUnit);
     paintSpeedNumbers();   // a unit change never re-runs the test
+    if (last) paintNetwork(last);
   };
 
   $("insSpeedBtn").onclick = () => {
     if (typeof invoke !== "function") { $("insSpeedState").textContent = "Speed test requires the desktop app."; return; }
     if (speedRunning) {
-    if (last) paintNetwork(last);
       $("insSpeedState").textContent = "Cancelling...";
       invoke("cancel_speedtest").catch((e) => notifyError("Could not cancel the speed test", e, { key: "speedtest-cancel", level: "warn" }));
       return;
@@ -422,7 +427,7 @@
       speedLast = {
         downloadMbps: result.downloadMbps, uploadMbps: result.uploadMbps,
         pingMs: result.pingMs, jitterMs: result.jitterMs,
-        server: result.server ?? null, publicIp: result.publicIp ?? null,
+        publicIp: result.publicIp ?? null,
         at: new Date(),
       };
       speedFinish();
@@ -559,7 +564,9 @@
 
   /* ---- controls ---- */
   $("insDiskMore").onclick = () => { allDisk = !allDisk; if (last) paintStorage(last); };
-  $("insNetMask").onclick = () => { netMask = !netMask; store.set("insmask", netMask ? "on" : "off"); if (last) paintNetwork(last); paintSpeed(); };
+  const toggleMask = () => { netMask = !netMask; store.set("insmask", netMask ? "on" : "off"); if (last) paintNetwork(last); paintSpeed(); };
+  $("insNetMask").onclick = toggleMask;
+  $("insSpeedMask").onclick = toggleMask;
   confirmTwice($("insReset"), "CLICK AGAIN TO RESET", () => { ledger.reset(Date.now()); if (last) paint(); });
   $("insTariff").onclick = () => openSettings("power", "cfgTariff");
   addEventListener("beforeunload", saveDay);

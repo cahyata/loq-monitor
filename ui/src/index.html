@@ -218,17 +218,16 @@
           <p class="more"><button type="button" id="insNetMask" class="act"></button></p>
         </section>
         <section class="panel mini wide" data-sec="net" id="insSpeedPanel">
-          <div class="ph"><h2 class="ptit">SPEED TEST</h2><span class="dim" id="insSpeedState"></span><span class="seg" id="insSpeedUnit" role="group" aria-label="Network speed unit" title="Also used by the network chart"><button type="button" data-unit="mbps">Mbps</button><button type="button" data-unit="mbs">MB/s</button></span></div>
-          <p class="note lead" id="insSpeedNote">Measures download, upload, latency, and jitter against Cloudflare's nearest edge server.</p>
+          <div class="ph"><h2 class="ptit">SPEED TEST</h2><span class="dim" id="insSpeedState" role="status"></span><span class="seg" id="insSpeedUnit" role="group" aria-label="Network speed unit" title="Also used by the network chart"><button type="button" data-unit="mbps">Mbps</button><button type="button" data-unit="mbs">MB/s</button></span></div>
           <div class="speedgrid">
             <div class="speedstat" id="insSpeedDownTile"><span class="speedlab">DOWNLOAD</span><div class="bigrow"><span class="bignum" id="insSpeedDown">--</span><span class="unit" id="insSpeedDownUnit">Mbps</span></div></div>
             <div class="speedstat" id="insSpeedUpTile"><span class="speedlab">UPLOAD</span><div class="bigrow"><span class="bignum" id="insSpeedUp">--</span><span class="unit" id="insSpeedUpUnit">Mbps</span></div></div>
-            <div class="speedstat" id="insSpeedPingTile"><span class="speedlab">LATENCY</span><div class="bigrow"><span class="bignum" id="insSpeedPing">--</span><span class="unit">ms to Cloudflare</span></div></div>
-            <div class="speedstat" id="insSpeedJitterTile"><span class="speedlab">JITTER</span><div class="bigrow"><span class="bignum" id="insSpeedJitter">--</span><span class="unit">ms</span></div></div>
+            <div class="speedstat minor" id="insSpeedPingTile"><span class="speedlab">LATENCY</span><div class="bigrow"><span class="bignum" id="insSpeedPing">--</span><span class="unit">ms to Cloudflare</span></div></div>
+            <div class="speedstat minor" id="insSpeedJitterTile"><span class="speedlab">JITTER</span><div class="bigrow"><span class="bignum" id="insSpeedJitter">--</span><span class="unit">ms</span></div></div>
           </div>
           <div class="ltrack speedbar" id="insSpeedBar" hidden><i id="insSpeedFill"></i></div>
-          <p class="more"><button type="button" id="insSpeedBtn" class="act">RUN SPEED TEST</button><span class="dim speedmeta" id="insSpeedMeta"></span></p>
-          <p class="foot">Uses Cloudflare's free speed test endpoint (speed.cloudflare.com). Uses 6 connections, up to 15 s and 200 MB down, then 12 s and 200 MB up.</p>
+          <p class="more"><button type="button" id="insSpeedBtn" class="act">RUN SPEED TEST</button><span class="dim speedmeta">Uses up to 400 MB</span><span class="dim speedmeta" id="insSpeedMeta"></span> <button type="button" id="insSpeedMask" class="act ghost" hidden></button></p>
+          <p class="foot">Runs against speed.cloudflare.com over 6 connections: up to 15 s and 200 MB down, then 12 s and 200 MB up.</p>
         </section>
         <section class="panel mini wide" data-sec="disks">
           <div class="ph"><h2 class="ptit">STORAGE</h2><span class="dim" id="insDiskState"></span></div>

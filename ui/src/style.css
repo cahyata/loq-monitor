@@ -694,6 +694,9 @@ button.src:hover { color: var(--page-accent); text-decoration-style: solid; }
 .speedlab { font: bold var(--fs-sub) var(--font-mono); letter-spacing: 1.2px; color: var(--text-muted); }
 .speedstat .bignum { font-size: 34px; }
 .speedstat .unit { font-size: var(--fs-label); }
+/* Latency and jitter support the two speeds, so they are smaller and share their baseline. */
+.speedstat.minor { align-content: space-between; }
+.speedstat.minor .bignum { font-size: 24px; }
 .speedbar { height: 8px; margin: 10px 0 0; background: var(--surface-inset); border: 1px solid var(--border); position: relative; overflow: hidden; }
 .speedbar[hidden] { display: none; }
 .speedbar i { position: absolute; inset: 0; background: var(--accent-secondary); transform-origin: left center; transform: scaleX(0); }
