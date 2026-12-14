@@ -20,42 +20,29 @@ sealed class FpsMeter : IOnDemand, IDisposable
     readonly object _gate = new();
     readonly Dictionary<int, Queue<(long At, double Ms)>> _frames = new();
     readonly string? _exe;
+    readonly CountedDemand _demand;
     Process? _proc;
     IntPtr _job;
-    int _demand;
-    long _lastStopRequest;
 
     public FpsMeter()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "PresentMon.exe");
         _exe = File.Exists(path) ? path : null;
+        _demand = new CountedDemand(_gate,
+            start: () => { if (_proc is null) Start(); },
+            stop: () => { if (_proc is not null) Stop(); },
+            now: () => Environment.TickCount64, stopDelayMs: 5000);
     }
 
     /// <summary>False when PresentMon.exe is not next to the service.</summary>
     public bool Available => _exe is not null;
 
-    public void Acquire()
-    {
-        lock (_gate) { _demand++; if (_proc is null) Start(); }
-    }
+    public void Acquire() => _demand.Acquire();
 
-    public void Release()
-    {
-        lock (_gate)
-        {
-            if (_demand > 0) _demand--;
-            if (_demand == 0) _lastStopRequest = Environment.TickCount64;
-        }
-    }
+    public void Release() => _demand.Release();
 
     /// <summary>Called once per second: stops PresentMon a few seconds after the last client let go.</summary>
-    public void Tick()
-    {
-        lock (_gate)
-        {
-            if (_demand == 0 && _proc is not null && Environment.TickCount64 - _lastStopRequest > 5000) Stop();
-        }
-    }
+    public void Tick() => _demand.Tick();
 
     void Start()
     {
@@ -149,7 +136,7 @@ sealed class FpsMeter : IOnDemand, IDisposable
         return new FpsInfo(name, (float)Math.Round(1000 / avg, 1), (float)Math.Round(avg, 1), (float)Math.Round(1000 / low, 1));
     }
 
-    public void Dispose() { lock (_gate) { _demand = 0; Stop(); } if (_job != IntPtr.Zero) CloseHandle(_job); }
+    public void Dispose() { lock (_gate) { _demand.Reset(); Stop(); } if (_job != IntPtr.Zero) CloseHandle(_job); }
 
     static void Log(string msg)
     {

@@ -5,44 +5,12 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Threading.Channels;
 
-/// <summary>Data the service measures only while at least one client asks for it. Every Acquire is matched by one Release.</summary>
-interface IOnDemand
-{
-    void Acquire();
-    void Release();
-}
-
-/// <summary>An on-demand request that only has to be counted: the reader looks at <see cref="Wanted"/>.</summary>
-sealed class DemandCount : IOnDemand
-{
-    int _count;
-    public bool Wanted => Volatile.Read(ref _count) > 0;
-    public void Acquire() => Interlocked.Increment(ref _count);
-    public void Release() => Interlocked.Decrement(ref _count);
-}
-
-/// <summary>
-/// The request for the full program list. It needs the scan too, so asking for it also asks <paramref name="sampler"/>.
-/// </summary>
-sealed class ProgramListDemand(IOnDemand sampler, Action? onFirstAcquire = null) : IOnDemand
-{
-    int _count;
-    public bool Wanted => Volatile.Read(ref _count) > 0;
-    public void Acquire()
-    {
-        var first = Interlocked.Increment(ref _count) == 1;
-        sampler.Acquire();
-        if (first) onFirstAcquire?.Invoke();
-    }
-    public void Release() { Interlocked.Decrement(ref _count); sampler.Release(); }
-}
-
 /// <summary>
 /// One connected client: its commands, the on-demand data it asked for, and the snapshots on their way to it.
 /// Each client is sent on its own, so a slow one never holds up the sensor loop or the other clients. It gets
 /// only the newest snapshot, and it is disconnected when one send takes longer than the limit.
 /// </summary>
-sealed class ClientSession(WebSocket socket, IReadOnlyDictionary<string, IOnDemand> onDemand, Action resetMinMax, TimeSpan sendLimit)
+sealed class ClientSession(WebSocket socket, OnDemandReadings readings, Action resetMinMax, TimeSpan sendLimit)
 {
     readonly HashSet<string> _held = new();
     // Room for one: a new snapshot replaces the one that is still waiting.
@@ -62,7 +30,7 @@ sealed class ClientSession(WebSocket socket, IReadOnlyDictionary<string, IOnDema
         {
             stop.Cancel();
             await sending;
-            foreach (var name in _held) onDemand[name].Release();
+            foreach (var name in _held) readings.Commands[name].Release();
             _held.Clear();
         }
     }
@@ -107,7 +75,7 @@ sealed class ClientSession(WebSocket socket, IReadOnlyDictionary<string, IOnDema
     {
         if (command == "reset-minmax") { resetMinMax(); return; }
         var dash = command.LastIndexOf('-');
-        if (dash < 0 || !onDemand.TryGetValue(command[..dash], out var data)) return;
+        if (dash < 0 || !readings.Commands.TryGetValue(command[..dash], out var data)) return;
         var name = command[..dash];
         if (command[dash..] == "-on" && _held.Add(name)) data.Acquire();
         else if (command[dash..] == "-off" && _held.Remove(name)) data.Release();

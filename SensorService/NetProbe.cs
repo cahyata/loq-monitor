@@ -18,25 +18,20 @@ sealed class NetProbe : IOnDemand, IDisposable
 
     readonly object _gate = new();
     readonly Dictionary<string, Queue<int>> _rtts = new() { ["gateway"] = new(), ["dns"] = new() };   // -1 is a lost reply
+    readonly CountedDemand _demand;
     Timer? _timer;
-    int _demand, _busy;
+    int _busy;
     volatile NetworkInfo? _latest;
+
+    public NetProbe() => _demand = new CountedDemand(_gate,
+        start: () => _timer ??= new Timer(_ => _ = SampleAsync(), null, 0, EveryMs),
+        stop: () => { _timer?.Dispose(); _timer = null; _latest = null; foreach (var q in _rtts.Values) q.Clear(); });
 
     public NetworkInfo? Current => _latest;
 
-    public void Acquire()
-    {
-        lock (_gate) { _demand++; _timer ??= new Timer(_ => _ = SampleAsync(), null, 0, EveryMs); }
-    }
+    public void Acquire() => _demand.Acquire();
 
-    public void Release()
-    {
-        lock (_gate)
-        {
-            if (_demand > 0) _demand--;
-            if (_demand == 0) { _timer?.Dispose(); _timer = null; _latest = null; foreach (var q in _rtts.Values) q.Clear(); }
-        }
-    }
+    public void Release() => _demand.Release();
 
     async Task SampleAsync()
     {

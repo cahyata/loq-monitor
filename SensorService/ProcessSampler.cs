@@ -17,8 +17,9 @@ sealed class ProcessSampler : IOnDemand, IDisposable
 
     readonly object _gate = new();
     readonly ProgramRanking _ranking = new(Environment.ProcessorCount);
+    readonly CountedDemand _demand;
     Timer? _timer;
-    int _demand, _busy, _rescan;
+    int _busy, _rescan;
     volatile ProcessInfo? _latest;
     volatile KernelTracer? _tracer;
 
@@ -30,39 +31,35 @@ sealed class ProcessSampler : IOnDemand, IDisposable
     /// <summary>While wanted, each scan also lists every running program, not only the top ten of each measure.</summary>
     public ProgramListDemand ListDemand { get; }
 
-    public ProcessSampler() => ListDemand = new ProgramListDemand(this, RequestFullList);
-
-    public void Acquire()
+    public ProcessSampler()
     {
-        lock (_gate)
-        {
-            if (_demand++ == 0) _tracer = KernelTracer.Start();
-            _timer ??= new Timer(_ => Sample(), null, 0, Timeout.Infinite);
-        }
-    }
-
-    public void Release()
-    {
-        lock (_gate)
-        {
-            if (_demand > 0) _demand--;
-            if (_demand == 0)
+        _demand = new CountedDemand(_gate,
+            start: () =>
+            {
+                _tracer = KernelTracer.Start();
+                _timer ??= new Timer(_ => Sample(), null, 0, Timeout.Infinite);
+            },
+            stop: () =>
             {
                 _timer?.Dispose(); _timer = null;
                 _latest = null;
                 _tracer?.Dispose(); _tracer = null;
                 _ranking.Reset();
                 Volatile.Write(ref _rescan, 0);
-            }
-        }
+            });
+        ListDemand = new ProgramListDemand(this, RequestFullList);
     }
+
+    public void Acquire() => _demand.Acquire();
+
+    public void Release() => _demand.Release();
 
     /// <summary>If the sampler is already running for top-10 stats, scan now so the full list appears without waiting.</summary>
     void RequestFullList()
     {
         lock (_gate)
         {
-            if (_demand == 0 || _latest is null || _latest.All is not null) return;
+            if (!_demand.Wanted || _latest is null || _latest.All is not null) return;
             if (Volatile.Read(ref _busy) == 1) Volatile.Write(ref _rescan, 1);
             else _timer?.Change(0, Timeout.Infinite);
         }
@@ -79,7 +76,7 @@ sealed class ProcessSampler : IOnDemand, IDisposable
             {
                 lock (_gate)
                 {
-                    if (_demand > 0)
+                    if (_demand.Wanted)
                     {
                         var prev = _latest;
                         _latest = next;
@@ -94,7 +91,7 @@ sealed class ProcessSampler : IOnDemand, IDisposable
             Volatile.Write(ref _busy, 0);
             lock (_gate)
             {
-                if (_demand > 0 && _timer is not null)
+                if (_demand.Wanted && _timer is not null)
                 {
                     var delay = Interlocked.Exchange(ref _rescan, 0) == 1 ? 0 : _latest is null ? FirstDelayMs : EveryMs;
                     _timer.Change(delay, Timeout.Infinite);
