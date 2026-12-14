@@ -266,8 +266,8 @@ const Findings = (() => {
 
     // Everything the current snapshot says needs attention.
     if (snapshot) {
-      for (const d of R.drives(snapshot)) {
-        for (const x of R.driveIssues(d)) {
+      for (const x of R.partProblems(snapshot)) {
+        if (x.part === "drive") {
           const wear = x.kind === "spare" || x.kind === "life";
           const evidence = x.kind === "spare" ? "spare blocks low"
             : x.kind === "life" ? `${Math.round(x.value)}% life left`
@@ -275,18 +275,16 @@ const Findings = (() => {
           const next = wear ? "Back up your files and plan to replace the drive."
             : x.kind === "temp" ? "Improve the airflow and let it cool." : "Free some space on it.";
           items.push({
-            key: `drive:${d.name}:${x.kind}`, level: x.level, title: `Drive ${d.name}`,
+            key: `drive:${x.drive.name}:${x.kind}`, level: x.level, title: `Drive ${x.drive.name}`,
             evidence, next, last: null, check: wear ? "drives" : null, record: null,
           });
+        } else if (x.kind === "degraded") {   // charging habits are Care's business, not a finding
+          items.push({
+            key: "battery", level: "warn", title: "Battery is worn",
+            evidence: `It has lost ${Math.round(x.value)}% of its new capacity.`,
+            next: "Run Battery report.", last: null, check: "battery", record: null,
+          });
         }
-      }
-      for (const b of R.batteryCare(snapshot.battery)) {
-        if (b.kind !== "degraded") continue;
-        items.push({
-          key: "battery", level: "warn", title: "Battery is worn",
-          evidence: `It has lost ${Math.round(b.value)}% of its new capacity.`,
-          next: "Run Battery report.", last: null, check: "battery", record: null,
-        });
       }
     }
 

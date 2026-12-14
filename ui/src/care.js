@@ -133,13 +133,15 @@
       temp: (d) => [`${d.name} is at ${tdeg(d.temp)}. Check the airflow and pause long copies until it cools.`, "kingstonCare"],
       fill: (d) => [`${d.name} is ${Math.round(d.fill)} % full. Free up space so at least 10 % stays empty.`, "kingstonCare"],
     };
-    for (const d of Rules.drives(s)) for (const x of Rules.driveIssues(d)) out.push([x.level, ...DRIVE[x.kind](d), topic("SSD")]);
     const BATTERY = {
       high: (v) => [`The battery is at ${Math.round(v)} % on mains power. If the laptop usually stays plugged in, turn on Conservation Mode in Lenovo Vantage.`, "lenovoQa"],
       low: (v) => [`The battery is at ${Math.round(v)} %. Plug in soon to avoid a deep discharge.`, "msBattery"],
       degraded: (v) => [`The battery now holds ${Math.round(100 - v)} % of its design capacity. This wear is permanent; replace the battery when the running time no longer suits you.`, null],
     };
-    for (const x of Rules.batteryCare(s.battery)) out.push([x.level, ...BATTERY[x.kind](x.value), topic("BATTERY")]);
+    for (const x of Rules.partProblems(s)) {
+      if (x.part === "drive") out.push([x.level, ...DRIVE[x.kind](x.drive), topic("SSD")]);
+      else out.push([x.level, ...BATTERY[x.kind](x.value), topic("BATTERY")]);
+    }
     const recent = App.heatHistory.recent(7).length;
     if (recent) out.push(["warn", `A temperature passed its limit ${recent === 1 ? "once" : recent + " times"} in the last 7 days (see Diagnosis). Check that the vents are free of dust and the laptop stands on a firm surface.`, "lenovoCool", topic("HEAT")]);
     return out;

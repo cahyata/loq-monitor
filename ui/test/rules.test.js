@@ -253,6 +253,11 @@ test("the log keeps to what is urgent", () => {
   assert.deepEqual(Rules.logLines(s, Rules.LIMITS, logWords), [["CRIT", "GPU hotspot 99C"]]);
 });
 
+test("partProblems lists drive issues, then battery advice", () => {
+  const s = { storage: [{ name: "D", usedPct: 95 }], battery: { levelPct: 50, degradationPct: 30 } };
+  assert.deepEqual(Rules.partProblems(s).map((x) => x.part + " " + x.kind), ["drive fill", "battery degraded"]);
+});
+
 test("battery health is unknown when the laptop does not say", () => {
   assert.equal(Rules.batteryHealth({ levelPct: 80 }), null);
   assert.equal(Rules.batteryHealth({ degradationPct: 12.5 }), 87.5);

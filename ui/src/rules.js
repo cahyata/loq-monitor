@@ -109,10 +109,20 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
     if (hotspot(s.gpu.hotspotC, limits) === CRITICAL) add("hotspot", CRITICAL, s.gpu.hotspotC);   // below its own limit the GPU temperature speaks for it
     add("ram", capacity(s.ram.loadPct), s.ram.loadPct);
     if (s.gpu.vramTotalMB) add("vram", capacity(vramPct(s.gpu)), vramPct(s.gpu));
-    for (const d of drives(s)) for (const x of driveIssues(d)) add("drive", x.level, x.value, { name: d.name, kind: x.kind });
+    for (const x of partProblems(s)) if (x.part === "drive") add("drive", x.level, x.value, { name: x.drive.name, kind: x.kind });
     const slowed = gpuLimits(s.gpu.throttleMask).find((l) => l.level !== "info");
     if (slowed) add("gpuLimit", slowed.level, null, { limit: slowed });
     if (s.battery) add("battery", battery(s.battery.levelPct), s.battery.levelPct);
+    return out;
+  }
+
+  /** The lasting problems of the laptop's parts, which Diagnosis and Care both list: every drive issue, then the
+      battery advice. A drive entry is { part: "drive", drive, kind, level, value }, a battery entry
+      { part: "battery", kind, level, value }. */
+  function partProblems(s) {
+    const out = [];
+    for (const drive of drives(s)) for (const x of driveIssues(drive)) out.push({ part: "drive", drive, ...x });
+    for (const x of batteryCare(s.battery)) out.push({ part: "battery", ...x });
     return out;
   }
 
@@ -239,7 +249,7 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
     return { down, up };
   }
 
-  return { LIMITS, PROGRAM_REPEAT, GPU_LIMITS, HEAT_SENSORS, heatReadings, temp, hotspot, capacity, battery, driveTemp, driveFill, driveLife, drives, driveIssues, driveCondition, sensor, vramPct, gpuLimits, findings, summary, logLines, batteryHealth, powerMode, isVirtualAdapter, netRates, batteryCare, limitLevel, networkCondition, wifiSignal };
+  return { LIMITS, PROGRAM_REPEAT, GPU_LIMITS, HEAT_SENSORS, heatReadings, temp, hotspot, capacity, battery, driveTemp, driveFill, driveLife, drives, driveIssues, driveCondition, sensor, vramPct, gpuLimits, findings, summary, partProblems, logLines, batteryHealth, powerMode, isVirtualAdapter, netRates, batteryCare, limitLevel, networkCondition, wifiSignal };
 })();
 
 if (typeof module !== "undefined") module.exports = Rules;   // for the tests, which run in Node
