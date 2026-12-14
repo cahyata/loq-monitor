@@ -5,9 +5,10 @@
 /* The MACHINE section of the Hardware page: facts about the machine (device, firmware, Windows, processor, graphics, memory,
    drives, network, battery). The service reads them from Windows once and serves them at /system,
    so this page asks through the link when it is opened and again on REFRESH. A few values (uptime, memory in use,
-   battery health) stay live from the sensor snapshot. Shares $ and store with main.js. */
+   battery health) stay live from the sensor snapshot. Uses App: $, store, Link, notifyError. */
 
 (() => {
+  const { $, store, Link, notifyError } = App;
   const { el, sortRows, createSortHead, paintTable } = Ui;
   let data = null, last = null, fetchedAt = 0, loading = false;
   let mask = store.get("sysmask", "on") === "on", showVirtual = store.get("sysvirtual", "off") === "on";

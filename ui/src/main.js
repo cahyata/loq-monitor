@@ -359,3 +359,17 @@ for (const d of [$("settings"), $("help")]) {
 /* ---------- no browser context menu ---------- */
 // The right-click menu (Back, Reload, Inspect) does not belong in an app. Text fields keep it so Paste works.
 addEventListener("contextmenu", (e) => { if (!e.target.closest?.('input[type="text"], input[type="search"], input[type="number"], textarea')) e.preventDefault(); });
+
+/* ---------- shared context for the page scripts ---------- */
+/* The bare top-level names above stay as globals only for the Diagnosis scripts (diag.js, findings.js,
+   timeline.js, checks.js, symptoms.js, report.js), which are converted after a merge. New page code reads
+   them from App instead, so each file's dependencies are explicit. `unit` and `openSettings` are getters:
+   the first changes with the temperature preference, the second is declared later by settings.js. */
+const App = Object.freeze({
+  $, CFG, store, conv, unconv, deg, tf, tdeg,
+  get unit() { return unit; },
+  invoke, notifyError, toast, Link, Pages, modeLabel, confirmTwice,
+  get openSettings() { return openSettings; },
+  fmt, tempClass, css, prefs, setUnit, applyUnit, showTheme, cycleTheme, themePref, applyPrefs,
+  getKeysOn, setKeysOn, Pins, redraw,
+});

@@ -3,8 +3,8 @@
 // Copyright (c) 2026 cahyata
 "use strict";
 /* The PROGRAMS page: one table of the programs that use the most CPU, memory, GPU, disk or network.
-   The service measures the programs only while this page is open: all of them, or the top 10 of each column for an older service. Shares $, store and
-   Link with main.js. Tests: ui/test/programs.test.js. */
+   The service measures the programs only while this page is open: all of them, or the top 10 of each column for an older service.
+   Uses App: $, store, Link, Pages. Tests: ui/test/programs.test.js. */
 
 /** The formats, merging, sorting and filtering of the program table. Pure, so the tests can use it; the page below draws it. */
 const Programs = (() => {
@@ -120,6 +120,7 @@ const Programs = (() => {
 if (typeof module !== "undefined") module.exports = Programs;   // for the tests, which run in Node
 
 if (typeof document !== "undefined") (() => {
+  const { $, store, Link, Pages } = App;
   let active = false, last = null, kept = null;
   const { FORMATS, view } = Programs;
 

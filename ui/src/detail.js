@@ -3,9 +3,10 @@
 // Copyright (c) 2026 cahyata
 "use strict";
 /* Sensors section of the Hardware page: every sensor the service reports, grouped by hardware like HWMonitor.
-   Shares $, fmt, store and CFG with main.js (classic scripts share one global scope); rules.js colors the readings. */
+   Uses App: $, fmt, store, tf, deg, CFG, Pins, Link, notifyError. rules.js colors the readings. */
 
 const Detail = (() => {
+  const { $, fmt, store, tf, deg, CFG, Pins, Link, notifyError } = App;
   const UNITS = { Voltage: "V", Current: "A", Power: "W", Clock: "MHz", Temperature: "°C", Load: "%", Frequency: "Hz",
     Fan: "RPM", Flow: "L/h", Control: "%", Level: "%", Factor: "", Data: "GB", SmallData: "MB", Throughput: "MB/s",
     TimeSpan: "s", Energy: "mWh", Noise: "dBA", Conductivity: "µS/cm", Humidity: "%" };
