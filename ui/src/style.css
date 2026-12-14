@@ -586,6 +586,10 @@ button.act.diag-copy:hover, button.act.diag-copy:focus-visible { color: var(--pa
 .finds .sysrow { min-width: 760px; }
 .finds .findacts button { min-height: 24px; }
 #diagTab .finds b, #diagTab .finds small, #diagTab .finds p, #diagTab .finds [role="cell"] { -webkit-user-select: text; user-select: text; cursor: text; }
+.checks li .verdict { grid-column: 1 / -1; margin: 4px 0 0; }
+.checks li .verdict.ok { color: var(--success); }
+.checks li .verdict.warn { color: var(--highlight); }
+.checks li .verdict.hot { color: var(--danger); }
 .checks { list-style: none; margin: 0; padding: 0; }
 .checks li { display: grid; grid-template-columns: minmax(0, 1fr) 48px auto; align-items: center; column-gap: 12px; padding: 8px 0; border-top: 1px solid var(--divider); }
 .checks li:first-child { border-top: 0; }

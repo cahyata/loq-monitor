@@ -3,7 +3,9 @@
 // Copyright (c) 2026 cahyata
 "use strict";
 /* One button for each diagnosis tool of Windows. The app runs them (src-tauri/src/checks.rs), not the
-   sensor service. Shares $, Ui and invoke with main.js. */
+   sensor service. CheckResults (checkresults.js) reads a clear pass or problem from the answer; only that
+   verdict is kept, and `Checks.results()` hands the last ones to the findings and the report. Shares $, Ui,
+   store and invoke with main.js. */
 
 /** The checks in the order they show. `id` must match one in checks.rs. Tested in ui/test/checks.test.js. */
 const Checks = (() => {
@@ -33,6 +35,31 @@ if (typeof document !== "undefined") (() => {
   const { el } = Ui;
   const buttons = [];
   const time = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+
+  /* ---- the last verdict of each check ---- */
+  let saved = {};
+  try {
+    const v = JSON.parse(store.get("checkresults", "{}"));
+    if (v && typeof v === "object") saved = Object.fromEntries(Object.entries(v).filter(([, r]) => Number.isFinite(r?.at) && typeof r.text === "string"));
+  } catch (e) { notifyError("Could not load the check results", e, { key: "checks-results", level: "warn" }); }
+  Checks.results = () => saved;
+
+  function showVerdict(id, line) {
+    const r = saved[id];
+    line.hidden = !r;
+    if (!r) return;
+    line.className = "note verdict " + r.level;
+    line.textContent = (r.level === "ok" ? "Passed " : "Problem found ") + when(r.at) + ": " + r.text;
+  }
+  /** Keeps the verdict of a finished run. An answer that says nothing clear replaces an older verdict with none. */
+  function remember(check, answer) {
+    const verdict = CheckResults.judge(check.id, answer);
+    if (verdict) saved[check.id] = { ...verdict, at: Date.now(), name: check.name };
+    else delete saved[check.id];
+    store.set("checkresults", JSON.stringify(saved));
+    document.dispatchEvent(new Event("checkdone"));
+  }
 
   /** The box with the output of a check, and a button that copies it. */
   function outputBox(name) {
@@ -56,7 +83,7 @@ if (typeof document !== "undefined") (() => {
   }
 
   // One check at a time: several of them read the same files and slow each other down.
-  async function run(check, button, status, output) {
+  async function run(check, button, status, output, verdict) {
     const row = button.closest("li");
     row.classList.remove("done");
     row.classList.add("busy");
@@ -72,6 +99,8 @@ if (typeof document !== "undefined") (() => {
       status.textContent = "Finished at " + time() + (long ? "." : ": " + answer);
       output.text.textContent = long ? answer : "";
       output.box.hidden = !long;
+      remember(check, answer);
+      showVerdict(check.id, verdict);
     } catch (e) {
       status.className = "note warn";
       status.textContent = Ui.errorText(e);
@@ -95,11 +124,13 @@ if (typeof document !== "undefined") (() => {
     const status = el("p", "note");
     status.setAttribute("role", "status");
     const output = outputBox(check.name);
-    button.onclick = () => run(check, button, status, output);
+    const verdict = el("p", "note verdict");
+    showVerdict(check.id, verdict);
+    button.onclick = () => run(check, button, status, output, verdict);
     buttons.push(button);
     const row = el("li");
     row.id = "check-" + check.id;
-    row.append(text, el("span", "mark", check.admin ? "ADMIN" : ""), button, status, output.box);
+    row.append(text, el("span", "mark", check.admin ? "ADMIN" : ""), button, status, verdict, output.box);
     return row;
   }));
   if (!invoke) $("checkNote").textContent = "The checks run only in the desktop app.";
