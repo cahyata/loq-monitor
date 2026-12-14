@@ -11,6 +11,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 ### Changed
 
 - In Settings, the **Power & Updates** tab is now **About**. The electricity price and currency moved to **General**, and the keyboard shortcuts switch moved to **Shortcuts**.
+- The app holds less RAM while it sits in the tray: it asks WebView2 for its low memory target and returns to normal when the window opens. Readings and alerts keep running.
 - The Diagnosis page loads the Event Log about five times sooner: the service runs its reads at the same time.
 - The System page opens at once: the service reads it when it starts, and the read now takes about 0.2 s instead of about a second, mainly because the network adapters come from a faster source.
 - The Insights tab's program scan reads GPU use directly from the performance counters instead of through WMI, which takes a few milliseconds instead of about 50.

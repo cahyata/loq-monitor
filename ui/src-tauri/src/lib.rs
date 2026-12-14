@@ -14,6 +14,10 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::ShortcutState;
 use tauri_plugin_notification::NotificationExt;
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+  COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, ICoreWebView2_19,
+};
+use windows_core::Interface;
 
 const TRAY_ID: &str = "main";
 /// Argument of the sign-in entry that "Run at startup" writes.
@@ -87,11 +91,35 @@ fn open_source(url: String) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
+/// Asks WebView2 to keep less memory for the main window while it sits in the tray. Its scripts keep running,
+/// so the readings and alerts go on. A failure only costs memory, so it is logged and nothing else.
+fn set_low_memory(app: &AppHandle, low: bool) {
+  let Some(w) = app.get_webview_window("main") else { return };
+  let level = if low { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+  let asked = w.with_webview(move |webview| {
+    // SAFETY: with_webview runs this on the thread that owns the WebView2 controller.
+    let set = unsafe {
+      webview
+        .controller()
+        .CoreWebView2()
+        .and_then(|core| core.cast::<ICoreWebView2_19>())
+        .and_then(|core| core.SetMemoryUsageTargetLevel(level))
+    };
+    if let Err(e) = set {
+      log::warn!("could not set the memory target of the window: {e}");
+    }
+  });
+  if let Err(e) = asked {
+    log::warn!("could not reach the webview of the window: {e}");
+  }
+}
+
 fn show_main(app: &AppHandle) {
   let Some(w) = app.get_webview_window("main") else {
     report_app_error(app, "Main window is not available.");
     return;
   };
+  set_low_memory(app, false);
   if let Err(e) = w.show().and_then(|()| w.unminimize()).and_then(|()| w.set_focus()) {
     report_app_error(app, format!("Could not show the main window: {e}"));
   }
@@ -144,7 +172,9 @@ pub fn run() {
       if window.label() == "main" {
         if let WindowEvent::CloseRequested { api, .. } = event {
           api.prevent_close();
-          let _ = window.hide();
+          if window.hide().is_ok() {
+            set_low_memory(window.app_handle(), true);
+          }
         }
       }
     })
@@ -190,6 +220,7 @@ pub fn run() {
       // The main window starts hidden. A start at sign in stays in the tray, and also starts the
       // sensor service, which does nothing when it already runs. Any other start shows the window.
       if std::env::args().any(|a| a == AUTOSTART_ARG) {
+        set_low_memory(app.handle(), true);
         std::thread::spawn(|| {
           if let Err(e) = start_service() {
             log::warn!("the sensor service did not start: {e}");

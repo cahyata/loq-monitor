@@ -47,6 +47,8 @@ The speed test runs in the desktop app (`ui/src-tauri/src/speedtest.rs`), not in
 
 The app has its own choice, **Run at startup** in SETTINGS, off by default. `tauri-plugin-autostart` keeps it in the `Run` registry key of the user, with the argument `--autostart`. The main window is created hidden: a start with that argument stays in the tray and runs the service task, and any other start shows the window. The task needs no elevation to run, so this also works without the logon trigger. The uninstaller removes the registry value, and an update keeps it.
 
+While the main window is hidden in the tray, the app sets its WebView2 `MemoryUsageTargetLevel` to low, and sets it back to normal when the window opens. Scripts keep running, unlike with `TrySuspendAsync`, so readings and alerts go on. It lowers the private working set, not the committed memory.
+
 Only one copy of the app runs (`tauri-plugin-single-instance`). A second start ends at once, and the running app shows its window, unless that start carries `--autostart`. An installed copy and a development build share the identifier, so quit one before you start the other.
 
 ### UI
