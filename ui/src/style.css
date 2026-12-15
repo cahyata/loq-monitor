@@ -698,11 +698,13 @@ button.src:hover { color: var(--page-accent); text-decoration-style: solid; }
 #scroller { scroll-padding-block: 8px; }
 
 /* Network card on the Insights page */
-.netgrid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.netgrid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+.netspeed { display: flex; flex-direction: column; min-width: 0; }
+.netinfo dl.kv { grid-template-columns: 96px minmax(0, 1fr); }
 .netnow { display: flex; gap: 28px; font-size: 12px; letter-spacing: 1px; color: var(--text-muted); }
 .netnow b { display: inline-block; margin-left: 6px; font-size: 18px; letter-spacing: 0; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .netnow span:first-child b { color: var(--page-accent); }
-#insNetChart { height: 200px; }
+#insNetChart { flex: 1 1 200px; min-height: 200px; width: 100%; }
 .netinfo h3.sub.first { margin-top: 0; padding-top: 0; border-top: 0; }
 .bars { letter-spacing: 2px; color: var(--page-accent); }
 .bars .off { color: var(--divider); }

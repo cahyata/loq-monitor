@@ -217,7 +217,7 @@
     const cv = $("insNetChart"), dpr = window.devicePixelRatio || 1;
     const w = cv.clientWidth, h = cv.clientHeight;
     if (!w) return;
-    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     const cs = getComputedStyle(document.documentElement);
     const cyan = cs.getPropertyValue("--accent-secondary").trim(), grid = cs.getPropertyValue("--divider").trim(), muted = cs.getPropertyValue("--text-muted").trim();
@@ -282,15 +282,25 @@
     paintNetChart();
     $("insNetMask").textContent = netMask ? "SHOW NETWORK NAME AND ADDRESSES" : "HIDE NETWORK NAME AND ADDRESSES";
 
-    const n = s.network, wifi = $("insWifi"), ping = $("insPing"), vd = $("insNetVerdict");
+    const n = s.network, wifi = $("insWifi"), eth = $("insEth"), ping = $("insPing"), vd = $("insNetVerdict");
     if (!n) {
-      vd.textContent = ""; vd.className = "dim"; wifi.replaceChildren(); ping.replaceChildren();
+      vd.textContent = ""; vd.className = "dim"; wifi.replaceChildren(); eth.replaceChildren(); ping.replaceChildren();
       $("insNetNote").textContent = Link.overdue("net") ? "No data. The sensor service that is running is older than this app and cannot measure the network." : "Measuring... the first numbers appear in a few seconds.";
       return;
     }
     const v = verdict(n);
     vd.textContent = v.label; vd.className = "dim " + v.level;
     $("insNetNote").textContent = v.text + (n.adapter ? " Measured through " + n.adapter + "." : "");
+
+    if (n.ethernet) {
+      const e = n.ethernet;
+      eth.replaceChildren(
+        el("dt", null, "Adapter"), el("dd", null, e.name),
+        el("dt", null, "Link speed"), el("dd", null, e.mbps ? (e.mbps >= 1000 ? e.mbps / 1000 + " Gbps" : e.mbps + " Mbps") : "--"));
+    } else {
+      // An older sensor service does not send onCable at all, so its silence says nothing about the cable.
+      eth.replaceChildren(el("dt", null, "Ethernet"), el("dd", null, n.onCable === undefined ? "Not reported. Update the sensor service to see it." : "Not connected by cable."));
+    }
 
     if (n.wifi) {
       const w = n.wifi, q = w.signalPct, word = WIFI_WORDS[Rules.wifiSignal(q).kind];
