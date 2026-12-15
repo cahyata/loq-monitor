@@ -652,7 +652,11 @@ button.src:hover { color: var(--page-accent); text-decoration-style: solid; }
 .progtable .sysrow.procrow { grid-template-columns: minmax(0, 2.4fr) repeat(5, minmax(0, 1fr)); gap: 12px; min-width: 0; align-items: center; }
 .progtable .procrow.head { position: sticky; top: 0; z-index: 2; background: var(--surface-inset); border-bottom: 1px solid var(--divider); padding: 6px 0 4px; }
 .progtable .num { text-align: right; font-variant-numeric: tabular-nums; }
-.progtable .pname { color: var(--text-strong); }
+.progtable .pname { color: var(--text-strong); display: flex; align-items: center; gap: 6px; min-width: 0; }
+.progtable .pname .pname-text { min-width: 0; }
+.progtable button.locbtn { flex: none; font: inherit; color: var(--text-muted); background: none; border: 0; padding: 0 2px; min-width: 24px; min-height: 24px; cursor: pointer; }
+.progtable button.locbtn:hover,
+.progtable button.locbtn:focus-visible { color: var(--page-accent); }
 .head [role="columnheader"] button.sortbtn,
 .progtable .pcell button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 24px; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .head [role="columnheader"] button.sortbtn:hover,

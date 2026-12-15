@@ -4,7 +4,7 @@
 "use strict";
 /* The PROGRAMS page: one table of the programs that use the most CPU, memory, GPU, disk or network.
    The service measures the programs only while this page is open: all of them, or the top 10 of each column for an older service.
-   Uses App: $, store, Link, Pages. Tests: ui/test/programs.test.js. */
+   Uses App: $, store, Link, commands, Pages. Tests: ui/test/programs.test.js. */
 
 /** The formats, merging, sorting and filtering of the program table. Pure, so the tests can use it; the page below draws it. */
 const Programs = (() => {
@@ -39,6 +39,7 @@ const Programs = (() => {
       return processes.all.map((r) => ({
         name: r.name, count: r.count ?? 1, cpu: r.cpu ?? null, memMB: r.memMB ?? null, gpu: r.gpu ?? null,
         disk: r.diskMBs ?? null, net: r.netPerSecond ?? null,
+        ...(Array.isArray(r.pids) ? { pids: r.pids } : {}),
       }));
     }
     const byName = new Map();
@@ -103,15 +104,43 @@ const Programs = (() => {
     return { note, showTable: true, messages, rows, complete, foot: complete ? FOOT_ALL : FOOT_TOP };
   }
 
-  return { FORMATS, mergePrograms, sortRows, filterRows, view };
+  /** A program can open its file location only in the desktop app, and only when it has a process to resolve. */
+  function canOpenLocation(row, available) {
+    return !!available && Array.isArray(row?.pids) && row.pids.length > 0;
+  }
+
+  /** The line shown after a successful open: one folder, or how many folders the program runs from. */
+  function locationMessage(name, folders) {
+    return folders === 1
+      ? `Opened the folder of ${name}.`
+      : `${name} runs from ${folders} folders. Opened the one of its biggest process.`;
+  }
+
+  /** The line shown when the desktop app could not find where the program runs from. */
+  function locationFailure(name) {
+    return `Windows did not allow finding where ${name} runs from.`;
+  }
+
+  /** Asks the desktop app to open a program's file location and reports the result. Never throws; always resolves. */
+  async function openLocation(row, commands, say) {
+    const report = (text) => { try { say(text); } catch (_) { /* the message line is optional */ } };
+    try {
+      report(locationMessage(row.name, await commands.openFileLocation(row.name, row.pids)));
+    } catch (e) {
+      report(locationFailure(row.name));
+    }
+  }
+
+  return { FORMATS, mergePrograms, sortRows, filterRows, view, canOpenLocation, locationMessage, locationFailure, openLocation };
 })();
 
 if (typeof module !== "undefined") module.exports = Programs;   // for the tests, which run in Node
 
 if (typeof document !== "undefined") (() => {
-  const { $, store, Link, Pages } = App;
+  const { $, store, Link, commands, Pages } = App;
   let active = false, last = null, kept = null;
-  const { FORMATS, view } = Programs;
+  let lastRows = new Map(), rowButtons = new Map();
+  const { FORMATS, view, canOpenLocation, openLocation } = Programs;
 
   // Sorting starts on CPU, highest first, and the choice is remembered.
   const COLUMNS = [["name", "NAME"], ["cpu", "CPU"], ["memMB", "MEMORY"], ["gpu", "GPU"], ["disk", "DISK"], ["net", "NETWORK"]]
@@ -138,8 +167,17 @@ if (typeof document !== "undefined") (() => {
 
   /** One program as a row. A missing value shows a dash that says what it means. */
   function rowEl(r, complete) {
-    const name = el("span", "pname", r.name + (r.count > 1 ? "  ×" + r.count : ""));
+    const name = el("span", "pname");
     name.title = r.count > 1 ? r.name + " runs " + r.count + " processes. The numbers are added together." : r.name;
+    name.append(el("span", "pname-text", r.name + (r.count > 1 ? "  ×" + r.count : "")));
+    if (canOpenLocation(r, commands.available)) {
+      const button = el("button", "locbtn", "\u2197");
+      button.type = "button";
+      button.title = "Open file location";
+      button.setAttribute("aria-label", "Open file location of " + r.name);
+      button.dataset.program = r.name;
+      name.append(button);
+    }
     const cells = [name];
     for (const { key } of COLUMNS.slice(1)) {
       const v = r[key];
@@ -147,7 +185,9 @@ if (typeof document !== "undefined") (() => {
       if (v == null) c.title = complete ? NOT_MEASURED : NOT_IN_TOP;
       cells.push(c);
     }
-    return Ui.row("sysrow procrow", cells);
+    const row = Ui.row("sysrow procrow", cells);
+    row.dataset.program = r.name;
+    return row;
   }
 
   /** Puts messages above the table. They are plain lines, so they are set with textContent. */
@@ -163,8 +203,24 @@ if (typeof document !== "undefined") (() => {
     table.hidden = !v.showTable;
     showMessages(v.messages);
     $("progFoot").textContent = v.foot;
-    if (v.showTable) body.replaceChildren(...v.rows.map((r) => rowEl(r, v.complete)));
+    if (v.showTable) {
+      // Rows are rebuilt every 3 s: keep the keyboard on the same program's button when one has focus.
+      const focused = document.activeElement?.closest("button.locbtn")?.dataset.program;
+      const els = v.rows.map((r) => rowEl(r, v.complete));
+      lastRows = new Map(v.rows.map((r) => [r.name, r]));
+      rowButtons = new Map(els.map((row) => [row.dataset.program, row.querySelector("button.locbtn")]).filter(([, b]) => b));
+      body.replaceChildren(...els);
+      if (focused) rowButtons.get(focused)?.focus();
+    }
   }
+
+  // One listener for all rows: a row's buttons are replaced on every repaint.
+  body.addEventListener("click", (e) => {
+    const button = e.target.closest("button.locbtn");
+    if (!button) return;
+    const row = lastRows.get(button.dataset.program);
+    if (row) openLocation(row, commands, (text) => { $("progLoc").textContent = text; });
+  });
 
   /* ---- what the service should measure ---- */
   function syncRequests() {
@@ -179,7 +235,7 @@ if (typeof document !== "undefined") (() => {
 
   Pages.add("programs", {
     show() { active = true; syncRequests(); paint(); },
-    hide() { active = false; syncRequests(); },
+    hide() { active = false; syncRequests(); $("progLoc").textContent = ""; },
     collect(s) { last = s; if (s.processes) kept = s.processes; },
     draw: paint,
   });

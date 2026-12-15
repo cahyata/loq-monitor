@@ -4,7 +4,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { FORMATS, mergePrograms, sortRows, filterRows, view } = require("../src/programs.js");
+const { FORMATS, mergePrograms, sortRows, filterRows, view, canOpenLocation, locationMessage, locationFailure, openLocation } = require("../src/programs.js");
 
 const sample = {
   cpu: [{ name: "game", count: 2, value: 40 }, { name: "browser", count: 5, value: 12.5 }],
@@ -182,4 +182,59 @@ test("view shows the last list at once while the service measures again", () => 
   assert.equal(v.note, "Last reading, updating...");
   assert.equal(v.rows[0].name, "game");
   assert.match(view(null, { ...state, overdue: true }).messages[0], /^No data/);
+});
+
+test("mergePrograms carries pids of a full list and leaves the key out for the top-10 fallback", () => {
+  const rows = mergePrograms({
+    all: [
+      { name: "a", count: 2, cpu: 1, pids: [3, 1] },
+      { name: "b", count: 1, cpu: 0 },
+    ],
+  });
+  assert.deepEqual(rows[0].pids, [3, 1]);
+  assert.equal("pids" in rows[1], false);
+  assert.equal("pids" in mergePrograms(sample)[0], false);
+});
+
+test("canOpenLocation needs the desktop app and at least one process id", () => {
+  assert.equal(canOpenLocation({ pids: [1] }, true), true);
+  assert.equal(canOpenLocation({ pids: [1] }, false), false);
+  assert.equal(canOpenLocation({ pids: [] }, true), false);
+  assert.equal(canOpenLocation({ name: "a" }, true), false);
+});
+
+test("locationMessage names one folder or says how many", () => {
+  assert.equal(locationMessage("chrome", 1), "Opened the folder of chrome.");
+  assert.equal(locationMessage("helper", 3), "helper runs from 3 folders. Opened the one of its biggest process.");
+});
+
+test("locationFailure names the program it could not find", () => {
+  assert.equal(locationFailure("chrome"), "Windows did not allow finding where chrome runs from.");
+});
+
+test("openLocation says the result and never throws", async () => {
+  let seen;
+  const said = [];
+  await openLocation({ name: "a", pids: [1, 2] }, {
+    openFileLocation: (name, pids) => { seen = [name, pids]; return Promise.resolve(2); },
+  }, (t) => said.push(t));
+  assert.deepEqual(seen, ["a", [1, 2]]);
+  assert.deepEqual(said, ["a runs from 2 folders. Opened the one of its biggest process."]);
+
+  const rejected = [];
+  await openLocation({ name: "a", pids: [1] }, {
+    openFileLocation: () => Promise.reject("no access"),
+  }, (t) => rejected.push(t));
+  assert.deepEqual(rejected, ["Windows did not allow finding where a runs from."]);
+
+  const thrown = [];
+  await openLocation({ name: "a", pids: [1] }, {
+    openFileLocation: () => { throw new Error("boom"); },
+  }, (t) => thrown.push(t));
+  assert.deepEqual(thrown, ["Windows did not allow finding where a runs from."]);
+
+  // A message line that throws must not turn the returned promise into a rejection.
+  await openLocation({ name: "a", pids: [1] }, {
+    openFileLocation: () => Promise.resolve(1),
+  }, () => { throw new Error("say"); });
 });
