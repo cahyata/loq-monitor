@@ -234,7 +234,11 @@ if (typeof document !== "undefined") (() => {
   document.addEventListener("visibilitychange", syncRequests);
 
   /* ---- search: only the body repaints, so the input keeps its focus ---- */
-  $("progFilter").addEventListener("input", (e) => { filterText = e.target.value; if (last) paint(last); });
+  $("progFilter").addEventListener("input", (e) => {
+    filterText = e.target.value;
+    $("progLoc").textContent = "";   // the line is about a row that may no longer be listed
+    if (last) paint(last);
+  });
 
   Pages.add("programs", {
     show() { active = true; syncRequests(); paint(); },
