@@ -125,7 +125,10 @@ const Programs = (() => {
   async function openLocation(row, commands, say) {
     const report = (text) => { try { say(text); } catch (_) { /* the message line is optional */ } };
     try {
-      report(locationMessage(row.name, await commands.openFileLocation(row.name, row.pids)));
+      const folders = await commands.openFileLocation(row.name, row.pids);
+      report(Number.isInteger(folders) && folders > 0
+        ? locationMessage(row.name, folders)
+        : locationFailure(row.name));
     } catch (e) {
       report(locationFailure(row.name));
     }

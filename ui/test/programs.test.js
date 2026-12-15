@@ -238,3 +238,13 @@ test("openLocation says the result and never throws", async () => {
     openFileLocation: () => Promise.resolve(1),
   }, () => { throw new Error("say"); });
 });
+
+test("openLocation shows the failure line when the folder count is not a number", async () => {
+  for (const folders of [undefined, "2", 0, NaN]) {
+    const said = [];
+    await openLocation({ name: "a", pids: [1] }, {
+      openFileLocation: () => Promise.resolve(folders),
+    }, (t) => said.push(t));
+    assert.deepEqual(said, ["Windows did not allow finding where a runs from."]);
+  }
+});
