@@ -39,6 +39,16 @@ public class ProcessInfoTests
         Assert.Contains("{\"name\":\"code\",\"count\":3,\"cpu\":0.1,\"memMB\":400,\"gpu\":0}", json);
     }
 
+    [Fact]
+    public void The_program_list_writes_pids()
+    {
+        var all = new[] { new ProgramRow("chrome", 2, 1f, 10f, 0f, null, null, [7, 9]) };
+
+        var json = JsonSerializer.Serialize(new ProcessInfo([], [], [], null, null, all), Wire);
+
+        Assert.Contains("\"pids\":[7,9]", json);
+    }
+
     sealed class Counted : IOnDemand
     {
         public int Acquired, Released;

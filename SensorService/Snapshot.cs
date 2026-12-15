@@ -30,7 +30,7 @@ record NetRow(string Name, int Count, double DownPerSecond, double UpPerSecond);
 /// One program with every measure, for the Programs page. A traffic measure is null when Windows refuses the trace,
 /// and then left out of the JSON.
 /// </summary>
-record ProgramRow(string Name, int Count, float Cpu, float MemMB, float Gpu, float? DiskMBs, double? NetPerSecond);
+record ProgramRow(string Name, int Count, float Cpu, float MemMB, float Gpu, float? DiskMBs, double? NetPerSecond, int[]? Pids = null);
 /// <summary>
 /// Disk and Net are null when Windows refuses the trace. They are written even then, unlike other nulls, so the app
 /// can tell this from an older service, which does not send the field. All lists every running program and is sent

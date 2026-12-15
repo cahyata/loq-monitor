@@ -299,4 +299,48 @@ public class ProgramRankingTests
 
         Assert.Null(ranking.Update([new ProcessCounters(1, "app", 900, 3000, 10 * MiB)], [], NoTraffic, wantAll: false));
     }
+
+    [Fact]
+    public void The_program_list_gives_each_program_its_process_ids_biggest_memory_first()
+    {
+        var ranking = new ProgramRanking(cores: 4);
+        ranking.Update([
+            new ProcessCounters(1, "chrome", 100, 1000, 10 * MiB),
+            new ProcessCounters(2, "chrome#1", 100, 1000, 30 * MiB),
+            new ProcessCounters(3, "chrome#2", 100, 1000, 20 * MiB),
+            new ProcessCounters(4, "solo", 100, 1000, 5 * MiB),
+        ], [], NoTraffic, wantAll: false);
+
+        var info = ranking.Update([
+            new ProcessCounters(1, "chrome", 200, 2000, 10 * MiB),
+            new ProcessCounters(2, "chrome#1", 200, 2000, 30 * MiB),
+            new ProcessCounters(3, "chrome#2", 200, 2000, 20 * MiB),
+            new ProcessCounters(4, "solo", 200, 2000, 5 * MiB),
+        ], [], NoTraffic, wantAll: true);
+
+        Assert.NotNull(info);
+        var chrome = Assert.Single(info.All!, r => r.Name == "chrome");
+        Assert.Equal(new[] { 2, 3, 1 }, chrome.Pids);
+        var solo = Assert.Single(info.All!, r => r.Name == "solo");
+        Assert.Equal(new[] { 4 }, solo.Pids);
+    }
+
+    [Fact]
+    public void The_process_ids_of_a_program_stop_at_64()
+    {
+        var ranking = new ProgramRanking(cores: 4);
+        static ProcessCounters[] Sample(long at, double cpu) => Enumerable.Range(1, 70)
+            .Select(n => new ProcessCounters(n, n == 1 ? "worker" : $"worker#{n - 1}", cpu, at, n * MiB))
+            .ToArray();
+
+        ranking.Update(Sample(1000, 0), [], NoTraffic, wantAll: false);
+
+        var info = ranking.Update(Sample(2000, 100), [], NoTraffic, wantAll: true);
+
+        Assert.NotNull(info);
+        var worker = Assert.Single(info.All!);
+        Assert.Equal(64, worker.Pids!.Length);
+        Assert.Equal(70, worker.Pids[0]);
+        Assert.Equal(7, worker.Pids[^1]);
+    }
 }

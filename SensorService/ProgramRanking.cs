@@ -13,6 +13,7 @@ record GpuEngineCounters(string Instance, double BusyRaw, double At);
 sealed class ProgramRanking(int cores)
 {
     const int Top = 10;
+    const int MaxPids = 64;
     static readonly Regex EngineName = new(@"^pid_(\d+)_.*_engtype_(\w+)$", RegexOptions.Compiled);
 
     // The last raw counter values, so each update can turn running totals into rates.
@@ -38,6 +39,7 @@ sealed class ProgramRanking(int cores)
         bool wantAll)
     {
         var byName = new Dictionary<string, (int Count, double Cpu, double MemMB)>();
+        var pidsByName = new Dictionary<string, List<(int Pid, double Bytes)>>();
         var nameOfPid = new Dictionary<int, string>();
         var seenProc = new Dictionary<int, (double Cpu, double At)>();
         var comparable = false;
@@ -57,6 +59,12 @@ sealed class ProgramRanking(int cores)
             }
             byName.TryGetValue(name, out var v);
             byName[name] = (v.Count + 1, v.Cpu + cpuPct, v.MemMB + row.PrivateBytes / 1048576);
+
+            if (wantAll)
+            {
+                if (!pidsByName.TryGetValue(name, out var pids)) pidsByName[name] = pids = new();
+                pids.Add((row.Pid, row.PrivateBytes));
+            }
         }
         _prevProc.Clear(); foreach (var kv in seenProc) _prevProc[kv.Key] = kv.Value;
 
@@ -98,7 +106,7 @@ sealed class ProgramRanking(int cores)
             Rank(byName.Select(k => (k.Key, k.Value.Count, k.Value.MemMB)), 1),
             Rank(gpuByName.Select(k => (k.Key, byName.TryGetValue(k.Key, out var v) ? v.Count : 1, Math.Min(100, k.Value))), 0.1),
             disk?.Take(Top).ToArray(), network?.Take(Top).ToArray(),
-            wantAll ? ListPrograms(byName, gpuByName, disk, network) : null);
+            wantAll ? ListPrograms(byName, gpuByName, disk, network, pidsByName) : null);
     }
 
     /// <summary>
@@ -106,16 +114,21 @@ sealed class ProgramRanking(int cores)
     /// as none, and a program is left without a traffic measure when Windows refused the trace.
     /// </summary>
     static ProgramRow[] ListPrograms(Dictionary<string, (int Count, double Cpu, double MemMB)> byName,
-        Dictionary<string, double> gpuByName, DiskRow[]? disk, NetRow[]? network)
+        Dictionary<string, double> gpuByName, DiskRow[]? disk, NetRow[]? network,
+        Dictionary<string, List<(int Pid, double Bytes)>> pidsByName)
     {
         var diskOf = disk?.ToDictionary(r => r.Name);
         var netOf = network?.ToDictionary(r => r.Name);
+        var pidsOf = pidsByName.ToDictionary(k => k.Key, k => k.Value
+            .OrderByDescending(x => x.Bytes).ThenBy(x => x.Pid).Take(MaxPids)
+            .Select(x => x.Pid).ToArray());
         return byName.Select(k => new ProgramRow(
                 k.Key, k.Value.Count,
                 (float)Math.Round(k.Value.Cpu, 1), (float)Math.Round(k.Value.MemMB, 1),
                 (float)Math.Round(Math.Min(100, gpuByName.GetValueOrDefault(k.Key)), 1),
                 diskOf is null ? null : diskOf.TryGetValue(k.Key, out var d) ? (float)Math.Round(d.ReadMBs + d.WriteMBs, 2) : 0f,
-                netOf is null ? null : netOf.TryGetValue(k.Key, out var n) ? Math.Round(n.DownPerSecond + n.UpPerSecond) : 0.0))
+                netOf is null ? null : netOf.TryGetValue(k.Key, out var n) ? Math.Round(n.DownPerSecond + n.UpPerSecond) : 0.0,
+                pidsOf.GetValueOrDefault(k.Key)))
             .OrderByDescending(r => r.Cpu).ThenBy(r => r.Name).ToArray();
     }
 }
