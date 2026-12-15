@@ -25,6 +25,16 @@ public class NetworkFactsTests
     }
 
     [Fact]
+    public void Converts_the_link_speed_to_mbps_and_treats_unset_values_as_unknown()
+    {
+        Assert.Equal(2500, NetworkFacts.LinkMbps(2_500_000_000));
+        Assert.Equal(100, NetworkFacts.LinkMbps(100_000_000));
+        Assert.Null(NetworkFacts.LinkMbps(0));
+        Assert.Null(NetworkFacts.LinkMbps(-1));
+        Assert.Null(NetworkFacts.LinkMbps(long.MaxValue));
+    }
+
+    [Fact]
     public void Reports_no_jitter_or_average_with_no_or_one_reply()
     {
         var empty = NetworkFacts.PingStats([]);

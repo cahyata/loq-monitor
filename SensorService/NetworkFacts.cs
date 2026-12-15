@@ -12,7 +12,11 @@ record WifiConnection(string Ssid, int SignalPct, int RxKbps, int TxKbps, int Ph
 static class NetworkFacts
 {
     /// <summary>An up adapter with the gateway and first IPv4 DNS server Windows gave it.</summary>
-    public record RouteCandidate(string Adapter, IPAddress? Gateway, IPAddress? Dns, bool Wired);
+    public record RouteCandidate(string Adapter, IPAddress? Gateway, IPAddress? Dns, bool Wired, string? Description = null, int? LinkMbps = null);
+
+    /// <summary>The link speed in Mbps from the bits per second Windows reports; null when it is unknown (zero, negative or the unset marker).</summary>
+    public static int? LinkMbps(long bitsPerSecond) =>
+        bitsPerSecond is > 0 and < long.MaxValue / 2 ? (int)Math.Min(int.MaxValue, bitsPerSecond / 1_000_000) : null;
 
     /// <summary>Prefer a wired adapter, otherwise keep Windows' order; an adapter without a gateway cannot be the route.</summary>
     public static RouteCandidate? PickRoute(IReadOnlyList<RouteCandidate> candidates) =>

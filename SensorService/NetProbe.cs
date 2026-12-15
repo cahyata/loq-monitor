@@ -37,16 +37,16 @@ sealed class NetProbe : IOnDemand, IDisposable
         if (Interlocked.Exchange(ref _busy, 1) == 1) return;
         try
         {
-            var (adapter, gateway, dns) = Route();
+            var (adapter, gateway, dns, ethernet) = Route();
             var pings = await Task.WhenAll(Ping(gateway), Ping(dns));
-            _latest = new NetworkInfo(adapter, Wifi.Read(), Stats("gateway", gateway, pings[0]), Stats("dns", dns, pings[1]));
+            _latest = new NetworkInfo(adapter, Wifi.Read(), Stats("gateway", gateway, pings[0]), Stats("dns", dns, pings[1]), ethernet);
         }
         catch { /* keep the previous result */ }
         finally { Volatile.Write(ref _busy, 0); }
     }
 
-    /// <summary>The connection that has a default gateway, preferring a wired one, and its first IPv4 DNS server.</summary>
-    static (string? Adapter, IPAddress? Gateway, IPAddress? Dns) Route()
+    /// <summary>The connection that has a default gateway, preferring a wired one, its first IPv4 DNS server, and the wired link when that is the route.</summary>
+    static (string? Adapter, IPAddress? Gateway, IPAddress? Dns, EthernetInfo? Ethernet) Route()
     {
         var candidates = NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
@@ -55,10 +55,14 @@ sealed class NetProbe : IOnDemand, IDisposable
                 x.Nic.Name,
                 x.Props.GatewayAddresses.Select(g => g.Address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(IPAddress.Any)),
                 x.Props.DnsAddresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork),
-                x.Nic.NetworkInterfaceType == NetworkInterfaceType.Ethernet))
+                x.Nic.NetworkInterfaceType == NetworkInterfaceType.Ethernet,
+                x.Nic.Description,
+                NetworkFacts.LinkMbps(x.Nic.Speed)))
             .ToList();
         var best = NetworkFacts.PickRoute(candidates);
-        return best is null ? (null, null, null) : (best.Adapter, best.Gateway, best.Dns);
+        if (best is null) return (null, null, null, null);
+        var ethernet = best.Wired ? new EthernetInfo(best.Description ?? best.Adapter, best.LinkMbps) : null;
+        return (best.Adapter, best.Gateway, best.Dns, ethernet);
     }
 
     static async Task<int?> Ping(IPAddress? ip)

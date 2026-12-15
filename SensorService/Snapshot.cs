@@ -42,4 +42,9 @@ record ProcessInfo(ProcRow[] Cpu, ProcRow[] MemMB, ProcRow[] Gpu,
                    ProgramRow[]? All = null);
 record WifiInfo(string Ssid, int SignalPct, int RxMbps, int TxMbps, string Standard, int? Channel, string? Band);
 record PingInfo(string Ip, int? RttMs, float? AvgMs, float? JitterMs, float LossPct);
-record NetworkInfo(string? Adapter, WifiInfo? Wifi, PingInfo? Gateway, PingInfo? Dns);
+record EthernetInfo(string Name, int? Mbps);
+record NetworkInfo(string? Adapter, WifiInfo? Wifi, PingInfo? Gateway, PingInfo? Dns, EthernetInfo? Ethernet = null)
+{
+    /// <summary>Always written, so a page can tell "no cable" from a service too old to report it (null fields are left out).</summary>
+    public bool OnCable => Ethernet is not null;
+}
