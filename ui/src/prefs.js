@@ -14,8 +14,8 @@ const PREF_DEFAULTS = { ...PREF_LIMIT_DEFAULTS, hold: 10 };   // °C, °C, °C, 
 const PREF_TEMP_KEYS = ["warn", "hot", "spot"];
 const PREF_LIMIT_KEYS = Object.keys(PREF_DEFAULTS);
 /* The settings that are on or off, with what each is until the user changes it: desktop notifications, visual
-   effects and single-key shortcuts. */
-const PREF_SWITCHES = { alerts: "on", fx: "on", keys: "on" };
+   effects, single-key shortcuts and close to tray. */
+const PREF_SWITCHES = { alerts: "on", fx: "on", keys: "on", tray: "on" };
 const PREF_THEMES = ["system", "dark", "light"];
 
 function createPrefs({ storage, onError } = {}) {

@@ -6,7 +6,10 @@ mod exports;
 mod overlay;
 mod speedtest;
 
-use std::sync::Mutex;
+use std::sync::{
+  atomic::{AtomicBool, Ordering},
+  Mutex,
+};
 use tauri::{
   menu::{Menu, MenuItem},
   tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -27,6 +30,15 @@ fn report_app_error(app: &AppHandle, msg: impl std::fmt::Display) {
   let text = msg.to_string();
   log::warn!("{text}");
   let _ = app.emit("app-error", text);
+}
+
+/// Whether the close button of the main window hides it to the tray. The page keeps the setting and sends it
+/// at each start, so this is on until it says otherwise.
+struct CloseToTray(AtomicBool);
+
+#[tauri::command]
+fn set_close_to_tray(state: tauri::State<CloseToTray>, enabled: bool) {
+  state.0.store(enabled, Ordering::Relaxed);
 }
 
 /// Updates the tray tooltip. The frontend calls this when the readings change.
@@ -149,6 +161,7 @@ pub fn run() {
     )
     .manage(Mutex::new(overlay::new_state()))
     .manage(speedtest::new_state())
+    .manage(CloseToTray(AtomicBool::new(true)))
     .invoke_handler(tauri::generate_handler![
       set_tooltip,
       notify,
@@ -165,14 +178,19 @@ pub fn run() {
       overlay::overlay_raise,
       overlay::overlay_hotkey,
       speedtest::run_speedtest,
-      speedtest::cancel_speedtest
+      speedtest::cancel_speedtest,
+      set_close_to_tray
     ])
     .on_window_event(|window, event| {
-      // The close button of the main window hides it to the tray. "Quit" in the tray menu exits.
+      // The close button of the main window hides it to the tray, or quits when that setting is off. "Quit" in the
+      // tray menu always exits.
       if window.label() == "main" {
         if let WindowEvent::CloseRequested { api, .. } = event {
           api.prevent_close();
-          if window.hide().is_ok() {
+          if !window.state::<CloseToTray>().0.load(Ordering::Relaxed) {
+            // Exit, because the overlay window and the tray icon would otherwise keep the app running.
+            window.app_handle().exit(0);
+          } else if window.hide().is_ok() {
             set_low_memory(window.app_handle(), true);
           }
         }

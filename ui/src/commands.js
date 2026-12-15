@@ -25,6 +25,7 @@ const COMMANDS = Object.freeze([
   "overlay_hotkey",
   "run_speedtest",
   "cancel_speedtest",
+  "set_close_to_tray",
 ]);
 
 /** Every Tauri event the two windows listen to or emit. */
@@ -48,6 +49,7 @@ function createCommands({ invoke, listen, emit } = {}) {
     startService: () => call("start_service"),
     saveFile: (name, content) => call("save_file", { name, content }),
     revealFile: (path) => call("reveal_file", { path }),
+    setCloseToTray: (enabled) => call("set_close_to_tray", { enabled }),
     openSource: (url) => call("open_source", { url }),
     runCheck: (id) => call("run_check", { id }),
 

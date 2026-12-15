@@ -74,7 +74,7 @@ const Settings = (() => {
     document.querySelectorAll("[data-unit-opt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unitOpt === App.unit)));
   }
   function fillCfg() {
-    $("cfgKeys").checked = prefs.isOn("keys");
+    $("cfgKeys").checked = prefs.isOn("keys"); $("cfgTray").checked = prefs.isOn("tray");
     $("cfgFx").checked = prefs.isOn("fx"); $("cfgAlerts").checked = prefs.isOn("alerts");
     syncThemePills(); syncUnitPills();
     fillLimits();
@@ -142,6 +142,11 @@ const Settings = (() => {
   $("cfgFx").onchange = () => { prefs.setOn("fx", $("cfgFx").checked); applyPrefs(); redraw(); };
   $("cfgAlerts").onchange = () => { prefs.setOn("alerts", $("cfgAlerts").checked); applyPrefs(); redraw(); };
   $("cfgKeys").onchange = () => prefs.setOn("keys", $("cfgKeys").checked);
+  // The desktop app decides what X does, so it is told at each start and on each change.
+  const sendCloseToTray = () => App.commands.setCloseToTray(prefs.isOn("tray"))
+    ?.catch((e) => notifyError("Could not apply close to tray", e, { dedupeMs: 0 }));
+  $("cfgTray").onchange = () => { prefs.setOn("tray", $("cfgTray").checked); sendCloseToTray(); };
+  sendCloseToTray();
   $("cfgTariff").oninput = () => {
     const e = $("cfgTariff"), tariff = e.value.trim();
     if (e.validity.badInput || (tariff !== "" && !(parseFloat(tariff) >= 0))) {

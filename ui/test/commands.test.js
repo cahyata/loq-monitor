@@ -26,6 +26,7 @@ test("every command calls invoke with its name and argument shape", async () => 
     ["startService", [], "start_service", undefined],
     ["saveFile", ["a.csv", "1,2"], "save_file", { name: "a.csv", content: "1,2" }],
     ["revealFile", ["C:\\Downloads\\a.csv"], "reveal_file", { path: "C:\\Downloads\\a.csv" }],
+    ["setCloseToTray", [false], "set_close_to_tray", { enabled: false }],
     ["openSource", ["https://example.com"], "open_source", { url: "https://example.com" }],
     ["runCheck", ["sfc"], "run_check", { id: "sfc" }],
     ["overlayConfigure", [{ corner: "tl", marginX: 16, marginY: 16, monitor: 0 }],

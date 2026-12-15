@@ -6,6 +6,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 
 ### Added
 
+- **SETTINGS > General > Close to tray** chooses what the close button does. It is on by default. When off, the button quits the app, so no alerts are raised until you open it again.
 - **SETTINGS > About** has buttons that open the project on GitHub and report a problem.
 
 ### Changed
