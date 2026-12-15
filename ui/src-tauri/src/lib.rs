@@ -3,6 +3,7 @@
 // Copyright (c) 2026 cahyata
 mod checks;
 mod exports;
+mod location;
 mod overlay;
 mod speedtest;
 
@@ -168,6 +169,7 @@ pub fn run() {
       start_service,
       exports::save_file,
       exports::reveal_file,
+      location::open_file_location,
       open_source,
       checks::run_check,
       overlay::overlay_configure,
