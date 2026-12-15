@@ -86,6 +86,9 @@ Install it with `winget install --id namazso.PawnIO` from an administrator shell
 
 The service assumes that a positive rate means charging and a negative rate means discharging. The test machine was plugged in and fully charged, so the rate was 0.0 W. Unplugging the charger confirms or refutes the assumption.
 
+### Program file locations
+The Programs page button reads each program's file path in the desktop app (`QueryFullProcessImageNameW`, with `PROCESS_QUERY_LIMITED_INFORMATION`), which runs without administrator rights. On the test machine, 117 of 345 running processes gave no path to a normal shell: processes that run as SYSTEM or as protected services, such as `System`, `Registry`, `Memory Compression`, `csrss`, `lsass`, `MsMpEng`, `NisSrv`, most `svchost` instances (38 of 45), `postgres` and several vendor services (Lenovo, NVIDIA, Realtek, VMware). A program whose processes all fail shows "Windows did not allow finding where <name> runs from." A program that has some readable processes (for example `svchost`) opens the folder of the biggest one it can read.
+
 ## UI thresholds
 
 `ui/src/rules.js` holds these rules for every page. The first two rows are the defaults of the limits in SETTINGS.
