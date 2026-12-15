@@ -9,6 +9,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 - **SETTINGS > General > Close to tray** chooses what the close button does. It is on by default. When off, the button quits the app, so no alerts are raised until you open it again.
 - **SETTINGS > About** has buttons that open the project on GitHub and report a problem.
 - **STATS > Network** shows an Ethernet block (adapter and link speed) next to the Wi-Fi block. When a laptop is on both, the app measures through the cable, and until now it showed only the Wi-Fi link.
+- **PROGRAMS** has an *Open file location* button on each row. It opens Explorer with the program's file selected, and says so when the program runs from more than one folder. It needs the new sensor service.
 
 ### Changed
 

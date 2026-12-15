@@ -60,7 +60,7 @@ Each picture follows the theme of the page you read it on. The app has a dark an
 | Page | What you get |
 |---|---|
 | **Overview** | CPU, GPU, memory, storage and battery at a glance, temperature charts up to 60 minutes and the reason the GPU is held back. |
-| **Programs** | What each running program uses of CPU, memory, GPU, disk and network. |
+| **Programs** | What each running program uses of CPU, memory, GPU, disk and network, and a button that opens a program's file location. |
 | **Stats** | Drive health, power draw and energy cost, CPU and GPU power limits, network speed and a speed test. |
 | **Hardware** | Every sensor with its minimum and maximum, and the facts about your machine as a report you can copy. |
 | **Diagnosis** | What needs attention and what to do next, with errors, blue screens and restarts from the Windows Event Log. |
