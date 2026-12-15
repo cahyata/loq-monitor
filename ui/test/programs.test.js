@@ -4,7 +4,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { FORMATS, mergePrograms, sortRows, filterRows, view, canOpenLocation, locationMessage, locationFailure, openLocation } = require("../src/programs.js");
+const { FORMATS, mergePrograms, sortRows, keepOrder, countLabel, isZero, filterRows, view, canOpenLocation, locationMessage, locationFailure, openLocation } = require("../src/programs.js");
 
 const sample = {
   cpu: [{ name: "game", count: 2, value: 40 }, { name: "browser", count: 5, value: 12.5 }],
@@ -51,8 +51,32 @@ test("sortRows always puts the nulls last, in either direction", () => {
   assert.deepEqual(sortRows(rows, "disk", "asc").map((r) => r.name), ["beta", "Alpha", "gamma"]);
 });
 
-test("sortRows breaks ties by name", () => {
-  assert.deepEqual(sortRows(rows, "gpu", "desc").map((r) => r.name), ["beta", "gamma", "Alpha"]);
+test("sortRows breaks ties by memory, biggest first, then by name", () => {
+  // beta and gamma tie on GPU; gamma has memory and beta has none.
+  assert.deepEqual(sortRows(rows, "gpu", "desc").map((r) => r.name), ["gamma", "beta", "Alpha"]);
+  const same = [{ name: "b", memMB: 5, disk: 0 }, { name: "a", memMB: 5, disk: 0 }, { name: "c", memMB: 50, disk: 0 }];
+  assert.deepEqual(sortRows(same, "disk", "desc").map((r) => r.name), ["c", "a", "b"]);
+});
+
+test("keepOrder keeps the order shown before and puts new programs after", () => {
+  const fresh = [{ name: "c" }, { name: "new" }, { name: "a" }, { name: "b" }];
+  assert.deepEqual(keepOrder(fresh, ["a", "gone", "b", "c"]).map((r) => r.name), ["a", "b", "c", "new"]);
+  assert.deepEqual(keepOrder(fresh, []).map((r) => r.name), ["c", "new", "a", "b"]);
+});
+
+test("countLabel says how many programs are listed", () => {
+  assert.equal(countLabel(345, 345), "345 programs");
+  assert.equal(countLabel(1, 1), "1 program");
+  assert.equal(countLabel(12, 345), "12 of 345 programs");
+});
+
+test("isZero is true for a value that shows as zero, and never for a missing one", () => {
+  assert.equal(isZero("cpu", 0), true);
+  assert.equal(isZero("cpu", 0.04), true);
+  assert.equal(isZero("cpu", 0.2), false);
+  assert.equal(isZero("net", 0), true);
+  assert.equal(isZero("memMB", 3), false);
+  assert.equal(isZero("gpu", null), false);
 });
 
 test("sortRows sorts by name and does not change the rows it was given", () => {
@@ -212,26 +236,26 @@ test("locationFailure names the program it could not find", () => {
   assert.equal(locationFailure("chrome"), "Windows did not allow finding where chrome runs from.");
 });
 
-test("openLocation says the result and never throws", async () => {
+test("openLocation says the result, whether the folder opened, and never throws", async () => {
   let seen;
   const said = [];
   await openLocation({ name: "a", pids: [1, 2] }, {
     openFileLocation: (name, pids) => { seen = [name, pids]; return Promise.resolve(2); },
-  }, (t) => said.push(t));
+  }, (t, ok) => said.push([t, ok]));
   assert.deepEqual(seen, ["a", [1, 2]]);
-  assert.deepEqual(said, ["a runs from 2 folders. Opened the one of its biggest process."]);
+  assert.deepEqual(said, [["a runs from 2 folders. Opened the one of its biggest process.", true]]);
 
   const rejected = [];
   await openLocation({ name: "a", pids: [1] }, {
     openFileLocation: () => Promise.reject("no access"),
-  }, (t) => rejected.push(t));
-  assert.deepEqual(rejected, ["Windows did not allow finding where a runs from."]);
+  }, (t, ok) => rejected.push([t, ok]));
+  assert.deepEqual(rejected, [["Windows did not allow finding where a runs from.", false]]);
 
   const thrown = [];
   await openLocation({ name: "a", pids: [1] }, {
     openFileLocation: () => { throw new Error("boom"); },
-  }, (t) => thrown.push(t));
-  assert.deepEqual(thrown, ["Windows did not allow finding where a runs from."]);
+  }, (t, ok) => thrown.push([t, ok]));
+  assert.deepEqual(thrown, [["Windows did not allow finding where a runs from.", false]]);
 
   // A message line that throws must not turn the returned promise into a rejection.
   await openLocation({ name: "a", pids: [1] }, {
@@ -244,7 +268,7 @@ test("openLocation shows the failure line when the folder count is not a number"
     const said = [];
     await openLocation({ name: "a", pids: [1] }, {
       openFileLocation: () => Promise.resolve(folders),
-    }, (t) => said.push(t));
-    assert.deepEqual(said, ["Windows did not allow finding where a runs from."]);
+    }, (t, ok) => said.push([t, ok]));
+    assert.deepEqual(said, [["Windows did not allow finding where a runs from.", false]]);
   }
 });

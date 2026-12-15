@@ -2,7 +2,7 @@
 // Author: cahyata
 // Copyright (c) 2026 cahyata
 "use strict";
-/* The PROGRAMS page: one table of the programs that use the most CPU, memory, GPU, disk or network.
+/* The PROGRAMS page: one table of the running programs and their CPU, memory, GPU, disk and network use.
    The service measures the programs only while this page is open: all of them, or the top 10 of each column for an older service.
    Uses App: $, store, Link, commands, Pages. Tests: ui/test/programs.test.js. */
 
@@ -13,7 +13,7 @@ const Programs = (() => {
   const FORMATS = {
     cpu: { unit: "%", fmt: (v) => v.toFixed(1) + " %", empty: "Nothing is using noticeable CPU right now." },
     memMB: { unit: "MB", relative: true, fmt: (v) => (v >= 1024 ? (v / 1024).toFixed(1) + " GB" : Math.round(v) + " MB"), empty: "No data yet." },
-    gpu: { unit: "%", fmt: (v) => v.toFixed(0) + " %", empty: "No program is using the GPU right now." },
+    gpu: { unit: "%", fmt: (v) => v.toFixed(1) + " %", empty: "No program is using the GPU right now." },
     disk: { unit: "MB/s", relative: true, fmt: (v) => U.speed(v), empty: "No program is reading or writing a drive right now.", measures: "disk activity" },
     net: { unit: "B/s", relative: true, fmt: (v) => U.rate(v), empty: "No program is using the network right now.", measures: "network use" },
   };
@@ -58,8 +58,38 @@ const Programs = (() => {
     return [...byName.values()];
   }
 
-  /** Sorts a copy of the rows by `key` ("name" or a value column), `dir` "asc" or "desc". Nulls always sort last; ties go by name. */
-  const sortRows = (rows, key, dir) => U.sortRows(rows, { key, tie: (a, b) => a.name.localeCompare(b.name) }, dir);
+  /** Equal values go by memory, biggest first, then by name: a column where most programs read 0 still gives a useful order. */
+  function tie(a, b) {
+    const x = a.memMB, y = b.memMB;
+    if (x != null || y != null) {
+      if (x == null) return 1;
+      if (y == null) return -1;
+      if (x !== y) return y - x;
+    }
+    return a.name.localeCompare(b.name);
+  }
+
+  /** Sorts a copy of the rows by `key` ("name" or a value column), `dir` "asc" or "desc". Nulls always sort last; ties go by memory, then name. */
+  const sortRows = (rows, key, dir) => U.sortRows(rows, { key, tie }, dir);
+
+  /**
+   * The rows in the order of `names`, the order shown before: used while the pointer or the keyboard is in the
+   * table, so a row does not move away from a click. Programs that are new go after, in their own order.
+   */
+  function keepOrder(rows, names) {
+    const at = new Map(names.map((n, i) => [n, i]));
+    const known = rows.filter((r) => at.has(r.name)).sort((a, b) => at.get(a.name) - at.get(b.name));
+    return [...known, ...rows.filter((r) => !at.has(r.name))];
+  }
+
+  /** How many programs the table lists: all of them, or how many the filter keeps. */
+  function countLabel(shown, total) {
+    if (shown === total) return total === 1 ? "1 program" : `${total} programs`;
+    return `${shown} of ${total} programs`;
+  }
+
+  /** True when a value shows as zero in its column, such as 0.04 % showing "0.0 %". Those cells are dimmed. */
+  const isZero = (key, v) => v != null && FORMATS[key].fmt(v) === FORMATS[key].fmt(0);
 
   /** The rows whose name contains `text`, ignoring case and the spaces around it. Empty text keeps every row. */
   function filterRows(rows, text) {
@@ -101,7 +131,7 @@ const Programs = (() => {
     if (!all.length) return { note, showTable: false, messages: [FORMATS.cpu.empty, ...notes], rows: [], complete, foot: "" };
     const rows = filterRows(sortRows(all, sortKey, sortDir), filterText);
     const messages = rows.length ? notes : [...notes, `No program matches "${String(filterText ?? "").trim()}".`];
-    return { note, showTable: true, messages, rows, complete, foot: complete ? FOOT_ALL : FOOT_TOP };
+    return { note, showTable: true, messages, rows, complete, foot: complete ? FOOT_ALL : FOOT_TOP, total: all.length };
   }
 
   /** A program can open its file location only in the desktop app, and only when it has a process to resolve. */
@@ -121,20 +151,19 @@ const Programs = (() => {
     return `Windows did not allow finding where ${name} runs from.`;
   }
 
-  /** Asks the desktop app to open a program's file location and reports the result. Never throws; always resolves. */
+  /** Asks the desktop app to open a program's file location and reports the result as `say(text, opened)`. Never throws; always resolves. */
   async function openLocation(row, commands, say) {
-    const report = (text) => { try { say(text); } catch (_) { /* the message line is optional */ } };
+    const report = (text, opened) => { try { say(text, opened); } catch (_) { /* the message line is optional */ } };
     try {
       const folders = await commands.openFileLocation(row.name, row.pids);
-      report(Number.isInteger(folders) && folders > 0
-        ? locationMessage(row.name, folders)
-        : locationFailure(row.name));
+      const opened = Number.isInteger(folders) && folders > 0;
+      report(opened ? locationMessage(row.name, folders) : locationFailure(row.name), opened);
     } catch (e) {
-      report(locationFailure(row.name));
+      report(locationFailure(row.name), false);
     }
   }
 
-  return { FORMATS, mergePrograms, sortRows, filterRows, view, canOpenLocation, locationMessage, locationFailure, openLocation };
+  return { FORMATS, mergePrograms, sortRows, keepOrder, countLabel, isZero, filterRows, view, canOpenLocation, locationMessage, locationFailure, openLocation };
 })();
 
 if (typeof module !== "undefined") module.exports = Programs;   // for the tests, which run in Node
@@ -142,8 +171,8 @@ if (typeof module !== "undefined") module.exports = Programs;   // for the tests
 if (typeof document !== "undefined") (() => {
   const { $, store, Link, commands, Pages } = App;
   let active = false, last = null, kept = null;
-  let lastRows = new Map(), rowButtons = new Map();
-  const { FORMATS, view, canOpenLocation, openLocation } = Programs;
+  let lastRows = new Map(), rowButtons = [], shownOrder = null, tabStop = null;
+  const { FORMATS, view, keepOrder, countLabel, isZero, canOpenLocation, openLocation } = Programs;
 
   // Sorting starts on CPU, highest first, and the choice is remembered.
   const COLUMNS = [["name", "NAME"], ["cpu", "CPU"], ["memMB", "MEMORY"], ["gpu", "GPU"], ["disk", "DISK"], ["net", "NETWORK"]]
@@ -156,6 +185,7 @@ if (typeof document !== "undefined") (() => {
   const { el } = Ui;
   const NOT_IN_TOP = "Not in the top 10 for this column";
   const NOT_MEASURED = "Windows did not allow measuring this";
+  const SVG = "http://www.w3.org/2000/svg";
 
   /* ---- the table: the header is built once; the body is replaced every 3 s ---- */
   const table = $("progTable"), body = el("div", "progbody");
@@ -168,14 +198,34 @@ if (typeof document !== "undefined") (() => {
   body.setAttribute("role", "rowgroup");
   table.replaceChildren(head.row, body);
 
-  /** One program as a row. A missing value shows a dash that says what it means. */
+  /** A small folder outline, drawn in the text colour. */
+  function folderIcon() {
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", "0 0 16 14");
+    svg.setAttribute("width", "14");
+    svg.setAttribute("height", "12");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", "M1.5 2.5h4.5l1.5 1.5h7v8.5h-13z");
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.3");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.append(path);
+    return svg;
+  }
+
+  /** One program as a row. A missing value shows a dash that says what it means; a zero is dimmed. */
   function rowEl(r, complete) {
     const name = el("span", "pname");
     name.title = r.count > 1 ? r.name + " runs " + r.count + " processes. The numbers are added together." : r.name;
-    name.append(el("span", "pname-text", r.name + (r.count > 1 ? "  ×" + r.count : "")));
+    name.append(el("span", "pname-text", r.name));
+    if (r.count > 1) name.append(el("span", "pcount", "×" + r.count));   // outside the cut name, so it always shows
     if (canOpenLocation(r, commands.available)) {
-      const button = el("button", "locbtn", "\u2197");
+      const button = el("button", "locbtn");
+      button.append(folderIcon());
       button.type = "button";
+      button.tabIndex = -1;   // one Tab stop for the whole table; the arrow keys move between rows
       button.title = "Open file location";
       button.setAttribute("aria-label", "Open file location of " + r.name);
       button.dataset.program = r.name;
@@ -184,7 +234,7 @@ if (typeof document !== "undefined") (() => {
     const cells = [name];
     for (const { key } of COLUMNS.slice(1)) {
       const v = r[key];
-      const c = el("span", "num", v == null ? "-" : FORMATS[key].fmt(v));
+      const c = el("span", isZero(key, v) ? "num zero" : "num", v == null ? "-" : FORMATS[key].fmt(v));
       if (v == null) c.title = complete ? NOT_MEASURED : NOT_IN_TOP;
       cells.push(c);
     }
@@ -193,27 +243,49 @@ if (typeof document !== "undefined") (() => {
     return row;
   }
 
+  /** The result of an open file location click: a tag that says how it went, then the line. */
+  function showLocation(text, opened) {
+    $("progLoc").replaceChildren(el("span", opened ? "tag ok" : "tag warn", opened ? "OPENED" : "NO ACCESS"), el("span", "", text));
+  }
+
   /** Puts messages above the table. They are plain lines, so they are set with textContent. */
   function showMessages(lines) {
     $("progMsg").replaceChildren(...lines.map((t) => el("p", "note dim", t)));
+  }
+
+  /** While the pointer or the keyboard is in the rows, they keep their order and only the numbers change. */
+  const held = () => body.matches(":hover") || body.contains(document.activeElement);
+
+  /** Makes the button of `program`, or else the first one, the table's single Tab stop. */
+  function setTabStop(program) {
+    const target = rowButtons.find((b) => b.dataset.program === program) ?? rowButtons[0];
+    for (const b of rowButtons) b.tabIndex = b === target ? 0 : -1;
+    tabStop = target?.dataset.program ?? null;
+    return target;
   }
 
   function paint(s = last) {
     if (!s) return;
     last = s;
     const v = view(s.processes, { filterText, sortKey: sort.key, sortDir: sort.dir, overdue: Link.overdue("procs"), kept });
-    $("progNote").textContent = v.note;
+    const hold = v.showTable && shownOrder && held();
+    $("progNote").textContent = v.showTable
+      ? [countLabel(v.rows.length, v.total), v.note, hold ? "order held" : ""].filter(Boolean).join(" · ")
+      : v.note;
     table.hidden = !v.showTable;
     showMessages(v.messages);
     $("progFoot").textContent = v.foot;
     if (v.showTable) {
+      const rows = hold ? keepOrder(v.rows, shownOrder) : v.rows;
+      shownOrder = rows.map((r) => r.name);
       // Rows are rebuilt every 3 s: keep the keyboard on the same program's button when one has focus.
       const focused = document.activeElement?.closest("button.locbtn")?.dataset.program;
-      const els = v.rows.map((r) => rowEl(r, v.complete));
-      lastRows = new Map(v.rows.map((r) => [r.name, r]));
-      rowButtons = new Map(els.map((row) => [row.dataset.program, row.querySelector("button.locbtn")]).filter(([, b]) => b));
+      const els = rows.map((r) => rowEl(r, v.complete));
+      lastRows = new Map(rows.map((r) => [r.name, r]));
+      rowButtons = els.map((row) => row.querySelector("button.locbtn")).filter(Boolean);
       body.replaceChildren(...els);
-      if (focused) rowButtons.get(focused)?.focus();
+      const stop = setTabStop(focused ?? tabStop);
+      if (focused && stop?.dataset.program === focused) stop.focus();
     }
   }
 
@@ -222,8 +294,27 @@ if (typeof document !== "undefined") (() => {
     const button = e.target.closest("button.locbtn");
     if (!button) return;
     const row = lastRows.get(button.dataset.program);
-    if (row) openLocation(row, commands, (text) => { $("progLoc").textContent = text; });
+    if (row) openLocation(row, commands, showLocation);
   });
+
+  // Up, Down, Home and End move between the rows' buttons.
+  body.addEventListener("keydown", (e) => {
+    const button = e.target.closest("button.locbtn");
+    if (!button || !["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+    const i = rowButtons.indexOf(button);
+    const next = e.key === "Home" ? 0 : e.key === "End" ? rowButtons.length - 1
+      : Math.min(rowButtons.length - 1, Math.max(0, i + (e.key === "ArrowDown" ? 1 : -1)));
+    e.preventDefault();
+    setTabStop(rowButtons[next]?.dataset.program)?.focus();
+  });
+  body.addEventListener("focusin", (e) => {
+    const program = e.target.closest("button.locbtn")?.dataset.program;
+    if (program) setTabStop(program);
+  });
+
+  // Leaving the rows lets them take the new order at once.
+  body.addEventListener("pointerleave", () => { if (!body.contains(document.activeElement)) paint(); });
+  body.addEventListener("focusout", (e) => { if (!body.contains(e.relatedTarget) && !body.matches(":hover")) paint(); });
 
   /* ---- what the service should measure ---- */
   function syncRequests() {
@@ -234,15 +325,22 @@ if (typeof document !== "undefined") (() => {
   document.addEventListener("visibilitychange", syncRequests);
 
   /* ---- search: only the body repaints, so the input keeps its focus ---- */
-  $("progFilter").addEventListener("input", (e) => {
+  const filter = $("progFilter");
+  filter.addEventListener("input", (e) => {
     filterText = e.target.value;
-    $("progLoc").textContent = "";   // the line is about a row that may no longer be listed
+    $("progLoc").replaceChildren();   // the line is about a row that may no longer be listed
     if (last) paint(last);
+  });
+  filter.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !filter.value) return;
+    e.preventDefault();
+    filter.value = "";
+    filter.dispatchEvent(new Event("input"));
   });
 
   Pages.add("programs", {
     show() { active = true; syncRequests(); paint(); },
-    hide() { active = false; syncRequests(); $("progLoc").textContent = ""; },
+    hide() { active = false; syncRequests(); $("progLoc").replaceChildren(); },
     collect(s) { last = s; if (s.processes) kept = s.processes; },
     draw: paint,
   });

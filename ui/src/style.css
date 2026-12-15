@@ -645,20 +645,28 @@ button.src:hover { color: var(--page-accent); text-decoration-style: solid; }
 @media (max-width: 560px) { .advice li { grid-template-columns: 1fr; gap: 2px; } }
 /* The PROGRAMS table. The header sticks to the page scroll, so the table cannot scroll sideways itself
    (a scroll box would stop the sticking). Below 560px it does scroll sideways, and the header stays put. */
-.progbar { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; font-size: 12px; }
+.progbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 4px; font-size: 12px; }
 .progbar label { color: var(--text-muted); letter-spacing: 1px; white-space: nowrap; }
-.progbar input { flex: 1; min-width: 0; max-width: 360px; font: 12px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--text-muted); padding: 3px 6px; min-height: 24px; }
-.progtable { margin-top: 8px; font-size: 12px; }
+.progbar input { flex: 1 1 200px; min-width: 0; max-width: 360px; font: 12px var(--font-mono); color: var(--text-strong); background: var(--surface-inset); border: 1px solid var(--text-muted); padding: 3px 6px; min-height: 24px; }
+/* Contained width: the page grid around it would otherwise grow to the table's text, pushing NETWORK out of a narrow window. */
+.progtable { margin-top: 8px; font-size: 12px; contain: inline-size; }
 .progtable .sysrow.procrow { grid-template-columns: minmax(0, 2.4fr) repeat(5, minmax(0, 1fr)); gap: 12px; min-width: 0; align-items: center; }
 .progtable .procrow.head { position: sticky; top: 0; z-index: 2; background: var(--surface-inset); border-bottom: 1px solid var(--divider); padding: 6px 0 4px; }
 .progtable .num { text-align: right; font-variant-numeric: tabular-nums; }
 .progtable .pname { color: var(--text-strong); display: flex; align-items: center; gap: 6px; min-width: 0; }
-.progtable .pname .pname-text { min-width: 0; }
-.progtable button.locbtn { flex: none; font: inherit; color: var(--text-muted); background: none; border: 0; padding: 0 2px; min-width: 24px; min-height: 24px; cursor: pointer; }
+.progtable .pname .pname-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.progtable .pname .pcount { flex: none; color: var(--text-muted); white-space: nowrap; }
+.progtable .num.zero { color: var(--text-muted); }
+/* The folder button is faint until its row is pointed at or focused, so 300 rows of buttons do not crowd the names. */
+.progtable button.locbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; font: inherit; color: var(--text-muted); background: none; border: 0; padding: 0 2px; min-width: 24px; min-height: 24px; cursor: pointer; opacity: .35; }
+.progtable .procrow:hover button.locbtn,
+.progtable button.locbtn:focus-visible { opacity: 1; }
 .progtable button.locbtn:hover,
 .progtable button.locbtn:focus-visible { color: var(--page-accent); }
-/* The line keeps its height when empty, so the first click does not move the table under the pointer. */
-#progLoc, #progLoc:empty { margin: 8px 0; min-height: 1.5em; }
+#progFoot { margin: -6px 0 8px; }
+/* The open file location result, under the filter. It keeps its height when empty, so it never moves the table. */
+#progLoc, #progLoc:empty { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; min-height: 22px; font-size: 12px; color: var(--text-strong); }
+#progLoc .tag { margin-left: 0; flex: none; }
 .head [role="columnheader"] button.sortbtn,
 .progtable .pcell button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 24px; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .head [role="columnheader"] button.sortbtn:hover,
@@ -667,6 +675,9 @@ button.src:hover { color: var(--page-accent); text-decoration-style: solid; }
 .head [role="columnheader"][aria-sort="descending"] button.sortbtn,
 .progtable .pcell[aria-sort="ascending"] button,
 .progtable .pcell[aria-sort="descending"] button { color: var(--page-accent); }
+@media (max-width: 820px) {
+  .progtable .sysrow.procrow { gap: 8px; grid-template-columns: minmax(0, 2.2fr) repeat(5, minmax(0, 1fr)); }
+}
 @media (max-width: 560px) {
   .progtable { overflow-x: auto; }
   .progtable .procrow.head { position: static; }
