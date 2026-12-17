@@ -28,4 +28,6 @@ $end = $lines.Count
 for ($i = $start + 1; $i -lt $lines.Count; $i++) {
     if ($lines[$i] -match '^## \[' -or $lines[$i] -match '^\[[^\]]+\]: ') { $end = $i; break }
 }
-($lines[($start + 1)..($end - 1)] -join "`n").Trim()
+$body = if ($end -gt $start + 1) { ($lines[($start + 1)..($end - 1)] -join "`n").Trim() } else { '' }
+if (-not $body) { throw "CHANGELOG.md has no entries for version $Version." }
+$body
