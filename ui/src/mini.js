@@ -7,16 +7,24 @@
 
 /** `changed()` paints again after a switch; `onError(err)` reports a window that would not resize. */
 function createMiniMode({ root, tauri, size, changed, onError }) {
-  let on = false, fullSize = null;
-  async function set(next) {
+  let on = false, fullSize = null, queue = Promise.resolve();
+  /* A switch takes several awaited window calls, so two quick presses must not interleave them: each switch
+     waits for the one before it. */
+  const set = (next) => {
+    const run = queue.then(() => apply(next));
+    queue = run.catch(() => {});
+    return run;
+  };
+  async function apply(next) {
     const w = tauri?.window?.getCurrentWindow?.();
+    // The full size is only worth keeping on the way in; a second "on" would store the mini size instead.
+    const keepSize = next && !on;
     on = next; root.classList.toggle("mini", next);
     if (!w) { changed(); return; }
     const LS = tauri.dpi?.LogicalSize ?? tauri.window?.LogicalSize;
     try {
       if (next) {
-        const { width, height } = size();
-        fullSize = { w: width, h: height };
+        if (keepSize) { const { width, height } = size(); fullSize = { w: width, h: height }; }
         await w.unmaximize();
         await w.setMinSize(new LS(220, 150));
         await w.setSize(new LS(280, 190));

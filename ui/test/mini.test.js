@@ -32,3 +32,15 @@ test("a window that will not resize is reported, and outside the app only the la
   await web.set(true);
   assert.equal(web.on(), true);
 });
+
+test("a second switch to mini keeps the full size, and quick switches run one after the other", async () => {
+  const calls = [];
+  const mini = createMiniMode({ root, tauri: fakeTauri(calls), size: () => ({ width: calls.some(([n]) => n === "setSize") ? 280 : 900, height: 600 }), changed() {}, onError: assert.fail });
+  const first = mini.set(true);
+  const second = mini.set(true);
+  const third = mini.set(false);
+  await Promise.all([first, second, third]);
+  assert.equal(mini.on(), false);
+  assert.deepEqual(calls.at(-1), ["setSize", 900], "the full size, not the mini size, comes back");
+  assert.deepEqual(calls.slice(0, 4).map(([n]) => n), ["unmaximize", "setMinSize", "setSize", "setAlwaysOnTop"], "the first switch finishes before the next starts");
+});
