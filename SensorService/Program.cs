@@ -14,8 +14,16 @@ const int IntervalMs = 1000;
 var jsonOptions = ServiceJson.Options;
 
 // One instance only: a second copy (for example a manual start while the scheduled task runs) exits quietly.
-using var singleInstance = new Mutex(true, @"Global\LOQMonitor.SensorService", out var firstInstance);
-if (!firstInstance) return;
+// The first instance may run elevated or as SYSTEM, so a standard user cannot even open its mutex: that is
+// "already running" too, not a crash.
+Mutex singleInstance;
+try
+{
+    singleInstance = new Mutex(true, @"Global\LOQMonitor.SensorService", out var firstInstance);
+    if (!firstInstance) { singleInstance.Dispose(); return; }
+}
+catch (UnauthorizedAccessException) { return; }
+using var instanceLock = singleInstance;
 
 // Keeps the readings from just before a crash, even while the app is closed. Its log goes to service.log
 // like the sensor loop's; the recorder throttles a repeated failure to one message every 30 seconds.
@@ -84,6 +92,7 @@ catch (Exception e)
 Console.WriteLine($"SensorService listening on ws://127.0.0.1:{Port}/ws  (Ctrl+C to stop)");
 
 long lastAcceptLog = 0;
+long lastHandleLog = 0;
 _ = Task.Run(() => AcceptLoop(cts.Token));
 
 var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(IntervalMs));
@@ -187,13 +196,20 @@ async Task Handle(HttpListenerContext ctx, CancellationToken ct)
     }
     catch (Exception e)
     {
+        // The full exception can hold paths with the user name: it goes to service.log, never to the client.
+        var tick = Environment.TickCount64;
+        if (tick - lastHandleLog >= 30_000)
+        {
+            lastHandleLog = tick;
+            try { File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "service.log"), $"{DateTime.Now:s} request failed: {e}{Environment.NewLine}"); } catch { }
+        }
         try
         {
             var origin = ctx.Request.Headers["Origin"] ?? "";
             ctx.Response.StatusCode = 500;
             if (requestGate.CorsOrigin(origin) is { } allow) ctx.Response.Headers["Access-Control-Allow-Origin"] = allow;
             ctx.Response.ContentType = "application/json";
-            var errJson = JsonSerializer.Serialize(new { error = e.Message }, jsonOptions);
+            var errJson = JsonSerializer.Serialize(new { error = "internal error" }, jsonOptions);
             ctx.Response.OutputStream.Write(Encoding.UTF8.GetBytes(errJson));
             ctx.Response.Close();
         }
