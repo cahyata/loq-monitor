@@ -275,7 +275,7 @@ const Findings = (() => {
           const next = wear ? "Back up your files and plan to replace the drive."
             : x.kind === "temp" ? "Improve the airflow and let it cool." : "Free some space on it.";
           items.push({
-            key: `drive:${x.drive.name}:${x.kind}`, level: x.level, title: `Drive ${x.drive.name}`,
+            key: `drive:${x.drive.key}:${x.kind}`, level: x.level, title: `Drive ${x.drive.name}`,
             evidence, next, last: null, check: wear ? "drives" : null, record: null,
           });
         } else if (x.kind === "degraded") {   // charging habits are Care's business, not a finding
@@ -344,7 +344,7 @@ const FindingsPanel = typeof document === "undefined" ? null : (() => {
       if (!target) return;
       target.scrollIntoView({ block: "center" });
       const run = target.querySelector("button.act");
-      if (!run.disabled) { run.focus(); run.click(); }
+      if (run && !run.disabled) { run.focus(); run.click(); }
     };
     return b;
   }

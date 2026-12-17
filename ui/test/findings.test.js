@@ -413,3 +413,14 @@ test("an app update is not named as what came before a problem", () => {
     .find((x) => x.key === "crash:Blue screen");
   assert.ok(!item.evidence.includes("First seen"));
 });
+
+test("two drives of one model make separate findings with different keys", () => {
+  const snapshot = {
+    storage: [{ name: "SSD", usedPct: 95 }, { name: "SSD", usedPct: 96 }],
+    hardware: [{ type: "Storage", name: "SSD", sensors: [] }, { type: "Storage", name: "SSD", sensors: [] }],
+  };
+  const keys = items({ snapshot }).filter((x) => x.key.startsWith("drive:")).map((x) => x.key);
+  assert.equal(keys.length, 2);
+  assert.equal(new Set(keys).size, 2);
+  assert.ok(keys.includes("drive:SSD:fill"));
+});

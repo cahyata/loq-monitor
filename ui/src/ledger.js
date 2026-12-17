@@ -67,7 +67,11 @@ const Ledger = (() => {
       for (const d of R.drives(s ?? {})) {
         if (d.written == null) continue;
         sess.disk[d.key] ??= d.written;
-        if (day.disk[d.key] == null) day.disk[d.key] = d.written;
+        if (day.disk[d.key] == null) {
+          // A day saved before drives had a stable key used "<position> <name>": take that baseline over once.
+          day.disk[d.key] = day.disk[d.legacyKey] ?? d.written;
+          delete day.disk[d.legacyKey];
+        }
       }
     }
 

@@ -124,13 +124,13 @@ test("drive write counters are marked at the first reading and reset only for a 
   led.add(drive(100), noon);
   led.add(drive(150), noon + 1000);
   const v = led.view();
-  assert.equal(v.sessionDisk["0 Disk A"], 100);
-  assert.equal(v.dayDisk["0 Disk A"], 100);
-  assert.equal(led.toSave().day.disk["0 Disk A"], 100);
+  assert.equal(v.sessionDisk["Disk A"], 100);
+  assert.equal(v.dayDisk["Disk A"], 100);
+  assert.equal(led.toSave().day.disk["Disk A"], 100);
 
   led.add(drive(200), new Date(2026, 0, 2, 0, 0, 0).getTime());
-  assert.equal(led.view().sessionDisk["0 Disk A"], 100);
-  assert.equal(led.view().dayDisk["0 Disk A"], 200);
+  assert.equal(led.view().sessionDisk["Disk A"], 100);
+  assert.equal(led.view().dayDisk["Disk A"], 200);
 });
 
 test("the network history keeps the last five minutes of snapshots", () => {
@@ -153,5 +153,37 @@ test("a reset starts a new session and marks the drives again", () => {
   const v = led.view();
   near(v.sessionWh, 0);
   assert.equal(v.sessionStart, noon + 2000);
-  assert.equal(v.sessionDisk["0 Disk A"], 100);
+  assert.equal(v.sessionDisk["Disk A"], 100);
+});
+
+/** A snapshot with storage drives named in the given order, each with its own Data Written (GB). */
+const withDrives = (list) => snap({
+  storage: list.map(([name]) => ({ name })),
+  hardware: list.map(([name, gb]) => ({ type: "Storage", name, sensors: [{ type: "Data", name: "Data Written", value: gb }] })),
+});
+
+test("the written-today baseline of a drive survives a change of the drive order", () => {
+  const led = ledgerAt(noon);
+  led.add(withDrives([["A", 100], ["B", 500]]), noon);
+  const data = led.toSave();
+  const next = ledgerAt(noon + 1000, data);
+  next.add(withDrives([["B", 510], ["A", 103]]), noon + 1000);   // B is now listed first
+  const v = next.view();
+  assert.deepEqual([v.dayDisk["A"], v.dayDisk["B"]], [100, 500]);
+});
+
+test("two drives of one model keep separate baselines", () => {
+  const led = ledgerAt(noon);
+  led.add(withDrives([["SSD", 100], ["SSD", 900]]), noon);
+  const day = led.view().dayDisk;
+  assert.equal(Object.keys(day).length, 2);
+  assert.deepEqual(Object.values(day).sort((a, b) => a - b), [100, 900]);
+});
+
+test("a day saved with the older position keys is read once and moved to the new keys", () => {
+  const data = { day: { date: localDay(noon), wh: 0, limitSec: {}, disk: { "0 A": 40 } }, rest: null };
+  const led = ledgerAt(noon, data);
+  led.add(withDrives([["A", 100]]), noon);
+  assert.equal(led.view().dayDisk["A"], 40);
+  assert.equal("0 A" in led.view().dayDisk, false);
 });

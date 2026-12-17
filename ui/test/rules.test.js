@@ -68,7 +68,7 @@ test("drives join each storage record with its health sensors, also for two driv
     ],
   });
   assert.deepEqual(list.map((d) => [d.key, d.temp, d.tempWarn, d.life, d.spare, d.fill]),
-    [["0 Twin", 40, 82, 91, null, 10], ["1 Twin", 55, null, 50, 3, 20]]);
+    [["Twin", 40, 82, 91, null, 10], ["Twin\u001f2", 55, null, 50, 3, 20]]);
 });
 
 test("a drive without health sensors still has what the storage record says", () => {

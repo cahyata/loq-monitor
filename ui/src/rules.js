@@ -43,12 +43,16 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
   /** The drives of a snapshot: the storage record of each, joined with the health values among its sensors. */
   function drives(s) {
     const unused = (s.hardware ?? []).filter((h) => h.type === "Storage");
+    const seen = new Map();
     return (s.storage ?? []).map((d, i) => {
+      const n = seen.get(d.name) ?? 0; seen.set(d.name, n + 1);
       const at = unused.findIndex((h) => h.name === d.name);   // two drives of one model keep their order
       const sensors = at < 0 ? [] : unused.splice(at, 1)[0].sensors;
       const v = (type, name) => sensors.find((x) => x.type === type && x.name === name)?.value ?? null;
       return {
-        key: i + " " + d.name, name: d.name,
+        /* key tells drives apart without their position in the list, so a changed order keeps each drive's counters: the
+           name for the first drive of a model, the name and its number for the next. legacyKey is the older position form. */
+        key: n === 0 ? d.name : d.name + "\u001f" + (n + 1), legacyKey: i + " " + d.name, name: d.name,
         temp: d.tempC ?? v("Temperature", "Composite Temperature") ?? v("Temperature", "Temperature #1"),
         tempWarn: v("Temperature", "Warning Temperature"),
         fill: d.usedPct ?? null, readMBs: d.readMBs ?? null, writeMBs: d.writeMBs ?? null,
