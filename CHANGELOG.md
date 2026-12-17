@@ -49,6 +49,29 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 - The program list can no longer bring back readings older than the ones already shown. It needs the new sensor service.
 - Leaving **STATS > Network** no longer keeps old Wi-Fi and ping readings in the data the service sends. It needs the new sensor service.
 - Showing the game overlay for the first time from the tray menu or the hotkey can no longer freeze the app. Two quick presses of the hotkey now show and then hide the overlay.
+- A sensor that Windows does not report shows `--` instead of 0 °C, 0 RPM or 0 W, and an ACPI zone that reads 0 no longer shows −273 °C. It needs the new sensor service.
+- The Windows battery charge and discharge rate is no longer lost when Windows reports it as unknown. It needs the new sensor service.
+- The flight recorder keeps recording when it cannot rename its old file. It needs the new sensor service.
+- A Wi-Fi 6E or 7 link on a low channel no longer shows as 2.4 GHz; the band is left out when it is not known. It needs the new sensor service.
+- The sensor service no longer holds on to memory for frame-rate and program-traffic data of programs that have closed. It needs the new sensor service.
+- An error from the sensor service no longer shows file paths, which can contain the user name. It needs the new sensor service.
+- The overlay sits exactly in its corner on a second display with a different scale.
+- Cancel stops the speed test at once, also during its first request or a ping.
+- The Windows checks delete their report files from the temp folder, show error text from Windows correctly on non-English systems, and keep non-ASCII Wi-Fi names.
+- An automatic update no longer stops on a message box or waits forever on the PawnIO driver install. Uninstalling stops the sensor service even when its uninstall script fails.
+- The sensor service task is registered for the signed-in user, also when an administrator's password was typed at the install prompt.
+- **SETTINGS**: a temperature limit is saved when you leave the field or press Enter, instead of on every key, and a saved limit that is out of range falls back to its default.
+- **SETTINGS > About**: an update that installed without restarting the app can be installed again instead of staying on "Installing…".
+- **PROGRAMS**: a sort chosen with the keyboard applies at once, reopening the page shows the current order, and a late *Open file location* result no longer shows after you leave. A failure now says the program may have closed, instead of always blaming Windows.
+- On **PROGRAMS**, `/` and `F` focus the program filter instead of switching to Hardware.
+- **HARDWARE**: two drives or sensors with the same name no longer share values or open together, a pinned sensor whose name contains `|` keeps its pin, and the star you pressed keeps the focus.
+- The "written today" amount of a drive no longer resets when the drive order changes, and two drives of the same model get separate findings.
+- **STATS > Network** shows `--` for a Wi-Fi reading that is missing, instead of "null %" or "Weak".
+- **HARDWARE > Machine** leaves out missing threads and cache sizes instead of showing "undefined threads" or "L3 0 MB".
+- Notices can be read and closed while Settings is open.
+- The game overlay keeps an error on screen until its cause is gone, and the arrow you pressed keeps the focus when you reorder its readings.
+- Mini mode no longer ends up the wrong size after two quick switches.
+- The open-location folder icon on **PROGRAMS** is easier to see.
 
 ## [0.10.0] - 2026-12-14
 
