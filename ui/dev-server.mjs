@@ -33,7 +33,15 @@ createServer(async (req, res) => {
     req.on("close", () => clients.delete(res));
     return;
   }
-  const rel = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname);
+  let rel;
+  try {
+    rel = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname);
+  } catch {
+    // A malformed escape such as /% throws URIError. Answer 400 instead of
+    // letting the rejection escape the async handler and stop the server.
+    res.writeHead(400).end("bad request");
+    return;
+  }
   const file = normalize(join(ROOT, rel));
   if (file !== ROOT && !file.startsWith(ROOT + sep)) { res.writeHead(403).end(); return; }
   try {
