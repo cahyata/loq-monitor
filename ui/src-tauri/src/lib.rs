@@ -194,6 +194,7 @@ pub fn run() {
           api.prevent_close();
           if !window.state::<CloseToTray>().0.load(Ordering::Relaxed) {
             // Exit, because the overlay window and the tray icon would otherwise keep the app running.
+            checks::clear_old_reports();
             window.app_handle().exit(0);
           } else if window.hide().is_ok() {
             set_low_memory(window.app_handle(), true);
@@ -202,6 +203,8 @@ pub fn run() {
       }
     })
     .setup(|app| {
+      // Reports from an earlier session can name the computer, so do not leave them in TEMP.
+      checks::clear_old_reports();
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()
@@ -226,7 +229,7 @@ pub fn run() {
             let app = app.clone();
             tauri::async_runtime::spawn(async move { overlay::overlay_toggle_now(&app); });
           }
-          "quit" => app.exit(0),
+          "quit" => { checks::clear_old_reports(); app.exit(0); },
           _ => {}
         })
         .on_tray_icon_event(|tray, event| {

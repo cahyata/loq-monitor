@@ -36,7 +36,7 @@ const CHECKS: [Check; 15] = [
     shows: Shows::Report,
     script: r"
 $f = Join-Path $env:TEMP ('loq-battery-' + [guid]::NewGuid().ToString('N') + '.html')
-$said = powercfg /batteryreport /output $f 2>&1
+$said = loq-native { powercfg /batteryreport /output $f }
 if (Test-Path $f) { Get-Content $f -Raw -Encoding UTF8; Remove-Item $f } else { $said }",
   },
   Check {
@@ -156,7 +156,7 @@ else { 'Reaching the internet: FAILED' }",
     shows: Shows::Report,
     script: r"
 $said = netsh wlan show wlanreport
-if ($LASTEXITCODE -eq 0) { Get-Content (Join-Path $env:ProgramData 'Microsoft\Windows\WlanReport\wlan-report-latest.html') -Raw }
+if ($LASTEXITCODE -eq 0) { Get-Content (Join-Path $env:ProgramData 'Microsoft\Windows\WlanReport\wlan-report-latest.html') -Raw -Encoding UTF8 }
 else { $said }",
   },
   Check {
@@ -167,8 +167,23 @@ else { $said }",
   },
 ];
 
+// UTF-8 is what the app reads, but Windows tools write in the OEM code page. Remember that code page
+// before changing it, and give the tools it back while their output is captured (`loq-native` below).
+// Checks that need administrator rights run their tools in a fresh PowerShell, which already decodes
+// with the OEM code page and sends its answer back through the UTF-8 pipe in ELEVATE.
 const PRELUDE: &str = r"$ProgressPreference = 'SilentlyContinue'
-[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false";
+$loqOem = [Console]::OutputEncoding
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+function loq-native([scriptblock]$tool) {
+  $previous = [Console]::OutputEncoding
+  try {
+    [Console]::OutputEncoding = $loqOem
+    $text = & $tool 2>&1 | Out-String -Width 4096
+    $text -split '\r?\n'
+  } finally {
+    [Console]::OutputEncoding = $previous
+  }
+}";
 
 /// Runs `__CHECK__` as administrator and writes its output. The pipe has a random name and only this
 /// script reads it, so no file with the answer is left where another program could swap it.
@@ -250,8 +265,28 @@ fn interpret(check: &Check, exit_code: Option<i32>, stdout: &str, stderr: &str) 
   }
 }
 
+/// The reports the app opens itself in the browser. Their names can include the computer name, so
+/// earlier ones must not pile up in TEMP. The battery and Wi-Fi tools name their own files differently
+/// and remove them in the check script.
+fn is_saved_report(name: &str) -> bool {
+  name.starts_with("loq-monitor-") && name.ends_with("-report.html")
+}
+
+/// Removes reports left by earlier runs. Called when the app starts and when a check starts; a report
+/// opened by the browser is kept until then, because the browser has to finish opening it first. A
+/// file that is still open cannot be removed on Windows, so failures are ignored on purpose.
+pub(crate) fn clear_old_reports() {
+  let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
+  for entry in entries.flatten() {
+    if is_saved_report(&entry.file_name().to_string_lossy()) {
+      let _ = std::fs::remove_file(entry.path());
+    }
+  }
+}
+
 /// Runs a check and carries out its one side effect, if it has one.
 fn run(check: &Check) -> Result<String, String> {
+  clear_old_reports();
   let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
   let out = Command::new(format!(r"{root}\System32\WindowsPowerShell\v1.0\powershell.exe"))
     .args(["-NoProfile", "-NonInteractive", "-Command", &script_of(check)])
@@ -291,6 +326,25 @@ mod tests {
     assert_eq!(hide_user(r"C:\Users\someone\AppData\a.exe"), r"C:\Users\...\AppData\a.exe");
     assert_eq!(hide_user("\\USERS\\a b\r\nnext \\Users\\x\\y"), "\\USERS\\...\r\nnext \\Users\\...\\y");
     assert_eq!(hide_user("nothing here"), "nothing here");
+  }
+
+  #[test]
+  fn only_our_saved_reports_are_cleaned_up() {
+    assert!(is_saved_report("loq-monitor-battery-report.html"));
+    assert!(is_saved_report("loq-monitor-wifi-report.html"));
+    assert!(!is_saved_report("loq-battery-0a1b.html")); // removed by the check itself
+    assert!(!is_saved_report("wlan-report-latest.html"));
+    assert!(!is_saved_report("loq-monitor-report.txt"));
+  }
+
+  #[test]
+  fn native_tool_output_is_decoded_with_the_oem_code_page() {
+    assert!(PRELUDE.contains("loq-native"));
+    let battery = CHECKS.iter().find(|c| c.id == "battery").unwrap();
+    assert!(battery.script.contains("loq-native { powercfg"));
+    // Elevated checks run their tools in a child whose console encoding is still the OEM one.
+    let elevated = CHECKS.iter().find(|c| c.id == "sleep").unwrap();
+    assert!(!elevated.script.contains("loq-native"));
   }
 
   fn check_with(shows: Shows) -> Check {
