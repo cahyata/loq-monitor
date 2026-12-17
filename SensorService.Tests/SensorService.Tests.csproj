@@ -17,6 +17,7 @@
     <Compile Include="..\SensorService\OnDemand.cs" Link="Source\OnDemand.cs" />
     <Compile Include="..\SensorService\OnDemandReadings.cs" Link="Source\OnDemandReadings.cs" />
     <Compile Include="..\SensorService\FiniteConverters.cs" Link="Source\FiniteConverters.cs" />
+    <Compile Include="..\SensorService\FpsMeter.cs" Link="Source\FpsMeter.cs" />
     <Compile Include="..\SensorService\FrameFacts.cs" Link="Source\FrameFacts.cs" />
     <Compile Include="..\SensorService\NetworkFacts.cs" Link="Source\NetworkFacts.cs" />
     <Compile Include="..\SensorService\PowerHistory.cs" Link="Source\PowerHistory.cs" />

@@ -33,6 +33,19 @@ static class FrameFacts
     }
 
     /// <summary>
+    /// Drops the queues of processes whose newest frame is older than <paramref name="keepMs"/>, so a
+    /// process that stops presenting does not keep a frame queue for the rest of the tracing session.
+    /// Returns how many queues were dropped.
+    /// </summary>
+    public static int PruneStale(Dictionary<int, Queue<(long At, double Ms)>> frames, long now, int keepMs)
+    {
+        var stale = frames.Where(kv => kv.Value.Count == 0 || now - kv.Value.Last().At > keepMs)
+            .Select(kv => kv.Key).ToArray();
+        foreach (var pid in stale) frames.Remove(pid);
+        return stale.Length;
+    }
+
+    /// <summary>
     /// The frames the program in front presented: null when none is recent, and otherwise the rate and
     /// frame time over the last second plus the 1% low over all kept frames.
     /// </summary>

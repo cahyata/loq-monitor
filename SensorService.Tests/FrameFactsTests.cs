@@ -55,6 +55,21 @@ public class FrameFactsTests
     }
 
     [Fact]
+    public void Prunes_the_frame_queues_of_processes_that_stopped_presenting()
+    {
+        var frames = new Dictionary<int, Queue<(long At, double Ms)>>
+        {
+            [1] = new([(9000, 16.0)]),                   // last frame too old
+            [2] = new([(15000, 16.0)]),                  // still presenting
+            [3] = new(),                                 // nothing ever presented
+            [4] = new([(10000, 16.0)]),                  // exactly at the limit, still kept
+        };
+
+        Assert.Equal(2, FrameFacts.PruneStale(frames, now: 16000, keepMs: 6000));
+        Assert.Equal(new[] { 2, 4 }, frames.Keys.OrderBy(x => x));
+    }
+
+    [Fact]
     public void Returns_null_for_stale_frames_or_an_empty_history()
     {
         Assert.Null(FrameFacts.Compute([], 1000));

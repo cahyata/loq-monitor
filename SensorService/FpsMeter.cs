@@ -72,6 +72,7 @@ sealed class FpsMeter : IOnDemand, IDisposable
         var p = _proc; _proc = null;
         Log("PresentMon stopped");
         try { if (p is { HasExited: false }) p.Kill(true); } catch { }
+        finally { p?.Dispose(); }   // Kill does not release the process handle; every start/stop would leak one
         lock (_frames) _frames.Clear();
     }
 
@@ -95,9 +96,13 @@ sealed class FpsMeter : IOnDemand, IDisposable
                 var now = Environment.TickCount64;
                 lock (_frames)
                 {
-                    if (!_frames.TryGetValue(row.Pid, out var q)) _frames[row.Pid] = q = new Queue<(long, double)>();
-                    q.Enqueue((now, row.Ms));
+                    var isNew = !_frames.TryGetValue(row.Pid, out var q);
+                    if (isNew) _frames[row.Pid] = q = new Queue<(long, double)>();
+                    q!.Enqueue((now, row.Ms));
                     while (q.Count > 0 && now - q.Peek().At > KeepMs) q.Dequeue();
+                    // A program that stopped presenting keeps its queue forever otherwise. Pruning after the
+                    // enqueue keeps the queue just created, which is no longer empty.
+                    if (isNew) FrameFacts.PruneStale(_frames, now, KeepMs);
                 }
             }
         }
@@ -113,6 +118,7 @@ sealed class FpsMeter : IOnDemand, IDisposable
         (long At, double Ms)[] all;
         lock (_frames)
         {
+            FrameFacts.PruneStale(_frames, Environment.TickCount64, KeepMs);
             if (!_frames.TryGetValue(fg, out var q) || q.Count == 0) return null;
             all = q.ToArray();
         }
