@@ -255,7 +255,7 @@
     dnsSlow: { label: "DNS slow", text: "The router is fine, but the DNS server is slow or does not answer. Pages may take long to start loading. Try another DNS server." },
     ok: { label: "Looks good", text: "The router answers quickly and steadily. If something online is slow, the cause is beyond your router: your provider or the site itself." },
   };
-  const WIFI_WORDS = { excellent: "Excellent", good: "Good", fair: "Fair", weak: "Weak", unknown: "Weak" };
+  const WIFI_WORDS = { excellent: "Excellent", good: "Good", fair: "Fair", weak: "Weak", unknown: "" };
 
   /** One sentence for the verdict, worst problem first. Router trouble outranks DNS trouble. */
   function verdict(n) {
@@ -303,12 +303,15 @@
     }
 
     if (n.wifi) {
-      const w = n.wifi, q = w.signalPct, word = WIFI_WORDS[Rules.wifiSignal(q).kind];
-      const sig = el("dd"); sig.append(bars(q), document.createTextNode("  " + q + " %  " + word));
+      const w = n.wifi, q = Number.isFinite(w.signalPct) ? w.signalPct : null, word = WIFI_WORDS[Rules.wifiSignal(q).kind];
+      const sig = el("dd");
+      if (q == null) sig.textContent = "--";   // no reading: no bars and no quality word
+      else sig.append(bars(q), document.createTextNode("  " + q + " %  " + word));
+      const mbps = (v) => (Number.isFinite(v) ? String(v) : "--");
       wifi.replaceChildren(
         el("dt", null, "Network"), el("dd", null, hideIf(w.ssid)),
         el("dt", null, "Signal"), sig,
-        el("dt", null, "Link speed"), el("dd", null, w.rxMbps + " down, " + w.txMbps + " up Mbps"),
+        el("dt", null, "Link speed"), el("dd", null, mbps(w.rxMbps) + " down, " + mbps(w.txMbps) + " up Mbps"),
         el("dt", null, "Standard"), el("dd", null, w.standard),
         el("dt", null, "Channel"), el("dd", null, w.channel ? w.channel + (w.band ? " (" + w.band + ")" : "") : "--"));
     } else {
@@ -321,7 +324,7 @@
     if (n.gateway) items.push({ label: "Router" + (netMask ? "" : " " + (n.gateway.ip ?? "")), p: n.gateway });
     if (n.dns && n.dns.ip !== n.gateway?.ip) items.push({ label: "DNS" + (netMask ? "" : " " + n.dns.ip), p: n.dns });
     paintTable(ping, pingHead.row, sortWith(items, PING_COLS, pingSort).map(({ label, p }) =>
-      netRow([label, p.rttMs == null ? "lost" : ms(p.rttMs), ms(p.avgMs), ms(p.jitterMs), p.lossPct + " %"])));
+      netRow([label, p.rttMs == null ? "lost" : ms(p.rttMs), ms(p.avgMs), ms(p.jitterMs), (Number.isFinite(p.lossPct) ? p.lossPct + " %" : "--")])));
     if (n.dns && n.dns.ip === n.gateway?.ip) ping.append(el("p", "note dim", "The DNS server is the router, so one measurement covers both."));
   }
 
