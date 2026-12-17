@@ -52,6 +52,18 @@ test("sortBy sorts heat, power, event and program rows ascending and descending"
   assert.deepEqual(Diag.sortBy(heat, Diag.HEAT_COLS, { key: "p", dir: "asc" }).map((x) => x.s), ["cpu", "gpu"]);
 });
 
+test("Event Log access warns only for a changed, non-empty set of failed logs", () => {
+  assert.deepEqual(Diag.failedChange([], ""), { warn: false, key: "" });
+  assert.deepEqual(Diag.failedChange(undefined, ""), { warn: false, key: "" });
+  assert.deepEqual(Diag.failedChange([], "System"), { warn: false, key: "" }, "a healthy load never warns");
+
+  const first = Diag.failedChange(["System"], "");
+  assert.deepEqual(first, { warn: true, key: "System" });
+  assert.deepEqual(Diag.failedChange(["System"], first.key), { warn: false, key: "System" }, "a new array with the same log warns once");
+  assert.deepEqual(Diag.failedChange(["System", "Application"], "Application|System"), { warn: false, key: "Application|System" }, "the order of names does not matter");
+  assert.deepEqual(Diag.failedChange(["Security", "System"], first.key), { warn: true, key: "Security|System" }, "a different set warns again");
+});
+
 test("copy formatters build search-ready strings for events, programs, and power rows", () => {
   assert.equal(
     Diag.formatEventCopy({ title: "Driver reset", detail: "nvlddmkm", id: 4101, source: "Display" }),

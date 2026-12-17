@@ -60,6 +60,14 @@ const Diag = (() => {
     return [...groups.values()];
   }
 
+  /** Whether a newly reported set of unreadable Event Logs should warn: only a non-empty set that differs from
+      the last one. `lastKey` is the sorted, joined names kept from the previous load. Returns { warn, key }, so
+      the caller can remember `key` for the next load and compare contents instead of array identity. */
+  function failedChange(failed, lastKey) {
+    const key = failed?.length ? [...failed].sort().join("|") : "";
+    return { warn: !!key && key !== lastKey, key };
+  }
+
   /** One-line summary of restarts, shutdowns and unexpected stops in the selected period. */
   function powerSummary(list, days) {
     if (!Array.isArray(list)) return "";
@@ -103,7 +111,7 @@ const Diag = (() => {
     return parts.join(" ");
   }
 
-  return { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy, formatEventCopy, formatProgramCopy, formatPowerCopy };
+  return { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, failedChange, powerSummary, sortBy, formatEventCopy, formatProgramCopy, formatPowerCopy };
 })();
 
 if (typeof module !== "undefined") module.exports = Diag;
@@ -111,7 +119,7 @@ if (typeof module !== "undefined") module.exports = Diag;
 if (typeof document !== "undefined") (() => {
   const { el, clock, createSortHead, paintTable } = Ui;
   const { $, store, CFG, tdeg, modeLabel, Link, commands, notifyError, confirmTwice, Pages } = App;
-  const { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, powerSummary, sortBy, formatEventCopy, formatProgramCopy, formatPowerCopy } = Diag;
+  const { SENSOR_NAMES, HEAT_COLS, EVENT_COLS, PROG_COLS, POWER_COLS, groupEvents, failedChange, powerSummary, sortBy, formatEventCopy, formatProgramCopy, formatPowerCopy } = Diag;
   let lastTs = 0, drawn = null;
 
   const { when, times } = Ui;
@@ -209,7 +217,7 @@ if (typeof document !== "undefined") (() => {
     $("diagPowerRefresh").disabled = busy;
   };
 
-  let lastFailed = null;
+  let lastFailed = "";
   const source = createDiagSource({
     link: Link,
     now: Date.now,
@@ -218,8 +226,9 @@ if (typeof document !== "undefined") (() => {
       records = s.records;
       loading = s.loading;
       say(s.message);
-      if (s.failed && s.failed !== lastFailed) notifyError("Event Log access limited", s.message, { key: "diag-ev-failed", level: "warn" });
-      lastFailed = s.failed;
+      const change = failedChange(s.failed, lastFailed);
+      if (change.warn) notifyError("Event Log access limited", s.message, { key: "diag-ev-failed", level: "warn" });
+      lastFailed = change.key;
       if (error) notifyError("Could not read Windows problems", s.message, { dedupeMs: 0 });
       syncPeriodControls(s.loading);
       paintFindings();
