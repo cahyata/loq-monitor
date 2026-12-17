@@ -16,14 +16,22 @@ sealed class ProgramRanking(int cores)
     const int MaxPids = 64;
     static readonly Regex EngineName = new(@"^pid_(\d+)_.*_engtype_(\w+)$", RegexOptions.Compiled);
 
-    // The last raw counter values, so each update can turn running totals into rates.
+    // The last raw counter values, so each update can turn running totals into rates. A scan copies these
+    // under _prevGate, works on the copy, and commits only if no Reset happened meanwhile; the tracer drain
+    // and other slow work stay outside the lock.
+    readonly object _prevGate = new();
     readonly Dictionary<int, (double Cpu, double At)> _prevProc = new();
     readonly Dictionary<string, (double Busy, double At)> _prevGpu = new();
+    int _generation;
 
     public void Reset()
     {
-        _prevProc.Clear();
-        _prevGpu.Clear();
+        lock (_prevGate)
+        {
+            _generation++;
+            _prevProc.Clear();
+            _prevGpu.Clear();
+        }
     }
 
     static string BaseName(string instance)
@@ -38,10 +46,21 @@ sealed class ProgramRanking(int cores)
         Func<IReadOnlyDictionary<int, string>, IReadOnlyDictionary<string, int>, int, (DiskRow[]? Disk, NetRow[]? Network)> traffic,
         bool wantAll)
     {
+        int generation;
+        Dictionary<int, (double Cpu, double At)> prevProc;
+        Dictionary<string, (double Busy, double At)> prevGpu;
+        lock (_prevGate)
+        {
+            generation = _generation;
+            prevProc = new(_prevProc);
+            prevGpu = new(_prevGpu);
+        }
+
         var byName = new Dictionary<string, (int Count, double Cpu, double MemMB)>();
         var pidsByName = new Dictionary<string, List<(int Pid, double Bytes)>>();
         var nameOfPid = new Dictionary<int, string>();
         var seenProc = new Dictionary<int, (double Cpu, double At)>();
+        Dictionary<string, (double Busy, double At)>? seenGpu = null;
         var comparable = false;
 
         foreach (var row in processes)
@@ -52,7 +71,7 @@ sealed class ProgramRanking(int cores)
             seenProc[row.Pid] = (row.CpuRaw, row.At);
 
             double cpuPct = 0;
-            if (_prevProc.TryGetValue(row.Pid, out var old) && row.At > old.At)
+            if (prevProc.TryGetValue(row.Pid, out var old) && row.At > old.At)
             {
                 comparable = true;
                 cpuPct = Math.Max(0, (row.CpuRaw - old.Cpu) / (row.At - old.At) * 100) / cores;   // share of the whole CPU, like Task Manager
@@ -66,26 +85,24 @@ sealed class ProgramRanking(int cores)
                 pids.Add((row.Pid, row.PrivateBytes));
             }
         }
-        _prevProc.Clear(); foreach (var kv in seenProc) _prevProc[kv.Key] = kv.Value;
 
         // GPU time per engine. A process counts its busiest engine type, as in Task Manager.
         var gpuByName = new Dictionary<string, double>();
         if (gpuEngines is not null)
         {
             var perPid = new Dictionary<(int Pid, string Eng), double>();
-            var seenGpu = new Dictionary<string, (double Busy, double At)>();
+            seenGpu = new Dictionary<string, (double Busy, double At)>();
             foreach (var row in gpuEngines)
             {
                 var m = EngineName.Match(row.Instance);
                 if (!m.Success) continue;
                 seenGpu[row.Instance] = (row.BusyRaw, row.At);
-                if (_prevGpu.TryGetValue(row.Instance, out var old) && row.At > old.At)
+                if (prevGpu.TryGetValue(row.Instance, out var old) && row.At > old.At)
                 {
                     var key = (int.Parse(m.Groups[1].Value), m.Groups[2].Value);
                     perPid[key] = perPid.GetValueOrDefault(key) + Math.Max(0, (row.BusyRaw - old.Busy) / (row.At - old.At) * 100);
                 }
             }
-            _prevGpu.Clear(); foreach (var kv in seenGpu) _prevGpu[kv.Key] = kv.Value;
             foreach (var grp in perPid.GroupBy(k => k.Key.Pid))
             {
                 if (!nameOfPid.TryGetValue(grp.Key, out var name)) continue;
@@ -95,7 +112,22 @@ sealed class ProgramRanking(int cores)
 
         var (disk, network) = traffic(nameOfPid, byName.ToDictionary(k => k.Key, k => k.Value.Count), wantAll ? int.MaxValue : Top);   // drained every scan, so each window is one interval
 
-        if (!comparable) return null;
+        var stale = false;
+        lock (_prevGate)
+        {
+            stale = generation != _generation;
+            if (!stale)
+            {
+                _prevProc.Clear();
+                foreach (var kv in seenProc) _prevProc[kv.Key] = kv.Value;
+                if (seenGpu is not null)   // keep the old GPU baseline when this scan had no GPU rows, as before
+                {
+                    _prevGpu.Clear();
+                    foreach (var kv in seenGpu) _prevGpu[kv.Key] = kv.Value;
+                }
+            }
+        }
+        if (stale || !comparable) return null;   // a Reset during the scan discards its result and its baseline
 
         static ProcRow[] Rank(IEnumerable<(string Name, int Count, double Value)> rows, double min) =>
             rows.Where(r => r.Value >= min).OrderByDescending(r => r.Value).Take(Top)

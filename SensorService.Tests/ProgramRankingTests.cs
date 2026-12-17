@@ -1,6 +1,7 @@
 // LOQ Monitor | Tests for ranking programs by their resource use
 // Author: cahyata
 // Copyright (c) 2026 cahyata
+using System.Collections.Concurrent;
 using Xunit;
 
 public class ProgramRankingTests
@@ -297,6 +298,55 @@ public class ProgramRankingTests
 
         ranking.Reset();
 
+        Assert.Null(ranking.Update([new ProcessCounters(1, "app", 900, 3000, 10 * MiB)], [], NoTraffic, wantAll: false));
+    }
+
+    [Fact]
+    public void Concurrent_updates_and_resets_never_throw_and_leave_a_usable_baseline()
+    {
+        var ranking = new ProgramRanking(cores: 4);
+        var errors = new ConcurrentQueue<Exception>();
+
+        Parallel.For(0, 8, _ =>
+        {
+            try
+            {
+                for (var i = 1; i <= 2000; i++)
+                {
+                    ProcessCounters[] sample = [
+                        new(1, "app", i * 10, i * 100, 10 * MiB),
+                        new(2, "app#1", i * 10, i * 100, 20 * MiB),
+                    ];
+                    ranking.Update(sample, [], NoTraffic, wantAll: false);
+                    if (i % 5 == 0) ranking.Reset();   // like the Programs page closing during a scan
+                }
+            }
+            catch (Exception e) { errors.Enqueue(e); }
+        });
+
+        Assert.Empty(errors);
+
+        ranking.Reset();
+        Assert.Null(ranking.Update([new ProcessCounters(1, "app", 100, 1000, 10 * MiB)], [], NoTraffic, wantAll: false));
+        var info = ranking.Update([new ProcessCounters(1, "app", 500, 2000, 10 * MiB)], [], NoTraffic, wantAll: false);
+        Assert.NotNull(info);
+        Assert.Single(info.Cpu);
+    }
+
+    [Fact]
+    public void Reset_during_a_scan_discards_that_scans_result_and_baseline()
+    {
+        var ranking = new ProgramRanking(cores: 4);
+        ranking.Update([new ProcessCounters(1, "app", 100, 1000, 10 * MiB)], [], NoTraffic, wantAll: false);
+
+        // Closing the Programs page resets the ranking while the scan is draining the tracer.
+        var result = ranking.Update(
+            [new ProcessCounters(1, "app", 500, 2000, 10 * MiB)],
+            [],
+            (_, _, _) => { ranking.Reset(); return (null, null); },
+            wantAll: false);
+
+        Assert.Null(result);
         Assert.Null(ranking.Update([new ProcessCounters(1, "app", 900, 3000, 10 * MiB)], [], NoTraffic, wantAll: false));
     }
 
