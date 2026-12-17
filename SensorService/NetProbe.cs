@@ -175,7 +175,7 @@ static class Wifi
                 try { channel = Marshal.ReadInt32(ch); } finally { WlanFreeMemory(ch); }
             }
             return new WifiInfo(connection.Ssid, connection.SignalPct, connection.RxKbps / 1000, connection.TxKbps / 1000,
-                NetworkFacts.Standard(connection.Phy), channel, NetworkFacts.Band(channel));
+                NetworkFacts.Standard(connection.Phy), channel, NetworkFacts.Band(channel, connection.Phy));
         }
         finally { WlanFreeMemory(data); }
     }

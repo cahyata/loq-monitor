@@ -45,7 +45,18 @@ static class NetworkFacts
         10 => "Wi-Fi 6 (802.11ax)", 11 => "Wi-Fi 7 (802.11be)", _ => "Wi-Fi",
     };
 
-    public static string? Band(int? channel) => channel is >= 1 and <= 14 ? "2.4 GHz" : channel is >= 32 and <= 177 ? "5 GHz" : null;
+    /// <summary>
+    /// The band of a channel, or null when the channel number does not settle it. 6 GHz Wi-Fi reuses the low
+    /// numbers of 2.4 GHz and the high numbers of 5 GHz, so for Wi-Fi 6 and 7 (or an unknown PHY) only the
+    /// 5 GHz channels from 36 to 144 are certain. Wi-Fi 4 and older cannot use 6 GHz, so their channel decides.
+    /// </summary>
+    public static string? Band(int? channel, int phy)
+    {
+        if (channel is not { } c) return null;
+        if (phy is >= 4 and <= 8)
+            return c is >= 1 and <= 14 ? "2.4 GHz" : c is >= 32 and <= 177 ? "5 GHz" : null;
+        return c is >= 36 and <= 144 && c % 4 == 0 ? "5 GHz" : null;
+    }
 
     /// <summary>
     /// WLAN_CONNECTION_ATTRIBUTES: state (4), mode (4), profile name (512), then the association attributes at

@@ -85,10 +85,25 @@ public class NetworkFactsTests
         Assert.Equal(780_000, connection.TxKbps);
         Assert.Equal(8, connection.Phy);
         Assert.Equal("Wi-Fi 5 (802.11ac)", NetworkFacts.Standard(connection.Phy));
-        Assert.Equal("5 GHz", NetworkFacts.Band(44));
-        Assert.Equal("2.4 GHz", NetworkFacts.Band(11));
-        Assert.Null(NetworkFacts.Band(180));
-        Assert.Null(NetworkFacts.Band(null));
+        Assert.Equal("5 GHz", NetworkFacts.Band(44, connection.Phy));
+        Assert.Equal("2.4 GHz", NetworkFacts.Band(11, 7));
+        Assert.Null(NetworkFacts.Band(180, connection.Phy));
+        Assert.Null(NetworkFacts.Band(null, connection.Phy));
+    }
+
+    [Theory]
+    [InlineData(5, 10)]    // Wi-Fi 6 channel 5: 2.4 GHz or 6 GHz
+    [InlineData(1, 11)]    // Wi-Fi 7 channel 1: 2.4 GHz or 6 GHz
+    [InlineData(149, 10)]  // channel 149 exists in 5 GHz and in 6 GHz
+    [InlineData(5, 0)]     // unknown PHY
+    public void Leaves_the_band_empty_when_the_channel_does_not_settle_it(int channel, int phy) =>
+        Assert.Null(NetworkFacts.Band(channel, phy));
+
+    [Fact]
+    public void Names_the_band_when_the_channel_settles_it()
+    {
+        Assert.Equal("5 GHz", NetworkFacts.Band(100, 10));   // 5 GHz only: 6 GHz channels are 1 mod 4
+        Assert.Equal("2.4 GHz", NetworkFacts.Band(6, 6));    // 802.11g has no 6 GHz
     }
 
     [Fact]
