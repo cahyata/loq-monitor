@@ -39,25 +39,29 @@ var sendLimit = TimeSpan.FromSeconds(10);
 string latestJson = "{}";
 var publishGate = new object();
 Snapshot? lastSnap = null;
+// PublishLocked assumes publishGate is held, so a caller can read lastSnap and publish its update without
+// a newer 1 Hz snapshot slipping in between the read and the write.
+void PublishLocked(Snapshot snap)
+{
+    lastSnap = snap;
+    latestJson = JsonSerializer.Serialize(snap, jsonOptions);
+    if (!clients.IsEmpty)
+    {
+        var bytes = Encoding.UTF8.GetBytes(latestJson);
+        foreach (var client in clients.Keys) client.Post(bytes);   // queued only: the sensor loop never waits for a client
+    }
+}
 void Publish(Snapshot snap)
 {
-    lock (publishGate)
-    {
-        lastSnap = snap;
-        latestJson = JsonSerializer.Serialize(snap, jsonOptions);
-        if (!clients.IsEmpty)
-        {
-            var bytes = Encoding.UTF8.GetBytes(latestJson);
-            foreach (var client in clients.Keys) client.Post(bytes);   // queued only: the sensor loop never waits for a client
-        }
-    }
+    lock (publishGate) PublishLocked(snap);
 }
 procs.Ready += () =>
 {
-    Snapshot? snap;
-    lock (publishGate) snap = lastSnap;
-    if (snap is null || procs.Current is not { } current) return;
-    Publish(readings.WithProcesses(snap, current) with { Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+    lock (publishGate)
+    {
+        if (lastSnap is not { } snap || procs.Current is not { } current) return;
+        PublishLocked(readings.WithProcesses(snap, current) with { Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+    }
 };
 // RequestGate owns the allowlist and the caches; the service only copies its answers onto the response.
 var requestGate = new RequestGate(
