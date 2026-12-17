@@ -157,6 +157,20 @@ fn check_cancelled(cancel: &AtomicBool) -> Result<(), String> {
   }
 }
 
+/// Waits for `work`, but gives up within `CANCEL_POLL` of the user pressing Cancel instead of waiting out the
+/// client timeout. Dropping the request future closes its connection. (tokio's `select!` needs the `macros`
+/// feature, which this crate does not enable.)
+async fn until_cancelled<T>(cancel: &AtomicBool, work: impl Future<Output = T>) -> Result<T, String> {
+  const CANCEL_POLL: Duration = Duration::from_millis(100);
+  let mut work = Box::pin(work);
+  loop {
+    check_cancelled(cancel)?;
+    if let Ok(done) = tokio::time::timeout(CANCEL_POLL, &mut work).await {
+      return Ok(done);
+    }
+  }
+}
+
 fn emit_progress(app: &AppHandle, progress: SpeedtestProgress) {
   let _ = app.emit("speedtest-progress", progress);
 }
@@ -298,10 +312,8 @@ pub async fn run_speedtest(
   );
 
   let ping_url = format!("{DOWNLOAD_URL}0");
-  let warmup = client
-    .get(&ping_url)
-    .send()
-    .await
+  let warmup = until_cancelled(&cancel, client.get(&ping_url).send())
+    .await?
     .map_err(|e| format!("Could not reach speed test server: {e}"))
     .and_then(|r| accept("Reaching the speed test server", r))?;
 
@@ -313,8 +325,8 @@ pub async fn run_speedtest(
     .filter(|s| !s.is_empty());
 
   if public_ip.is_none() {
-    if let Ok(meta_resp) = client.get(META_URL).send().await {
-      if let Ok(text) = meta_resp.text().await {
+    if let Ok(Ok(meta_resp)) = until_cancelled(&cancel, client.get(META_URL).send()).await {
+      if let Ok(Ok(text)) = until_cancelled(&cancel, meta_resp.text()).await {
         if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
           public_ip = json["clientIp"]
             .as_str()
@@ -329,10 +341,8 @@ pub async fn run_speedtest(
   for i in 0..PING_PROBES {
     check_cancelled(&cancel)?;
     let t0 = Instant::now();
-    client
-      .get(&ping_url)
-      .send()
-      .await
+    until_cancelled(&cancel, client.get(&ping_url).send())
+      .await?
       .map_err(|e| format!("Ping probe failed: {e}"))
       .and_then(|r| accept("Ping probe", r))?;
     samples.push(t0.elapsed().as_secs_f64() * 1000.0);
@@ -422,6 +432,30 @@ pub async fn run_speedtest(
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  fn block_on<T>(f: impl Future<Output = T>) -> T {
+    tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap().block_on(f)
+  }
+
+  #[test]
+  fn cancel_interrupts_a_request_that_never_answers() {
+    let cancel = Arc::new(AtomicBool::new(false));
+    let flag = cancel.clone();
+    std::thread::spawn(move || {
+      std::thread::sleep(Duration::from_millis(150));
+      flag.store(true, Ordering::Relaxed);
+    });
+    let started = Instant::now();
+    let result = block_on(until_cancelled(&cancel, std::future::pending::<()>()));
+    assert_eq!(result, Err("Speed test cancelled.".to_string()));
+    assert!(started.elapsed() < Duration::from_secs(2));
+  }
+
+  #[test]
+  fn a_finished_request_passes_through() {
+    let cancel = AtomicBool::new(false);
+    assert_eq!(block_on(until_cancelled(&cancel, async { 7 })), Ok(7));
+  }
 
   #[test]
   fn mbps_calculates_megabits_per_second() {
