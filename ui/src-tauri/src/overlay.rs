@@ -7,7 +7,7 @@
 // It cannot draw over a game in exclusive fullscreen; windowed and borderless modes work.
 use std::sync::Mutex;
 use tauri::{
-  AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+  AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
@@ -68,11 +68,18 @@ fn overlay_window(app: &AppHandle) -> Result<WebviewWindow, String> {
   Ok(w)
 }
 
+/// The overlay size in physical pixels on a monitor with this scale. The window is sized with these
+/// pixels, not with a logical size: a logical size would use the scale of the monitor the window is on now,
+/// which is not the target monitor when the displays have different scales.
+fn physical_size(size: (f64, f64), scale: f64) -> (u32, u32) {
+  ((size.0 * scale).round().max(1.0) as u32, (size.1 * scale).round().max(1.0) as u32)
+}
+
 /// Where the overlay sits within a monitor, in physical pixels from its top-left corner.
 /// `size` and `margin` are logical values and are scaled and rounded like the window placement.
 fn place(corner: &str, margin: (f64, f64), size: (f64, f64), scale: f64, screen: (i32, i32)) -> (i32, i32) {
-  let w = (size.0 * scale).round() as i32;
-  let h = (size.1 * scale).round() as i32;
+  let (w, h) = physical_size(size, scale);
+  let (w, h) = (w as i32, h as i32);
   let mx = (margin.0 * scale).round() as i32;
   let my = (margin.1 * scale).round() as i32;
   let (sw, sh) = screen;
@@ -107,7 +114,8 @@ fn overlay_place(app: &AppHandle) -> Result<(), String> {
     scale,
     (size.width as i32, size.height as i32),
   );
-  win.set_size(LogicalSize::new(w, h)).map_err(|e| e.to_string())?;
+  let (pw, ph) = physical_size((w, h), scale);
+  win.set_size(PhysicalSize::new(pw, ph)).map_err(|e| e.to_string())?;
   win.set_position(PhysicalPosition::new(pos.x + x, pos.y + y)).map_err(|e| e.to_string())?;
   Ok(())
 }
@@ -276,6 +284,16 @@ mod tests {
     assert_eq!(place("bl", margin, size, 1.5, screen), (24, 876));
     assert_eq!(place("bc", margin, size, 1.5, screen), (789, 876));
     assert_eq!(place("br", margin, size, 1.5, screen), (1506, 876));
+  }
+
+  #[test]
+  fn size_uses_the_target_scale() {
+    assert_eq!(physical_size((260.0, 120.0), 1.0), (260, 120));
+    assert_eq!(physical_size((260.0, 120.0), 1.5), (390, 180));
+    assert_eq!(physical_size((260.5, 0.0), 2.0), (521, 1));
+    // The right edge of a right-aligned overlay lands on the margin, on a 150 % monitor.
+    let (x, _) = place("tr", (16.0, 16.0), (260.0, 120.0), 1.5, (1920, 1080));
+    assert_eq!(x + physical_size((260.0, 120.0), 1.5).0 as i32 + 24, 1920);
   }
 
   #[test]
