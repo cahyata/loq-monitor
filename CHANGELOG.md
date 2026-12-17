@@ -39,6 +39,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 - Changing the unit or theme while the sensor service is stopped can no longer raise a heat alert from old readings.
 - Turning notifications off and on again no longer leaves a heat alert stuck or fires it at once.
 - Battery health shows `--` instead of 100 % when the laptop does not report it.
+- The app reconnects after a brief error in the sensor service, instead of staying disconnected until the service restarts. It needs the new sensor service.
+- The sensor service answers only requests from this computer, even when another computer on the network sends them with a local address. It needs the new sensor service.
+- A web page can no longer make the sensor service re-read the System page or the Event Log over and over. It needs the new sensor service.
+- Leaving the Overlay page while it waits for a new hotkey stops waiting, so keys work again on other pages.
+- **DIAGNOSIS** no longer warns "Event Log access limited" on every load when every log was read.
+- The battery advice "Plug in soon" no longer appears when Windows does not say whether the charger is connected.
 
 ## [0.10.0] - 2026-12-14
 
