@@ -42,7 +42,12 @@ fn with_state<R>(app: &AppHandle, f: impl FnOnce(&mut OverlayState) -> Result<R,
   f(&mut guard)
 }
 
+/// Serialises the create-if-absent path below. Two quick toggle presses are dispatched to the async runtime and
+/// could otherwise both see no window and build one each.
+static OVERLAY_WINDOW_LOCK: Mutex<()> = Mutex::new(());
+
 fn overlay_window(app: &AppHandle) -> Result<WebviewWindow, String> {
+  let _guard = OVERLAY_WINDOW_LOCK.lock().unwrap_or_else(|e| e.into_inner());
   if let Some(w) = app.get_webview_window("overlay") {
     return Ok(w);
   }
@@ -138,8 +143,13 @@ fn overlay_set_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
   Ok(())
 }
 
+/// Serializes toggles, so two quick presses show and then hide instead of both reading "hidden".
+static OVERLAY_TOGGLE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Runs off the main thread (the callers spawn it): it may build the window, which can deadlock there.
 pub(crate) fn overlay_toggle_now(app: &AppHandle) {
-  let res = with_state(app, |st| Ok(st.visible)).and_then(|visible| overlay_set_visible(app, !visible));
+  let _guard = OVERLAY_TOGGLE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+  let res =with_state(app, |st| Ok(st.visible)).and_then(|visible| overlay_set_visible(app, !visible));
   if let Err(e) = res {
     log::warn!("could not toggle the overlay: {e}");
     let _ = app.emit("app-error", format!("Could not toggle the game overlay: {e}"));

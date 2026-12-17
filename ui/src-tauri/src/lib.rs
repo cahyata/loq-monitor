@@ -155,7 +155,10 @@ pub fn run() {
       tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, _shortcut, event| {
           if event.state() == ShortcutState::Pressed {
-            overlay::overlay_toggle_now(app);
+            // This handler runs on the event-loop thread. The first toggle builds the overlay window, and
+            // building a window there can deadlock on Windows, so dispatch it like the overlay_show command.
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move { overlay::overlay_toggle_now(&app); });
           }
         })
         .build(),
@@ -218,7 +221,11 @@ pub fn run() {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
           "show" => show_main(app),
-          "overlay" => overlay::overlay_toggle_now(app),
+          "overlay" => {
+            // Tray menu events also run on the event-loop thread; build the window on the async runtime.
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move { overlay::overlay_toggle_now(&app); });
+          }
           "quit" => app.exit(0),
           _ => {}
         })
