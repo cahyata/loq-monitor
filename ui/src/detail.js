@@ -30,6 +30,7 @@ const Detail = (() => {
   let headSyncs = [];
   const syncHeads = () => { for (const fn of headSyncs) fn(); };
   const idleNet = (h) => h.type === "Network" && (Rules.isVirtualAdapter(h.name) || h.sensors.every((x) => !x.value));
+  const uidOf = (h) => Pins.hardwareId(h);   // the name, plus a number for the second and later items of one name
   const shown = (s) => s.hardware.filter((h) => !(hideNet && idleNet(h)));
 
   const rank = (t) => { const i = ORDER.indexOf(t); return i < 0 ? 99 : i; };
@@ -56,7 +57,12 @@ const Detail = (() => {
     const col = SORT_COLS[sortState.key];
     if (!col) return;
     root.querySelectorAll("details.hw[open] .grp").forEach((g) => {
-      sortRows([...g.querySelectorAll(".srow:not(.head)")], col, sortState.dir).forEach((r) => g.append(r));
+      const cur = [...g.querySelectorAll(".srow:not(.head)")];
+      const next = sortRows(cur, col, sortState.dir);
+      if (next.every((r, i) => r === cur[i])) return;   // moving a row would drop the focus from a star inside it
+      const focused = document.activeElement;
+      next.forEach((r) => g.append(r));
+      if (focused && focused !== document.activeElement && g.contains(focused)) focused.focus();
     });
   }
 
@@ -67,9 +73,9 @@ const Detail = (() => {
       const rows = visible(h, filter);
       if (!rows.length) return;
       const d = document.createElement("details");
-      d.className = "hw"; d.dataset.name = h.name;
-      d.open = open.has(h.name) || !!filter;
-      d.addEventListener("toggle", () => { if (d.open) open.add(h.name); else open.delete(h.name); if (last) refresh(last); });
+      d.className = "hw"; d.dataset.name = h.name; d.dataset.uid = uidOf(h);
+      d.open = open.has(uidOf(h)) || !!filter;
+      d.addEventListener("toggle", () => { if (d.open) open.add(uidOf(h)); else open.delete(uidOf(h)); if (last) refresh(last); });
       const sm = document.createElement("summary");
       const a = document.createElement("span"), b = document.createElement("span");
       a.textContent = h.name; b.className = "dim"; b.textContent = rows.length + (rows.length === 1 ? " sensor" : " sensors");
@@ -98,7 +104,7 @@ const Detail = (() => {
           ["nm", "val", "mm", "mm"].forEach((c) => { const s = document.createElement("span"); s.className = c; s.setAttribute("role", "cell"); r.append(s); });
           const key = x.key ?? Pins.key(h, x);
           const pin = document.createElement("button");
-          pin.type = "button"; pin.className = "pin";
+          pin.type = "button"; pin.className = "pin"; pin.dataset.key = key;
           const paint = () => { const on = Pins.has(key); pin.textContent = on ? "\u2605" : "\u2606"; pin.setAttribute("aria-pressed", String(on)); pin.title = on ? "Remove from favorites" : "Add to favorites"; };
           paint();
           pin.setAttribute("aria-label", "Favorite " + x.name);
@@ -117,13 +123,23 @@ const Detail = (() => {
 
   function refresh(s) {
     const filter = $("dfilter").value.trim().toLowerCase();
+    Pins.assign(s.hardware);
     const favs = Pins.resolve(s).map(({ key, hw: from, source, x }) => ({ ...x, key, source, name: from + " \u203A " + x.name }));
     const hw = favs.length ? [{ name: "Favorites", type: "Pins", sensors: favs }, ...shown(s)] : shown(s);
-    const next = filter + "|" + hw.map((h) => h.name + ":" + h.sensors.length).join(",");
+    const next = filter + "|" + hw.map((h) => uidOf(h) + ":" + h.sensors.length).join(",");
     const tree = $("dtree");
-    if (next !== sig) { sig = next; tree.replaceChildren(build(hw, filter)); }
+    if (next !== sig) {
+      sig = next;
+      const was = tree.contains(document.activeElement) && document.activeElement.classList.contains("pin") ? document.activeElement : null;
+      const from = was && { key: was.dataset.key, uid: was.closest("details.hw")?.dataset.uid };
+      tree.replaceChildren(build(hw, filter));
+      if (from) {   // a rebuild would leave the focus on <body>: put it back on the same star
+        const pins = [...tree.querySelectorAll(".pin")].filter((p) => p.dataset.key === from.key);
+        (pins.find((p) => p.closest("details.hw")?.dataset.uid === from.uid) ?? pins[0])?.focus();
+      }
+    }
     tree.querySelectorAll("details.hw[open]").forEach((d) => {
-      const h = hw.find((z) => z.name === d.dataset.name);
+      const h = hw.find((z) => uidOf(z) === d.dataset.uid);
       if (!h) return;
       d.querySelectorAll(".srow:not(.head)").forEach((r) => {
         const x = h.sensors[+r.dataset.i];
