@@ -15,16 +15,27 @@ sealed class NetProbe : IOnDemand, IDisposable
 {
     const int EveryMs = 2000, Keep = 30, TimeoutMs = 1000;
 
-    readonly object _gate = new();
+    readonly object _gate = new();   // one lock for the lifecycle, the reply windows and the published link
     readonly Dictionary<string, Queue<int>> _rtts = new() { ["gateway"] = new(), ["dns"] = new() };   // -1 is a lost reply
     readonly CountedDemand _demand;
     Timer? _timer;
-    int _busy;
+    int _busy, _generation;
     volatile NetworkInfo? _latest;
 
     public NetProbe() => _demand = new CountedDemand(_gate,
         start: () => _timer ??= new Timer(_ => _ = SampleAsync(), null, 0, EveryMs),
-        stop: () => { _timer?.Dispose(); _timer = null; _latest = null; foreach (var q in _rtts.Values) q.Clear(); });
+        stop: Stop);
+
+    void Stop()
+    {
+        _timer?.Dispose(); _timer = null;
+        lock (_gate)
+        {
+            _generation++;   // a sample that started before this cannot publish after the stop or the next start
+            _latest = null;
+            foreach (var q in _rtts.Values) q.Clear();
+        }
+    }
 
     public NetworkInfo? Current => _latest;
 
@@ -35,11 +46,20 @@ sealed class NetProbe : IOnDemand, IDisposable
     async Task SampleAsync()
     {
         if (Interlocked.Exchange(ref _busy, 1) == 1) return;
+        int generation;
+        lock (_gate) generation = _generation;
         try
         {
             var (adapter, gateway, dns, ethernet) = Route();
             var pings = await Task.WhenAll(Ping(gateway), Ping(dns));
-            _latest = new NetworkInfo(adapter, Wifi.Read(), Stats("gateway", gateway, pings[0]), Stats("dns", dns, pings[1]), ethernet);
+            var gatewayInfo = Stats("gateway", gateway, pings[0], generation);
+            var dnsInfo = Stats("dns", dns, pings[1], generation);
+            var wifi = Wifi.Read();
+            lock (_gate)
+            {
+                if (generation != _generation) return;   // stopped or restarted while the pings were in flight
+                _latest = new NetworkInfo(adapter, wifi, gatewayInfo, dnsInfo, ethernet);
+            }
         }
         catch { /* keep the previous result */ }
         finally { Volatile.Write(ref _busy, 0); }
@@ -77,12 +97,13 @@ sealed class NetProbe : IOnDemand, IDisposable
         catch { return -1; }
     }
 
-    PingInfo? Stats(string key, IPAddress? ip, int? rtt)
+    PingInfo? Stats(string key, IPAddress? ip, int? rtt, int generation)
     {
         if (ip is null || rtt is null) return null;
         int[] window;
-        lock (_rtts)
+        lock (_gate)
         {
+            if (generation != _generation) return null;   // do not feed a pre-stop reply into the next run's window
             var q = _rtts[key];
             q.Enqueue(rtt.Value);
             while (q.Count > Keep) q.Dequeue();
@@ -92,7 +113,11 @@ sealed class NetProbe : IOnDemand, IDisposable
         return new PingInfo(ip.ToString(), last, avg, jitter, loss);
     }
 
-    public void Dispose() { lock (_gate) { _timer?.Dispose(); _timer = null; } }
+    public void Dispose()
+    {
+        _timer?.Dispose(); _timer = null;
+        lock (_gate) { _generation++; _latest = null; }
+    }
 }
 
 /// <summary>The current Wi-Fi connection from wlanapi.dll. Read only.</summary>
