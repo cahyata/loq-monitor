@@ -79,6 +79,7 @@ catch (Exception e)
 }
 Console.WriteLine($"SensorService listening on ws://127.0.0.1:{Port}/ws  (Ctrl+C to stop)");
 
+long lastAcceptLog = 0;
 _ = Task.Run(() => AcceptLoop(cts.Token));
 
 var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(IntervalMs));
@@ -117,8 +118,26 @@ async Task AcceptLoop(CancellationToken ct)
     while (!ct.IsCancellationRequested)
     {
         HttpListenerContext ctx;
-        try { ctx = await listener.GetContextAsync(); }
-        catch { return; }
+        try
+        {
+            ctx = await listener.GetContextAsync();
+        }
+        catch (ObjectDisposedException) { return; }   // a disposed listener cannot accept again
+        catch (HttpListenerException) when (!listener.IsListening || ct.IsCancellationRequested) { return; }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+        catch (Exception e)
+        {
+            // A transient failure must not end the loop: it is the only thing accepting connections.
+            var tick = Environment.TickCount64;
+            if (tick - lastAcceptLog >= 30_000)
+            {
+                lastAcceptLog = tick;
+                try { File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "service.log"), $"{DateTime.Now:s} accept failed: {e.Message}{Environment.NewLine}"); } catch { }
+            }
+            try { await Task.Delay(250, ct); }   // a short pause so a repeated failure cannot spin hot
+            catch (OperationCanceledException) { return; }
+            continue;
+        }
         _ = Task.Run(() => Handle(ctx, ct));
     }
 }
@@ -127,6 +146,16 @@ async Task Handle(HttpListenerContext ctx, CancellationToken ct)
 {
     try
     {
+        // HTTP.sys can route a request sent to another interface by its Host header, so the prefix alone
+        // is not a loopback guarantee. Refuse anything that did not arrive from this machine first.
+        var remoteAddress = ctx.Request.RemoteEndPoint?.Address;
+        if (remoteAddress is null || !IPAddress.IsLoopback(remoteAddress))
+        {
+            ctx.Response.StatusCode = 403;
+            ctx.Response.Close();
+            return;
+        }
+
         var origin = ctx.Request.Headers["Origin"] ?? "";
         var path = ctx.Request.Url?.AbsolutePath ?? "/";
         if (requestGate.AllowsWebSocket(origin, path, ctx.Request.IsWebSocketRequest))
