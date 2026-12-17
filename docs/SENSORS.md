@@ -87,7 +87,7 @@ Install it with `winget install --id namazso.PawnIO` from an administrator shell
 The service assumes that a positive rate means charging and a negative rate means discharging. The test machine was plugged in and fully charged, so the rate was 0.0 W. Unplugging the charger confirms or refutes the assumption.
 
 ### Program file locations
-The Programs page button reads each program's file path in the desktop app (`QueryFullProcessImageNameW`, with `PROCESS_QUERY_LIMITED_INFORMATION`), which runs without administrator rights. On the test machine, 117 of 345 running processes gave no path to a normal shell: processes that run as SYSTEM or as protected services, such as `System`, `Registry`, `Memory Compression`, `csrss`, `lsass`, `MsMpEng`, `NisSrv`, most `svchost` instances (38 of 45), `postgres` and several vendor services (Lenovo, NVIDIA, Realtek, VMware). A program whose processes all fail shows "Windows did not allow finding where <name> runs from." A program that has some readable processes (for example `svchost`) opens the folder of the biggest one it can read.
+The Programs page button reads each program's file path in the desktop app (`QueryFullProcessImageNameW`, with `PROCESS_QUERY_LIMITED_INFORMATION`), which runs without administrator rights. On the test machine, 117 of 345 running processes gave no path to a normal shell: processes that run as SYSTEM or as protected services, such as `System`, `Registry`, `Memory Compression`, `csrss`, `lsass`, `MsMpEng`, `NisSrv`, most `svchost` instances (38 of 45), `postgres` and several vendor services (Lenovo, NVIDIA, Realtek, VMware). A program whose processes all fail shows "Could not find where <name> runs from. It may have just closed, or Windows did not allow reading it." The desktop app gives the same error for a process that has ended and one it may not read. A program that has some readable processes (for example `svchost`) opens the folder of the biggest one it can read.
 
 ## UI thresholds
 
@@ -104,16 +104,18 @@ The Programs page button reads each program's file path in the desktop app (`Que
 | SSD used space | 80 % or more on the drive card, 90 % or more in the summary, the log and Care | none |
 | Battery level | below 30 % | below 15 % |
 
-The Overview summary lists every row above. The system log leaves out the GPU hotspot below its critical level and lists RAM and VRAM only from 90 %, where they are critical.
+The Overview summary lists every row above except the GPU hotspot below its critical level: until then the GPU temperature speaks for it. The game overlay colors the hotspot from its warning level. The system log also leaves out the hotspot below its critical level, and lists RAM and VRAM only from 90 %, where they are critical.
 
 `rules.js` also holds the rules of the Stats and Care pages. The pages choose the words and colors; the levels come from here.
 
 | Reading | Warning (yellow) | Critical (pink) |
 |---|---|---|
-| Power or temperature bar against its limit (Stats) | 90 % of the limit or more | 97 % of the limit or more |
+| Temperature bar against its limit (Stats) | 90 % of the limit or more | 97 % of the limit or more |
 | Router reply loss, delay or jitter (Stats, network verdict "Unsteady") | any loss, over 30 ms average or over 15 ms jitter | 10 % loss or more, or over 100 ms average ("Problem") |
 | DNS server, when it is not the router ("DNS slow") | 10 % loss or more, or over 150 ms average | none |
 | Battery care advice (Care) | 95 % or more on mains power; below 20 % on battery; battery wear of 20 % or more | none |
+
+The power bars on Stats are not colored: running at a power limit is normal under load.
 
 The Wi-Fi signal is worded by quality: Excellent from 80 %, Good from 60 %, Fair from 40 %, Weak below. The Care advice about the battery uses its own limits, which differ from the two battery levels in the first table: it warns about a full battery that stays on mains power, and about a battery that is low.
 
