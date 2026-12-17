@@ -48,9 +48,9 @@
     ] });
 
     out.push({ title: "PROCESSOR", rows: [
-      ["Name", c.name], ["Vendor", c.vendor], ["Cores and threads", c.cores ? c.cores + " cores, " + c.threads + " threads" : null],
+      ["Name", c.name], ["Vendor", c.vendor], ["Cores and threads", c.cores ? c.cores + " cores" + (c.threads ? ", " + c.threads + " threads" : "") : null],
       ["Base clock", c.maxMHz ? (c.maxMHz / 1000).toFixed(2) + " GHz" : null],
-      ["Cache", c.l2KB ? "L2 " + (c.l2KB / 1024).toFixed(0) + " MB, L3 " + (c.l3KB / 1024).toFixed(0) + " MB" : null],
+      ["Cache", [c.l2KB && "L2 " + (c.l2KB / 1024).toFixed(0) + " MB", c.l3KB && "L3 " + (c.l3KB / 1024).toFixed(0) + " MB"].filter(Boolean).join(", ") || null],
       ["Socket", c.socket], ["Virtualization", c.virtualization == null ? null : c.virtualization ? "Enabled in firmware" : "Off"],
     ] });
 
@@ -107,7 +107,7 @@
     switch (key) {
       case "uptime": return uptime(data?.os?.bootTime);
       case "vram": return s?.gpu?.vramTotalMB ? (s.gpu.vramTotalMB / 1024).toFixed(0) + " GB" : "--";
-      case "ram": return s?.ram?.usedGB == null ? "--" : s.ram.usedGB.toFixed(1) + " GB used, " + (s.ram.availableGB ?? 0).toFixed(1) + " GB free (" + Math.round(s.ram.loadPct) + "%)";
+      case "ram": return s?.ram?.usedGB == null ? "--" : s.ram.usedGB.toFixed(1) + " GB used, " + (s.ram.availableGB == null ? "--" : s.ram.availableGB.toFixed(1)) + " GB free" + (s.ram.loadPct == null ? "" : " (" + Math.round(s.ram.loadPct) + "%)");
       case "batDesign": return s?.battery?.designedWh ? s.battery.designedWh.toFixed(1) + " Wh" : "--";
       case "batFull": return s?.battery?.fullWh ? s.battery.fullWh.toFixed(1) + " Wh" : "--";
       case "batHealth": { const h = Rules.batteryHealth(s?.battery); return h == null ? "--" : h.toFixed(1) + " %"; }
