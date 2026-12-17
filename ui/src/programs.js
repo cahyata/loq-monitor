@@ -146,9 +146,14 @@ const Programs = (() => {
       : `${name} runs from ${folders} folders. Opened the one of its biggest process.`;
   }
 
-  /** The line shown when the desktop app could not find where the program runs from. */
+  /**
+   * The line shown when the desktop app could not find where the program runs from. The desktop app gives one
+   * error for both causes, a program that ended after the list was drawn and a process Windows keeps closed,
+   * so the line covers both. Telling them apart needs location.rs to return a different error when
+   * OpenProcess fails with "access denied" than when it fails because the process id is gone.
+   */
   function locationFailure(name) {
-    return `Windows did not allow finding where ${name} runs from.`;
+    return `Could not find where ${name} runs from. It may have just closed, or Windows did not allow reading it.`;
   }
 
   /** Asks the desktop app to open a program's file location and reports the result as `say(text, opened)`. Never throws; always resolves. */
@@ -163,7 +168,20 @@ const Programs = (() => {
     }
   }
 
-  return { FORMATS, mergePrograms, sortRows, keepOrder, countLabel, isZero, filterRows, view, canOpenLocation, locationMessage, locationFailure, openLocation };
+  /**
+   * Lets only the newest request write its result: `wrap(say)` gives the `say` for one request and silences the
+   * ones before it, and `cancel()` silences them all, such as when the page is hidden. A slow answer to an
+   * older click then cannot overwrite the line of a newer one.
+   */
+  function latestOnly() {
+    let n = 0;
+    return {
+      wrap: (say) => { const id = ++n; return (...args) => { if (id === n) say(...args); }; },
+      cancel: () => { n++; },
+    };
+  }
+
+  return { FORMATS, mergePrograms, sortRows, keepOrder, countLabel, isZero, filterRows, view, canOpenLocation, locationMessage, locationFailure, openLocation, latestOnly };
 })();
 
 if (typeof module !== "undefined") module.exports = Programs;   // for the tests, which run in Node
@@ -171,7 +189,8 @@ if (typeof module !== "undefined") module.exports = Programs;   // for the tests
 if (typeof document !== "undefined") (() => {
   const { $, store, Link, commands, Pages } = App;
   let active = false, last = null, kept = null;
-  let lastRows = new Map(), rowButtons = [], shownOrder = null, tabStop = null;
+  let lastRows = new Map(), rowButtons = [], shownOrder = null, tabStop = null, msgText = null;
+  const locLine = Programs.latestOnly();
   const { FORMATS, view, keepOrder, countLabel, isZero, canOpenLocation, openLocation } = Programs;
 
   // Sorting starts on CPU, highest first, and the choice is remembered.
@@ -191,6 +210,7 @@ if (typeof document !== "undefined") (() => {
   const table = $("progTable"), body = el("div", "progbody");
   const head = Ui.createSortHead("sysrow procrow", COLUMNS, sort, () => {
     store.set("prgsort", sort.key); store.set("prgdir", sort.dir);
+    shownOrder = null;   // a sort the user asked for applies at once, even while the pointer holds the rows
     paint();
   });
   table.setAttribute("role", "table");
@@ -245,11 +265,15 @@ if (typeof document !== "undefined") (() => {
 
   /** The result of an open file location click: a tag that says how it went, then the line. */
   function showLocation(text, opened) {
-    $("progLoc").replaceChildren(el("span", opened ? "tag ok" : "tag warn", opened ? "OPENED" : "NO ACCESS"), el("span", "", text));
+    $("progLoc").replaceChildren(el("span", opened ? "tag ok" : "tag warn", opened ? "OPENED" : "NOT OPENED"), el("span", "", text));
   }
 
   /** Puts messages above the table. They are plain lines, so they are set with textContent. */
   function showMessages(lines) {
+    // The box is a live region and is painted every 3 s: touching it with the same text would read it out again.
+    const text = lines.join("\n");
+    if (text === msgText) return;
+    msgText = text;
     $("progMsg").replaceChildren(...lines.map((t) => el("p", "note dim", t)));
   }
 
@@ -294,7 +318,9 @@ if (typeof document !== "undefined") (() => {
     const button = e.target.closest("button.locbtn");
     if (!button) return;
     const row = lastRows.get(button.dataset.program);
-    if (row) openLocation(row, commands, showLocation);
+    if (!row) return;
+    // Only the latest click may write the line, and not once the page is hidden or the line was cleared.
+    openLocation(row, commands, locLine.wrap(showLocation));
   });
 
   // Up, Down, Home and End move between the rows' buttons.
@@ -328,6 +354,7 @@ if (typeof document !== "undefined") (() => {
   const filter = $("progFilter");
   filter.addEventListener("input", (e) => {
     filterText = e.target.value;
+    locLine.cancel();
     $("progLoc").replaceChildren();   // the line is about a row that may no longer be listed
     if (last) paint(last);
   });
@@ -340,7 +367,7 @@ if (typeof document !== "undefined") (() => {
 
   Pages.add("programs", {
     show() { active = true; syncRequests(); paint(); },
-    hide() { active = false; syncRequests(); $("progLoc").replaceChildren(); },
+    hide() { active = false; locLine.cancel(); shownOrder = null; syncRequests(); $("progLoc").replaceChildren(); },
     collect(s) { last = s; if (s.processes) kept = s.processes; },
     draw: paint,
   });

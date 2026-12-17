@@ -4,7 +4,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { FORMATS, mergePrograms, sortRows, keepOrder, countLabel, isZero, filterRows, view, canOpenLocation, locationMessage, locationFailure, openLocation } = require("../src/programs.js");
+const { FORMATS, mergePrograms, sortRows, keepOrder, countLabel, isZero, filterRows, view, canOpenLocation, locationMessage, locationFailure, openLocation, latestOnly } = require("../src/programs.js");
 
 const sample = {
   cpu: [{ name: "game", count: 2, value: 40 }, { name: "browser", count: 5, value: 12.5 }],
@@ -233,7 +233,7 @@ test("locationMessage names one folder or says how many", () => {
 });
 
 test("locationFailure names the program it could not find", () => {
-  assert.equal(locationFailure("chrome"), "Windows did not allow finding where chrome runs from.");
+  assert.equal(locationFailure("chrome"), "Could not find where chrome runs from. It may have just closed, or Windows did not allow reading it.");
 });
 
 test("openLocation says the result, whether the folder opened, and never throws", async () => {
@@ -249,13 +249,13 @@ test("openLocation says the result, whether the folder opened, and never throws"
   await openLocation({ name: "a", pids: [1] }, {
     openFileLocation: () => Promise.reject("no access"),
   }, (t, ok) => rejected.push([t, ok]));
-  assert.deepEqual(rejected, [["Windows did not allow finding where a runs from.", false]]);
+  assert.deepEqual(rejected, [["Could not find where a runs from. It may have just closed, or Windows did not allow reading it.", false]]);
 
   const thrown = [];
   await openLocation({ name: "a", pids: [1] }, {
     openFileLocation: () => { throw new Error("boom"); },
   }, (t, ok) => thrown.push([t, ok]));
-  assert.deepEqual(thrown, [["Windows did not allow finding where a runs from.", false]]);
+  assert.deepEqual(thrown, [["Could not find where a runs from. It may have just closed, or Windows did not allow reading it.", false]]);
 
   // A message line that throws must not turn the returned promise into a rejection.
   await openLocation({ name: "a", pids: [1] }, {
@@ -269,6 +269,20 @@ test("openLocation shows the failure line when the folder count is not a number"
     await openLocation({ name: "a", pids: [1] }, {
       openFileLocation: () => Promise.resolve(folders),
     }, (t, ok) => said.push([t, ok]));
-    assert.deepEqual(said, [["Windows did not allow finding where a runs from.", false]]);
+    assert.deepEqual(said, [["Could not find where a runs from. It may have just closed, or Windows did not allow reading it.", false]]);
   }
+});
+
+test("latestOnly lets only the newest request write, and cancel silences all", () => {
+  const said = [];
+  const guard = latestOnly();
+  const first = guard.wrap((t) => said.push(t));
+  const second = guard.wrap((t) => said.push(t));
+  first("old");
+  second("new");
+  assert.deepEqual(said, ["new"]);
+  const third = guard.wrap((t) => said.push(t));
+  guard.cancel();
+  third("after hide");
+  assert.deepEqual(said, ["new"]);
 });
