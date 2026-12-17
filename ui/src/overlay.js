@@ -16,23 +16,25 @@ const wrap = document.getElementById("ovWrap");
 const box = document.getElementById("ov");
 const errEl = document.getElementById("ovErr");
 let sentW = 0, sentH = 0;
-let errTimer = null;
+let errTimer = null, errSource = null;   // errSource: where the shown error came from, so only its own cure clears it
 const lastErrAt = new Map();
 
-function showErr(text, ttl = 10_000) {
+function showErr(text, ttl = 10_000, source = null) {
+  errSource = source;
   errEl.textContent = "ERROR: " + text;
   errEl.hidden = false;
   fit();
   clearTimeout(errTimer);
   if (ttl > 0) errTimer = setTimeout(() => { errEl.hidden = true; fit(); }, ttl);
 }
-function clearErr() {
-  if (errEl.hidden) return;
+/** Hides the error, but with a `source` only when that source raised the shown one. */
+function clearErr(source) {
+  if (errEl.hidden || (source && errSource !== source)) return;
   clearTimeout(errTimer);
   errEl.hidden = true;
   fit();
 }
-function reportOverlayError(title, err, { key, dedupeMs = 15_000, ttl = 10_000 } = {}) {
+function reportOverlayError(title, err, { key, dedupeMs = 15_000, ttl = 10_000, source = null } = {}) {
   const detail = err !== undefined ? Ui.errorText(err, "") : "";
   const text = detail && !String(title).toLowerCase().includes(detail.toLowerCase()) ? `${title}: ${detail}` : String(title);
   const k = key ?? text;
@@ -40,7 +42,7 @@ function reportOverlayError(title, err, { key, dedupeMs = 15_000, ttl = 10_000 }
   if (dedupeMs > 0 && now - (lastErrAt.get(k) ?? 0) < dedupeMs) return;
   lastErrAt.set(k, now);
   console.error(text, err);
-  showErr(text, ttl);
+  showErr(text, ttl, source);
   commands.emit.overlayError(text)?.catch(() => {});
 }
 
@@ -77,16 +79,16 @@ commands.overlayIsVisible()?.then((v) => { visible = !!v; syncFps(); })
   ?.catch((e) => reportOverlayError("Could not check overlay visibility", e, { key: "ov-is-visible" }));
 
 Link.start({
-  onSnapshot: (s) => { last = s; clearErr(); paint(); },
+  onSnapshot: (s) => { last = s; clearErr("link"); paint(); },
   onState: (on) => {
-    if (on) { wasOnline = true; clearErr(); }
-    else if (wasOnline) showErr("Sensor service offline, reconnecting...", 0);
+    if (on) { wasOnline = true; clearErr("link"); }
+    else if (wasOnline) showErr("Sensor service offline, reconnecting...", 0, "link");
   },
   onError: ({ kind, error }) => {
-    if (kind === "snapshot") reportOverlayError("Could not read sensor data", error, { key: "ov-ws-snapshot" });
-    else if (kind === "ws-connect") reportOverlayError("Could not connect to sensor service", error, { key: "ov-ws-connect" });
-    else if (kind === "ws-send") reportOverlayError("Could not send command to sensor service", error, { key: "ov-ws-send" });
-    else if (kind === "ws" && wasOnline) reportOverlayError("Sensor service connection error", error, { key: "ov-ws-err" });
+    if (kind === "snapshot") reportOverlayError("Could not read sensor data", error, { key: "ov-ws-snapshot", source: "link" });
+    else if (kind === "ws-connect") reportOverlayError("Could not connect to sensor service", error, { key: "ov-ws-connect", source: "link" });
+    else if (kind === "ws-send") reportOverlayError("Could not send command to sensor service", error, { key: "ov-ws-send", source: "link" });
+    else if (kind === "ws" && wasOnline) reportOverlayError("Sensor service connection error", error, { key: "ov-ws-err", source: "link" });
   },
 });
 paint();
