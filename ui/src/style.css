@@ -658,7 +658,7 @@ button.src:hover { color: var(--page-accent); text-decoration-style: solid; }
 .progtable .pname .pcount { flex: none; color: var(--text-muted); white-space: nowrap; }
 .progtable .num.zero { color: var(--text-muted); }
 /* The folder button is faint until its row is pointed at or focused, so 300 rows of buttons do not crowd the names. */
-.progtable button.locbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; font: inherit; color: var(--text-muted); background: none; border: 0; padding: 0 2px; min-width: 24px; min-height: 24px; cursor: pointer; opacity: .35; }
+.progtable button.locbtn { flex: none; display: inline-flex; align-items: center; justify-content: center; font: inherit; color: var(--text-muted); background: none; border: 0; padding: 0 2px; min-width: 24px; min-height: 24px; cursor: pointer; opacity: .75; /* 3:1 or more against the row in all four themes */ }
 .progtable .procrow:hover button.locbtn,
 .progtable button.locbtn:focus-visible { opacity: 1; }
 .progtable button.locbtn:hover,
