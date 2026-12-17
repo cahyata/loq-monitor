@@ -106,11 +106,17 @@ const OvMetrics = (() => {
   /** The overlay settings from their saved text; a setting that is not there has its default. Throws on text that
       is not JSON. */
   function parse(text) {
-    const saved = JSON.parse(text);
+    const parsed = JSON.parse(text);
+    const saved = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     // Older settings had one distance for both axes.
     if (saved.margin != null) { saved.marginX ??= saved.margin; saved.marginY ??= saved.margin; }
-    return { ...DEFAULTS, ...saved };
+    const out = { ...DEFAULTS, ...saved };
+    if (!Array.isArray(out.metrics)) out.metrics = DEFAULTS.metrics.slice();
+    return out;
   }
+
+  /** A percentage setting within the range of its slider; a missing or unusable value is the default. */
+  const percent = (v, fallback, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback);
 
   function load() {
     try {
@@ -128,9 +134,9 @@ const OvMetrics = (() => {
       + " f-" + (cfg.font || "mono") + " s-" + (cfg.spacing || "normal") + (cfg.statusColors === false ? " plain" : "");
     el.style.setProperty("--ov-accent", ACCENTS[cfg.accent] ?? "transparent");
     el.style.setProperty("--ov-radius", (cfg.radius ?? 12) + "px");
-    el.style.setProperty("--ov-scale", String((cfg.scale || 100) / 100));
-    el.style.setProperty("--ov-alpha", String((cfg.opacity || 90) / 100));
-    const rows = cfg.metrics.map((id) => BY_ID[id]).filter(Boolean).map((m) => {
+    el.style.setProperty("--ov-scale", String(percent(cfg.scale, 100, 70, 200) / 100));
+    el.style.setProperty("--ov-alpha", String(percent(cfg.opacity, 90, 30, 100) / 100));
+    const rows = (Array.isArray(cfg.metrics) ? cfg.metrics : []).map((id) => BY_ID[id]).filter(Boolean).map((m) => {
       let v = { text: "--", state: "" };
       try { if (s) v = m.value(s, p); }
       catch (e) {

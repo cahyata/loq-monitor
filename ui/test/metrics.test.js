@@ -37,3 +37,24 @@ test("frames are measured only for a frame rate reading, and every preset names 
   assert.equal(M.needsFps({ metrics: ["cpuTemp", "fpsLow"] }), true);
   for (const list of [M.DEFAULTS.metrics, ...Object.values(M.PRESETS)]) assert.ok(list.every((id) => M.BY_ID[id]));
 });
+
+test("saved settings with a metrics list that is not an array fall back to the default list", () => {
+  assert.deepEqual(M.parse('{"metrics":"cpuTemp"}').metrics, M.DEFAULTS.metrics);
+  assert.deepEqual(M.parse('{"metrics":null}').metrics, M.DEFAULTS.metrics);
+  assert.deepEqual(M.parse('{"metrics":["fps"]}').metrics, ["fps"]);
+  assert.deepEqual(M.parse("null"), M.DEFAULTS);
+});
+
+test("draw clamps the size and opacity to the slider range and does not turn 0 into the default", () => {
+  const made = () => ({ className: "", props: {}, style: { setProperty(k, v) { made.last.props[k] = v; } }, replaceChildren() {} });
+  global.document = { createElement: () => ({ append() {}, className: "", textContent: "" }) };
+  try {
+    const run = (cfg) => { const el = made(); made.last = el; M.draw(el, null, { ...M.DEFAULTS, ...cfg }); return el.props; };
+    assert.deepEqual([run({ scale: 0, opacity: 0 })["--ov-scale"], run({ scale: 0, opacity: 0 })["--ov-alpha"]], ["0.7", "0.3"]);
+    assert.equal(run({ scale: 500 })["--ov-scale"], "2");
+    assert.equal(run({ opacity: 150 })["--ov-alpha"], "1");
+    assert.equal(run({ scale: "x", opacity: null })["--ov-scale"], "1");
+    assert.equal(run({ scale: "x", opacity: null })["--ov-alpha"], "0.9");
+    assert.doesNotThrow(() => run({ metrics: "cpuTemp" }));
+  } finally { delete global.document; }
+});
