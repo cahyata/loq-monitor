@@ -148,6 +148,12 @@ test("battery care advice checks high charge on mains, low charge on battery, an
   ]);
 });
 
+test("an unknown charger state never counts as running on battery", () => {
+  assert.deepEqual(Rules.batteryCare({ acOnline: null, levelPct: 10 }), []);
+  assert.deepEqual(Rules.batteryCare({ acOnline: undefined, levelPct: 10 }), []);
+  assert.deepEqual(Rules.batteryCare({ acOnline: false, levelPct: 10 }), [{ kind: "low", level: "warn", value: 10 }]);
+});
+
 test("limit ratio warns from 0.9 and is critical from 0.97", () => {
   levels(Rules.limitLevel, [[null, ""], [undefined, ""], [0, ""], [0.899, ""], [0.9, "warn"], [0.969, "warn"], [0.97, "hot"], [1, "hot"]]);
 });

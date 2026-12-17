@@ -203,7 +203,7 @@ var Rules = (() => {   // var, so a page that loads this file shares it with the
     const out = [];
     if (!b) return out;
     if (b.acOnline && (b.levelPct ?? 0) >= BATTERY_CARE_HIGH) out.push({ kind: "high", level: "info", value: b.levelPct });
-    if ((b.levelPct ?? 100) < BATTERY_CARE_LOW && !b.acOnline) out.push({ kind: "low", level: WARNING, value: b.levelPct });
+    if ((b.levelPct ?? 100) < BATTERY_CARE_LOW && b.acOnline === false) out.push({ kind: "low", level: WARNING, value: b.levelPct });
     if ((b.degradationPct ?? 0) >= BATTERY_CARE_DEGRADED) out.push({ kind: "degraded", level: WARNING, value: b.degradationPct });
     return out;
   }
