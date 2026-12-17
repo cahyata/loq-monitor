@@ -23,7 +23,7 @@ const Updater = (() => {
     say("Version " + update.version + " is available.");
   }
 
-  /** Looks for an update. `quiet` hides "up to date" and error messages, for the automatic check. */
+  /** Looks for an update. `quiet` hides "up to date" and keeps a failure off the update line, for the automatic check. A failure still reaches the error log as a warning. */
   async function check(quiet) {
     if (busy) return;
     if (!api?.updater) { if (!quiet) say("Updates need the desktop app."); return; }
@@ -35,8 +35,8 @@ const Updater = (() => {
       if (update) showBar(update);
       else if (!quiet) say("You have the latest version.");
     } catch (e) {
-      const msg = (quiet ? "Automatic update check failed: " : "Could not check for updates: ") + Ui.errorText(e);
-      say(msg);
+      // A quiet check still reports to the error log, but leaves the update line alone.
+      if (!quiet) say("Could not check for updates: " + Ui.errorText(e));
       notifyError(quiet ? "Automatic update check failed" : "Could not check for updates", e, {
         key: "updater-check",
         dedupeMs: quiet ? 60_000 : 0,
@@ -48,19 +48,28 @@ const Updater = (() => {
   async function install() {
     if (!pending || busy) return;
     busy = true;
-    $("updInstall").disabled = true;
-    let total = 0, got = 0;
+    const button = $("updInstall");
+    button.disabled = true;
+    let total = 0, got = 0, msg = "", again = "TRY AGAIN";
     try {
       await pending.downloadAndInstall((ev) => {
         if (ev.event === "Started") total = ev.data.contentLength || 0;
         else if (ev.event === "Progress") { got += ev.data.chunkLength; $("updText").textContent = "Downloading " + (total ? Math.round((got / total) * 100) + "%" : "..."); }
         else if (ev.event === "Finished") $("updText").textContent = "Installing. The app restarts when it is done.";
       });
+      // The installer usually restarts the app; if it does not, the button must not stay disabled forever.
+      again = "INSTALL AGAIN";
+      msg = "The update was installed, but the app did not restart. Close and reopen LOQ Monitor to finish.";
+      $("updText").textContent = msg;
     } catch (e) {
-      $("updText").textContent = "The update failed: " + Ui.errorText(e);
-      $("updInstall").disabled = false; $("updInstall").textContent = "TRY AGAIN";
+      msg = "The update failed: " + Ui.errorText(e);
+      $("updText").textContent = msg;
       notifyError("Update installation failed", e, { dedupeMs: 0 });
-    } finally { busy = false; }
+    } finally {
+      button.disabled = false; button.textContent = again;
+      say(msg);
+      busy = false;
+    }
   }
 
   $("updInstall").onclick = install;
