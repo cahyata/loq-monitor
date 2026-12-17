@@ -13,8 +13,14 @@ record TrafficRow(string Name, double InPerSecond, double OutPerSecond, long InT
 sealed class ProgramTraffic
 {
     readonly object _gate = new();
+    readonly int _maxNames;
+    long _clock;
     Dictionary<int, (string Name, long In, long Out)> _window = new();
-    readonly Dictionary<string, (long In, long Out)> _totals = new();
+    // Last is the drain that last saw the name, used to evict old ones so a long tracer run cannot grow forever.
+    readonly Dictionary<string, (long In, long Out, long Last)> _totals = new();
+
+    /// <param name="maxNames">How many program totals to keep. Names not seen for a while are dropped first.</param>
+    public ProgramTraffic(int maxNames = 256) => _maxNames = Math.Max(1, maxNames);
 
     /// <summary>False for data that stays on this machine: loopback, or one of its own addresses talking to itself.</summary>
     public static bool LeavesTheMachine(IPAddress source, IPAddress destination) =>
@@ -49,10 +55,18 @@ sealed class ProgramTraffic
             var n = byName.GetValueOrDefault(name);
             byName[name] = (n.In + v.In, n.Out + v.Out);
         }
+        var at = ++_clock;
         foreach (var (name, v) in byName)
         {
             var t = _totals.GetValueOrDefault(name);
-            _totals[name] = (t.In + v.In, t.Out + v.Out);
+            _totals[name] = (t.In + v.In, t.Out + v.Out, at);
+        }
+        if (_totals.Count > _maxNames)
+        {
+            // Never a name of this drain: the rows below read its total.
+            var drop = _totals.Where(k => k.Value.Last != at).OrderBy(k => k.Value.Last).Take(_totals.Count - _maxNames)
+                .Select(k => k.Key).ToArray();
+            foreach (var name in drop) _totals.Remove(name);
         }
         return byName.Where(k => (k.Value.In + k.Value.Out) / seconds >= minPerSecond)
             .OrderByDescending(k => k.Value.In + k.Value.Out).Take(top)

@@ -65,6 +65,38 @@ public class ProgramTrafficTests
         Assert.Equal(2000, traffic.Drain(0.01, Running, 1, 5)[0].InPerSecond);
     }
 
+    [Fact]
+    public void Bounds_the_totals_but_keeps_the_programs_that_are_still_running()
+    {
+        var empty = new Dictionary<int, string>();
+        var traffic = new ProgramTraffic(maxNames: 2);
+        traffic.Add(1, "old", 100, 0);
+        traffic.Drain(1, empty, 1, 5);
+        traffic.Add(2, "live", 200, 0);
+        traffic.Drain(1, empty, 1, 5);
+        traffic.Add(3, "new", 300, 0);
+        traffic.Drain(1, empty, 1, 5);          // a third name: the one seen longest ago ("old") is dropped
+
+        traffic.Add(2, "live", 50, 0);
+        traffic.Add(3, "new", 1, 0);
+        var rows = traffic.Drain(1, empty, 1, 5);
+        Assert.Equal(250, rows.Single(r => r.Name == "live").InTotal);   // a live program keeps its running total
+        Assert.Equal(301, rows.Single(r => r.Name == "new").InTotal);
+
+        traffic.Add(1, "old", 5, 0);
+        Assert.Equal(5, traffic.Drain(1, empty, 1, 5).Single(r => r.Name == "old").InTotal);   // restarted from zero
+    }
+
+    [Fact]
+    public void A_single_drain_with_more_names_than_the_bound_still_reports_every_row()
+    {
+        var traffic = new ProgramTraffic(maxNames: 1);
+        traffic.Add(1, "a", 10, 0);
+        traffic.Add(2, "b", 20, 0);
+        var rows = traffic.Drain(1, new Dictionary<int, string>(), 1, 5);
+        Assert.Equal(2, rows.Length);
+    }
+
     [Theory]
     [InlineData("192.168.1.5", "93.184.215.14", true)]
     [InlineData("192.168.1.5", "192.168.1.1", true)]
