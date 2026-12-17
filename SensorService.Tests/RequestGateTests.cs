@@ -134,8 +134,8 @@ public sealed class RequestGateTests
         Assert.Equal("events-2", gate.Answer("", "/events", query, 61_000).Json);   // 60 s after the first read
         Assert.Equal(2, calls);
 
-        Assert.Equal("events-2", gate.Answer("", "/events", refresh, 65_999).Json);
-        Assert.Equal("events-3", gate.Answer("", "/events", refresh, 66_000).Json);   // 5 s after the refresh read
+        Assert.Equal("events-2", gate.Answer("tauri://localhost", "/events", refresh, 65_999).Json);
+        Assert.Equal("events-3", gate.Answer("tauri://localhost", "/events", refresh, 66_000).Json);   // 5 s after the refresh read
         Assert.Equal(3, calls);
         Assert.Equal("events-3", gate.Answer("", "/events", query, 66_001).Json);     // a plain request uses that fresh answer
     }
@@ -150,10 +150,43 @@ public sealed class RequestGateTests
         Assert.Equal("system-1", gate.Answer("", "/system", Query(), 1_000_000).Json);
         Assert.Equal(1, calls);
 
-        Assert.Equal("system-2", gate.Answer("", "/system", Query("refresh", "1"), 1_000_000).Json);
+        Assert.Equal("system-2", gate.Answer("tauri://localhost", "/system", Query("refresh", "1"), 1_000_000).Json);
         Assert.Equal(2, calls);
         Assert.Equal("system-2", gate.Answer("", "/system", Query(), 2_000_000).Json);
         Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public void Empty_origin_cannot_force_a_system_read_with_refresh()
+    {
+        var calls = 0;
+        var gate = Gate(system: () => "system-" + ++calls);
+        var refresh = Query("refresh", "1");
+
+        Assert.Equal("system-1", gate.Answer("", "/system", Query(), 0).Json);
+        Assert.Equal("system-1", gate.Answer("", "/system", refresh, 0).Json);   // a no-cors caller gets the cached answer
+        Assert.Equal("system-1", gate.Answer("", "/system", refresh, 1_000_000).Json);
+        Assert.Equal(1, calls);
+
+        Assert.Equal("system-2", gate.Answer("tauri://localhost", "/system", refresh, 1_000_000).Json);
+        Assert.Equal(2, calls);   // the app still forces a read from its own origin
+    }
+
+    [Fact]
+    public void Empty_origin_cannot_force_an_events_read_with_refresh()
+    {
+        var calls = 0;
+        var gate = Gate(events: _ => "events-" + ++calls);
+        var plain = Query("days", "5");
+        var refresh = Query("days", "5", "refresh", "1");
+
+        Assert.Equal("events-1", gate.Answer("", "/events", plain, 1_000).Json);
+        Assert.Equal("events-1", gate.Answer("", "/events", refresh, 7_000).Json);    // past the 5 s refresh window
+        Assert.Equal("events-1", gate.Answer("", "/events", refresh, 30_000).Json);   // still inside the 60 s cache
+        Assert.Equal(1, calls);
+
+        Assert.Equal("events-2", gate.Answer("tauri://localhost", "/events", refresh, 30_001).Json);
+        Assert.Equal(2, calls);   // the app still forces a read from its own origin
     }
 
     [Fact]

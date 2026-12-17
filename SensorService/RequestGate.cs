@@ -43,6 +43,10 @@ sealed class RequestGate(Func<string> latestSnapshotJson, Func<string> systemJso
     {
         if (!IsAllowed(origin)) return new(403, null, null);
 
+        // A browser omits Origin on a cross-origin no-cors request (an <img> tag, for example), so an empty
+        // origin must never buy the expensive forced re-read. The app calls from its own origin and keeps that.
+        var forced = origin != "" && query["refresh"] == "1";
+
         switch (path)
         {
             case "/system":
@@ -50,7 +54,7 @@ sealed class RequestGate(Func<string> latestSnapshotJson, Func<string> systemJso
                 string json;
                 lock (_systemGate)
                 {
-                    if (_systemJson is null || query["refresh"] == "1") _systemJson = systemJson();
+                    if (_systemJson is null || forced) _systemJson = systemJson();
                     json = _systemJson;
                 }
                 return new(200, json, origin != "" ? origin : null);   // the app fetches this from its own origin
@@ -62,7 +66,7 @@ sealed class RequestGate(Func<string> latestSnapshotJson, Func<string> systemJso
                 lock (_eventCache)
                 {
                     // A minute-old answer is good enough, and it stops repeated requests from reading the log again and again.
-                    var fresh = _eventCache.TryGetValue(days, out var hit) && nowMs - hit.At < (query["refresh"] == "1" ? 5_000 : 60_000);
+                    var fresh = _eventCache.TryGetValue(days, out var hit) && nowMs - hit.At < (forced ? 5_000 : 60_000);
                     json = fresh ? hit.Json : eventsJson(days);
                     if (!fresh) _eventCache[days] = (nowMs, json);
                 }
