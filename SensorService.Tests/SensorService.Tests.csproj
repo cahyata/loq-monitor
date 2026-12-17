@@ -23,6 +23,7 @@
     <Compile Include="..\SensorService\ProgramRanking.cs" Link="Source\ProgramRanking.cs" />
     <Compile Include="..\SensorService\ProgramTraffic.cs" Link="Source\ProgramTraffic.cs" />
     <Compile Include="..\SensorService\RequestGate.cs" Link="Source\RequestGate.cs" />
+    <Compile Include="..\SensorService\SensorValues.cs" Link="Source\SensorValues.cs" />
     <Compile Include="..\SensorService\Snapshot.cs" Link="Source\Snapshot.cs" />
     <Compile Include="..\SensorService\SnapshotBuilder.cs" Link="Source\SnapshotBuilder.cs" />
     <Compile Include="..\SensorService\SystemFacts.cs" Link="Source\SystemFacts.cs" />

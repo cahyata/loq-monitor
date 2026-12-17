@@ -119,7 +119,7 @@ sealed class SensorReader : IDisposable
             _featureArgs ??= _other.GetMethodParameters("GetFeatureValue");
             _featureArgs["IDs"] = id;
             var r = _other.InvokeMethod("GetFeatureValue", _featureArgs, null);
-            return Convert.ToInt32(r?["value"]);
+            return SensorValues.WmiInt(r?["value"]);
         }
         catch { return null; }
     }
@@ -158,7 +158,9 @@ sealed class SensorReader : IDisposable
             {
                 var name = Convert.ToString(m["InstanceName"]) ?? "zone";
                 name = name.Split((char)92).Last().Replace("_0", "");
-                return _range.Track("Temperature", name, MathF.Round(Convert.ToInt32(m["CurrentTemperature"]) / 10f - 273.15f, 1));
+                return SensorValues.AcpiTempC(m["CurrentTemperature"]) is { } c
+                    ? _range.Track("Temperature", name, c)
+                    : new SensorInfo("Temperature", name, null, null, null);
             }).ToArray();
         }
         catch { return []; }
@@ -215,8 +217,11 @@ sealed class SensorReader : IDisposable
                 {
                     var ac = o["PowerOnline"] as bool?;
                     var charging = o["Charging"] as bool?;
-                    if (charging is true) return new(Convert.ToInt32(o["ChargeRate"]) / 1000f, ac, charging);
-                    if (o["Discharging"] is true) return new(-Convert.ToInt32(o["DischargeRate"]) / 1000f, ac, charging);
+                    // An unknown rate (0xFFFFFFFF) is no reading: leave the source to LibreHardwareMonitor.
+                    if (charging is true)
+                        return SensorValues.BatteryRateWatts(o["ChargeRate"]) is { } inW ? new(inW, ac, charging) : null;
+                    if (o["Discharging"] is true)
+                        return SensorValues.BatteryRateWatts(o["DischargeRate"]) is { } outW ? new(-outW, ac, charging) : null;
                     return new(0f, ac, charging);
                 }
             }
