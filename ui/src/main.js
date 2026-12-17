@@ -265,7 +265,12 @@ const ACTIONS = {
   page: ({ page }) => Pages.show(page),
   mini: () => Mini.set(!Mini.on()),
   overlay: () => OverlayUI.toggle(),
-  search: (_, e) => { Pages.show("hardware"); Hardware.select("sensors"); $("dfilter").focus(); e.preventDefault(); },
+  search: (_, e) => {
+    // The Programs page has its own filter; any other page goes to the sensor filter on Hardware.
+    if ($("progFilter").getClientRects().length) $("progFilter").focus();
+    else { Pages.show("hardware"); Hardware.select("sensors"); $("dfilter").focus(); }
+    e.preventDefault();
+  },
   theme: () => cycleTheme(),
   unit: () => { setUnit(unit === "C" ? "F" : "C"); toast("Unit: \u00B0" + unit); },
   settings: () => $("btnSettings").click(),
