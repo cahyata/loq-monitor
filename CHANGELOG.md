@@ -45,6 +45,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [
 - Leaving the Overlay page while it waits for a new hotkey stops waiting, so keys work again on other pages.
 - **DIAGNOSIS** no longer warns "Event Log access limited" on every load when every log was read.
 - The battery advice "Plug in soon" no longer appears when Windows does not say whether the charger is connected.
+- Leaving **PROGRAMS** while a scan runs can no longer break the program list. It needs the new sensor service.
+- The program list can no longer bring back readings older than the ones already shown. It needs the new sensor service.
+- Leaving **STATS > Network** no longer keeps old Wi-Fi and ping readings in the data the service sends. It needs the new sensor service.
+- Showing the game overlay for the first time from the tray menu or the hotkey can no longer freeze the app. Two quick presses of the hotkey now show and then hide the overlay.
 
 ## [0.10.0] - 2026-12-14
 
