@@ -23,6 +23,16 @@ test("invalid entries are dropped when the history loads", () => {
   assert.deepEqual(make(fakeStore({ [KEY]: '{"t":1}' })).entries(), []);   // not an array
 });
 
+test("an entry with a missing or wrong-typed field is dropped when the history loads", () => {
+  const good = entry(1000);
+  const bad = [
+    { ...good, s: undefined }, { ...good, s: 5 }, { ...good, e: undefined }, { ...good, e: "9" },
+    { ...good, l: null }, { ...good, l: "90" }, { ...good, m: "x" },
+  ];
+  const store = fakeStore({ [KEY]: JSON.stringify([...bad, { ...good, m: null }, good]) });
+  assert.deepEqual(make(store).entries(), [{ ...good, m: null }, good]);
+});
+
 test("broken JSON gives an empty history and one notifyError", () => {
   const errs = [];
   const history = createHeatHistory({ store: fakeStore({ [KEY]: "not json" }), notifyError: (...a) => errs.push(a), holdMs: 0, now: () => 0 });

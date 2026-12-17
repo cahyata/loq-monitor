@@ -21,10 +21,14 @@ const HeatHistoryModule = (() => {
     const clock = typeof now === "function" ? now : Date.now;
     const hold = () => (typeof holdMs === "function" ? holdMs() : holdMs);
 
+    const num = Number.isFinite;
+    /** A saved entry: { s, t, e, p, l, m }. The power mode m is a number, or null when it was not known. */
+    const valid = (x) => !!x && typeof x.s === "string" && num(x.t) && num(x.e) && num(x.p) && num(x.l) && (x.m == null || num(x.m));
+
     function load() {
       try {
         const v = JSON.parse(store.get(KEY, "[]"));
-        return Array.isArray(v) ? v.filter((x) => x && Number.isFinite(x.t) && Number.isFinite(x.p)) : [];
+        return Array.isArray(v) ? v.filter(valid) : [];
       } catch (e) {
         notifyError("Could not load heat history", e, { key: "diag-heatlog", level: "warn" });
         return [];
