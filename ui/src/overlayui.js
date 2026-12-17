@@ -215,7 +215,7 @@ const OverlayUI = (() => {
 
   Pages.add("overlay", {
     show() { active = true; fillForm(); redraw(); },
-    hide() { active = false; },
+    hide() { active = false; if (capturing) stopCapture(); },
     draw(s) { last = s; redraw(); },
   });
 
