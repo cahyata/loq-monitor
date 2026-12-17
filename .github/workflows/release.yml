@@ -65,6 +65,16 @@ jobs:
       - name: Collect the license texts the installer ships
         run: node scripts/collect-licenses.mjs
 
+      - name: Write the release notes from CHANGELOG.md
+        id: notes
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $notes = ./scripts/release-notes.ps1 -Version $version
+          $delimiter = "NOTES_$([guid]::NewGuid().ToString('N'))"
+          @("body<<$delimiter") + $notes + @($delimiter) |
+            Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -74,16 +84,7 @@ jobs:
           projectPath: ui
           tagName: ${{ github.ref_name }}
           releaseName: LOQ Monitor ${{ github.ref_name }}
-          releaseBody: Changes are listed below.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           args: --bundles nsis
-
-      - name: Write the release notes from CHANGELOG.md
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
-          ./scripts/release-notes.ps1 -Version $version | Set-Content -Path release-notes.md -Encoding utf8
-          gh release edit "${{ github.ref_name }}" --notes-file release-notes.md
