@@ -156,3 +156,31 @@ test("switches start on and are remembered, and the theme cycles", () => {
   p.setTheme("purple");
   assert.equal(p.theme(), "system");
 });
+
+test("stored Limits that are not clean numbers in range fall back to the defaults on start", () => {
+  const load = (seed) => createPrefs({ storage: fakeStorage(seed) }).limits();
+  assert.deepEqual(load({ "cfg.warn": "12abc" }), DEFAULTS, "trailing text");
+  assert.deepEqual(load({ "cfg.spot": "500" }), DEFAULTS, "out of range");
+  assert.deepEqual(load({ "cfg.hold": "-1" }), DEFAULTS, "below the delay range");
+  assert.deepEqual(load({ "cfg.hot": "" }), DEFAULTS, "empty");
+  assert.deepEqual(load({ "cfg.warn": "95", "cfg.hot": "80" }), DEFAULTS, "warm not below hot");
+  assert.deepEqual(load({ "cfg.warn": "70", "cfg.hot": "85", "cfg.spot": "99.5", "cfg.hold": "20" }),
+    { warn: 70, hot: 85, spot: 99.5, hold: 20 }, "good values are kept");
+  assert.equal(load({ "cfg.warn": "60", "cfg.hot": "bad" }).warn, 60, "one bad field does not reset the others");
+});
+
+test("checkLimits judges the fields but saves nothing and tells nobody", () => {
+  const storage = fakeStorage();
+  const p = createPrefs({ storage });
+  const seen = [];
+  p.onChange((kind) => seen.push(kind));
+  const ok = p.checkLimits(input({ warn: "60" }));
+  assert.equal(ok.ok, true);
+  assert.equal(ok.values.warn, 60);
+  assert.equal(p.checkLimits(input({ warn: "95" })).msg, MSG_WARM);
+  assert.deepEqual(p.limits(), DEFAULTS);
+  assert.equal(storage.map.size, 0);
+  assert.deepEqual(seen, []);
+  assert.equal(p.setLimits(input({ warn: "60" })).ok, true);
+  assert.deepEqual(seen, ["limits"]);
+});

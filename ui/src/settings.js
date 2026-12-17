@@ -112,19 +112,26 @@ const Settings = (() => {
     setCfgMsg("general", failed);
   };
 
-  /** Saves the four Limits through prefs.js and maps its fields back to the ids of the controls. */
-  function saveLimits() {
+  /** The four fields as typed, keyed by Limit name. */
+  const limitInput = () => {
     const input = {};
     for (const [k, id] of Object.entries(cfgIds)) input[k] = $(id).value;
-    const r = prefs.setLimits(input, App.unit);
+    return input;
+  };
+  /** Saves the four Limits through prefs.js and maps its fields back to the ids of the controls. */
+  function saveLimits() {
+    const r = prefs.setLimits(limitInput(), App.unit);
     return { msg: r.msg, ids: r.fields.map((k) => cfgIds[k]) };
   }
   for (const id of Object.values(cfgIds)) {
-    // While typing, an error is only cleared once every field is valid, never raised.
+    // While typing, a valid entry clears the old error, but nothing is saved until the field is committed
+    // (change: blur or Enter). Saving every keystroke would re-arm the alerts for "1", "12" and "120".
     $(id).oninput = () => {
       clearResetMsg();
-      const r = saveLimits();
-      if (!r.msg) { Object.values(cfgIds).forEach((i) => markCfgField(i, false)); setCfgMsg("alerts", ""); }
+      if (prefs.checkLimits(limitInput(), App.unit).ok) {
+        Object.values(cfgIds).forEach((i) => markCfgField(i, false));
+        setCfgMsg("alerts", "");
+      }
     };
     $(id).onchange = () => {
       const r = saveLimits();

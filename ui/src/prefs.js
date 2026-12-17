@@ -36,10 +36,20 @@ function createPrefs({ storage, onError } = {}) {
   const theme = () => { const t = store.get("theme", "system"); return PREF_THEMES.includes(t) ? t : "system"; };
   const setTheme = (t) => store.set("theme", t);
   const nextTheme = () => setTheme(PREF_THEMES[(PREF_THEMES.indexOf(theme()) + 1) % PREF_THEMES.length]);
+  /* Stored Limits are whole number strings in °C. A half-typed, trailing-text or out-of-range value is
+     not a saved Limit, so it falls back to the default instead of being trusted on start. */
+  const storedNumber = (raw) => {
+    if (typeof raw === "number") return raw;
+    if (typeof raw !== "string") return NaN;
+    const s = raw.trim();
+    return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(s) ? Number(s) : NaN;
+  };
   for (const k of PREF_LIMIT_KEYS) {
-    const v = parseFloat(store.get("cfg." + k, ""));
-    if (Number.isFinite(v)) cfg[k] = v;
+    const v = storedNumber(store.get("cfg." + k, ""));
+    const low = PREF_TEMP_KEYS.includes(k) ? 30 : 0, high = PREF_TEMP_KEYS.includes(k) ? 120 : 300;
+    cfg[k] = Number.isFinite(v) && v >= low && v <= high ? v : PREF_DEFAULTS[k];
   }
+  if (cfg.warn >= cfg.hot) { cfg.warn = PREF_DEFAULTS.warn; cfg.hot = PREF_DEFAULTS.hot; }
   let currentUnit = store.get("unit", "C") === "F" ? "F" : "C";
 
   const listeners = new Set();
@@ -54,8 +64,8 @@ function createPrefs({ storage, onError } = {}) {
   /** The value shown in the dialog: temperatures are rounded in the chosen unit, the delay is exact. */
   const shown = (k, u = currentUnit) => (PREF_TEMP_KEYS.includes(k) ? Math.round(conv(cfg[k], u)) : cfg[k]);
 
-  /** Saves the Limits when they make sense together. Returns the reason and the fields to blame when they do not. */
-  function setLimits(input, u = currentUnit) {
+  /** Checks the Limits without saving, so a dialog can show errors while a field is being typed. */
+  function checkLimits(input, u = currentUnit) {
     const v = {}, fields = [];
     for (const k of PREF_LIMIT_KEYS) {
       const n = parseFloat(input[k]);
@@ -63,18 +73,23 @@ function createPrefs({ storage, onError } = {}) {
       // An untouched field keeps its exact value, so rounding in °F does not move it.
       v[k] = n === shown(k, u) ? cfg[k] : PREF_TEMP_KEYS.includes(k) ? Math.round(unconv(n, u) * 10) / 10 : n;   // stored in °C
     }
-    if (fields.length) return { ok: false, msg: "Fill in every field with a number.", fields };
+    if (fields.length) return { ok: false, msg: "Fill in every field with a number.", fields, values: v };
     for (const k of PREF_LIMIT_KEYS) {
       if (PREF_TEMP_KEYS.includes(k) ? v[k] < 30 || v[k] > 120 : v[k] < 0 || v[k] > 300) fields.push(k);
     }
-    if (fields.length) return { ok: false, msg: "Limits must be 30 to 120 \u00B0C (86 to 248 \u00B0F) and the delay 0 to 300 s.", fields };
-    if (v.warn >= v.hot) return { ok: false, msg: "Warm must be lower than Hot.", fields: ["warn", "hot"] };
-    if (PREF_LIMIT_KEYS.some((k) => v[k] !== cfg[k])) {
-      Object.assign(cfg, v);
+    if (fields.length) return { ok: false, msg: "Limits must be 30 to 120 \u00B0C (86 to 248 \u00B0F) and the delay 0 to 300 s.", fields, values: v };
+    if (v.warn >= v.hot) return { ok: false, msg: "Warm must be lower than Hot.", fields: ["warn", "hot"], values: v };
+    return { ok: true, msg: "", fields: [], values: v };
+  }
+  /** Saves the Limits when they make sense together. Returns the reason and the fields to blame when they do not. */
+  function setLimits(input, u = currentUnit) {
+    const r = checkLimits(input, u);
+    if (r.ok && PREF_LIMIT_KEYS.some((k) => r.values[k] !== cfg[k])) {
+      Object.assign(cfg, r.values);
       for (const k of PREF_LIMIT_KEYS) store.set("cfg." + k, String(cfg[k]));
       notify("limits");
     }
-    return { ok: true, msg: "", fields: [] };
+    return { ok: r.ok, msg: r.msg, fields: r.fields };
   }
   /** Puts the default Limits back, in the shared object and in storage. */
   function resetLimits() {
@@ -94,7 +109,7 @@ function createPrefs({ storage, onError } = {}) {
     store,
     isOn, setOn, theme, setTheme, nextTheme,
     limits: () => ({ ...cfg }),             // a copy, so a caller cannot change the Limits by accident
-    setLimits, resetLimits,
+    checkLimits, setLimits, resetLimits,
     unit: () => currentUnit, setUnit,
     conv, unconv, deg, temp, tempWithUnit, shown,
     /** Calls fn("limits") or fn("unit") after a real change; returns a way to stop listening. */
