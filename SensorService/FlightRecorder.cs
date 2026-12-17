@@ -119,11 +119,23 @@ sealed class FlightRecorder : IDisposable
     }
 
     // A full first segment replaces the older one; the new samples go into a fresh live file.
+    // When the move fails the recorder keeps appending to the live file and tries the roll again after
+    // RetryRollAfter more samples, so a locked or full folder never stops the recording.
+    const int RetryRollAfter = 30;
+
     void Roll()
     {
         CloseWriter();
-        File.Move(Path.Combine(_folder, "live.jsonl"), Path.Combine(_folder, "live-old.jsonl"), true);
-        _inSegment = 0;
+        try
+        {
+            File.Move(Path.Combine(_folder, "live.jsonl"), Path.Combine(_folder, "live-old.jsonl"), true);
+            _inSegment = 0;
+        }
+        catch (Exception e)
+        {
+            _inSegment = SegmentSize - RetryRollAfter;
+            Report("roll failed: " + e.Message);
+        }
     }
 
     void CloseWriter()

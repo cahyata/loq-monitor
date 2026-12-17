@@ -140,4 +140,20 @@ public sealed class FlightRecorderTests
         Assert.Equal(1500f, sample.GpuClock);
         Assert.Equal(1000f, sample.VramUsed);
     }
+
+    [Fact]
+    public void KeepsRecordingWhenTheSegmentCannotBeRolled()
+    {
+        using var dir = new TempFolder();
+        // A non-empty folder where the old segment goes makes File.Move fail.
+        var blocker = Path.Combine(dir.Path, "live-old.jsonl");
+        Directory.CreateDirectory(blocker);
+        File.WriteAllText(Path.Combine(blocker, "x"), "x");
+
+        using (var rec = new FlightRecorder(dir.Path))
+            for (var t = 1; t <= FlightRecorder.SegmentSize + 10; t++) rec.Add(Sample(t));
+
+        var lines = File.ReadAllLines(Path.Combine(dir.Path, "live.jsonl"));
+        Assert.Equal(FlightRecorder.SegmentSize + 10, lines.Length);
+    }
 }
