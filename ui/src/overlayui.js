@@ -39,7 +39,12 @@ const OverlayUI = (() => {
       const btn = (text, label, disabled, fn) => {
         const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.setAttribute("aria-label", label + " " + (m?.label ?? id)); b.disabled = disabled; b.onclick = fn; return b;
       };
-      const move = (d) => { forgetUndo(); const a = cfg.metrics, j = i + d; [a[i], a[j]] = [a[j], a[i]]; save(); list.children[j]?.querySelector("button:not(:disabled)")?.focus(); };
+      const move = (d) => { forgetUndo(); const a = cfg.metrics, j = i + d; [a[i], a[j]] = [a[j], a[i]]; save();
+        // Keep the focus on the arrow that was pressed; at the end of the list that arrow is off, so use the other one.
+        const [up, down] = list.children[j]?.querySelectorAll("button") ?? [];
+        const [same, other] = d < 0 ? [up, down] : [down, up];
+        (same && !same.disabled ? same : other)?.focus();
+      };
       li.append(name,
         btn("▲", "Move up", i === 0, () => move(-1)),
         btn("▼", "Move down", i === cfg.metrics.length - 1, () => move(1)),
