@@ -13,7 +13,7 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
   /** A size in gigabytes, as GB or TB; "--" when there is no reading. */
   const bytes = (gb) => (gb == null ? "--" : gb >= 1000 ? (gb / 1000).toFixed(1) + " TB" : Math.round(gb) + " GB");
   /** An amount of data written or read in megabytes, as MB, GB or TB. */
-  const moved = (mb) => (mb >= 1048576 ? (mb / 1048576).toFixed(1) + " TB" : mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb.toFixed(mb < 10 ? 1 : 0) + " MB");
+  const moved = (mb) => (mb == null || !Number.isFinite(mb) ? "--" : mb >= 1048576 ? (mb / 1048576).toFixed(1) + " TB" : mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : mb.toFixed(mb < 10 ? 1 : 0) + " MB");
   const speed = (v) => (v < 0.005 ? "0" : v < 10 ? v.toFixed(2) : v.toFixed(0)) + " MB/s";
   /** Screen-reader name and tooltip for one thread's load bar, e.g. "Thread 3: 42 %". */
   const threadLabel = (thread, load) => `Thread ${thread}: ${Math.round(load)} %`;
@@ -159,8 +159,29 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
     const active = [];
     const lastSeen = new Map();
 
+    /* A modal dialog makes everything outside it inert, and a popover or fixed toast is no exception: it would show
+       above the dialog but could not be clicked. So while a modal dialog is open the notices live inside it, and go
+       back to their own place when it closes. */
+    const homes = new Map();
+    const modalDialog = () => { try { return globalThis.document?.querySelector?.("dialog:modal") ?? null; } catch { return null; } };
+    function relocate(node) {
+      if (!node) return;
+      if (!homes.has(node)) homes.set(node, node.parentNode);
+      const want = modalDialog() ?? homes.get(node);
+      if (!want || node.parentNode === want) return;
+      const shown = node.matches?.(":popover-open");
+      if (shown) { try { node.hidePopover(); } catch { /* popover unsupported */ } }
+      want.append(node);
+      if (shown) { try { node.showPopover(); } catch { /* popover unsupported */ } }
+    }
+    const relocateAll = () => { relocate(host); relocate(toastEl); };
+    if (typeof MutationObserver === "function" && globalThis.document?.documentElement) {
+      new MutationObserver(relocateAll).observe(globalThis.document.documentElement, { subtree: true, attributes: true, attributeFilter: ["open"] });
+    }
+
     function syncHost() {
       if (!host) return;
+      relocate(host);
       const show = active.length > 0;
       if (show) {
         host.hidden = false;
@@ -189,6 +210,7 @@ var Ui = (() => {   // var, so a page that loads this file shares it with the sc
 
     function info(msg) {
       if (!toastEl) return;
+      relocate(toastEl);
       toastEl.textContent = msg;
       toastEl.hidden = false;
       cancel(infoTimer);

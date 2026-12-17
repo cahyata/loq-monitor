@@ -276,3 +276,35 @@ test("row gives every cell its role and keeps an element as the cell", () => {
     assert.equal(r.children[1], own);
   } finally { global.document = prevDoc; }
 });
+
+test("notices move into an open modal dialog and back when it closes", () => {
+  const prevDoc = global.document;
+  try {
+    const box = (name) => ({ name, kids: [], append(n) { n.parentNode?.kids.splice(n.parentNode.kids.indexOf(n), 1); n.parentNode = this; this.kids.push(n); } });
+    const body = box("body"), dialog = box("dialog");
+    let modal = null;
+    global.document = { createElement: () => ({ children: [], setAttribute() {}, append() {}, remove() {}, style: {} }), querySelector: (sel) => (sel === "dialog:modal" ? modal : null) };
+    let popOpen = false;
+    const host = { hidden: true, parentNode: null, children: [], append() {}, matches: () => popOpen, showPopover: () => { popOpen = true; }, hidePopover: () => { popOpen = false; } };
+    const toastEl = { hidden: true, parentNode: null };
+    body.append(host); body.append(toastEl);
+    const n = Ui.createNotifier({ host, toastEl, setTimeout: () => 0, clearTimeout() {} });
+    n.error("Boom", "x");
+    assert.equal(host.parentNode, body);
+    modal = dialog;                               // Settings opens
+    n.error("Second", "y");
+    assert.equal(host.parentNode, dialog, "the error notices are inside the dialog, so they can be dismissed");
+    assert.equal(popOpen, true);
+    n.info("Saved");
+    assert.equal(toastEl.parentNode, dialog, "the info toast is not behind the dialog");
+    modal = null;                                 // Settings closes
+    n.info("Done");
+    assert.equal(toastEl.parentNode, body);
+  } finally { global.document = prevDoc; }
+});
+
+test("moved gives -- for a missing value", () => {
+  assert.equal(Ui.moved(null), "--");
+  assert.equal(Ui.moved(undefined), "--");
+  assert.equal(Ui.moved(512), "512 MB");
+});
