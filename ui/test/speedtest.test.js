@@ -155,13 +155,27 @@ test("a refused cancel command reports a warning, not a failed test", async () =
   t.api.toggle();
   t.api.toggle();
   await flush();
-  assert.equal(t.api.state().status, "Cancelling...");
+  assert.equal(t.api.state().status, "Starting...", "the status goes back instead of staying on Cancelling...");
+  assert.equal(t.api.state().running, true);
   assert.equal(t.errors.length, 1);
   assert.equal(t.errors[0].title, "Could not cancel the speed test");
   assert.equal(t.errors[0].opts.key, "speedtest-cancel");
   run.reject(new Error("speedtest cancelled"));
   await flush();
   assert.equal(t.api.state().status, "Cancelled");
+});
+
+test("a progress event that arrives when no run is going is ignored", async () => {
+  const t = setup({ answers: { run_speedtest: RESULT } });
+  t.api.toggle();
+  await flush();
+  const before = t.api.state();
+  t.emit({ phase: "upload", uploadMbps: 999, progressPct: 80 });
+  const after = t.api.state();
+  assert.equal(after.running, false);
+  assert.equal(after.status, before.status);
+  assert.deepEqual(after.latest, before.latest);
+  assert.equal(after.progress, null);
 });
 
 test("without invoke the page is told the desktop app is required", () => {

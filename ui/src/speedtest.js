@@ -27,7 +27,7 @@ const SpeedTest = (() => {
 
   function create({ commands, now = Date.now, onChange, onError, errorText = defaultErrorText } = {}) {
     let running = false, latest = {}, progress = null, phase = "", phaseKey = null, last = null;
-    let status = "", meta = null;
+    let status = "", meta = null, cancelPending = false;
 
     /** Local time of a finished test, in 24-hour form. */
     const clock = (d) => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
@@ -51,6 +51,7 @@ const SpeedTest = (() => {
 
     /** One progress event. It repeats the earlier readings on every phase, so only new numbers overwrite. */
     function apply(event) {
+      if (!running) return;   // a late event from a finished run must not overwrite the idle state
       const p = event ?? {};
       if (p.pingMs != null) latest.pingMs = p.pingMs;
       if (p.jitterMs != null) latest.jitterMs = p.jitterMs;
@@ -65,6 +66,7 @@ const SpeedTest = (() => {
     /** The run is over: show the last completed result everywhere, or blanks when there is none. */
     function finish() {
       running = false;
+      cancelPending = false;
       progress = null;
       phase = "";
       phaseKey = null;
@@ -88,10 +90,16 @@ const SpeedTest = (() => {
         return;
       }
       if (running) {
+        if (cancelPending) return;
+        cancelPending = true;
+        const resume = status;
         status = "Cancelling...";
         emit();
-        Promise.resolve(commands.cancelSpeedtest()).catch((e) =>
-          onError?.("Could not cancel the speed test", e, { key: "speedtest-cancel", level: "warn" }));
+        Promise.resolve(commands.cancelSpeedtest()).catch((e) => {
+          // The test is still running when the command fails; go back to what it was showing.
+          if (cancelPending && running) { status = resume || "Testing..."; cancelPending = false; emit(); }
+          onError?.("Could not cancel the speed test", e, { key: "speedtest-cancel", level: "warn" });
+        });
         return;
       }
       running = true;
